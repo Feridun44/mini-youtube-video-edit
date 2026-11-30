@@ -1378,6 +1378,7 @@ function draw(){
   ctx.filter = 'none';
   ctx.fillStyle = S.bg; ctx.fillRect(0,0,W,H);
   const c = S.clips[S.cur];
+  if (c) drawOutgoingPhoto(W, H);
   if (c && c.el.readyState >= 2){ drawVideo(c, W, H); drawTransition(W, H); }
   else if (c && S.playing && prevTag >= 0 && prevCv.width > 1) ctx.drawImage(prevCv, 0, 0, W, H); // video hazırlanırken son kare kalsın, görüntü boşalmasın
   if (S.rank.on && c) drawRank(c, W, H);
@@ -1398,7 +1399,7 @@ function draw(){
 // Önceki klibin son karesi prevCv'de tutulur; yeni klibin başında onunla karıştırılır.
 const prevCv = document.createElement('canvas'), prevCtx = prevCv.getContext('2d'); let prevTag = -1;
 const tmpCv = document.createElement('canvas'), tmpCtx = tmpCv.getContext('2d');
-const ease = p => p < .5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2)/2;
+const easeIO = p => p < .5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2)/2, ease = easeIO;
 // i. klibin girişindeki geçiş: klibe özel seçim, yoksa genel ayar
 const DIRT = ['slide', 'whip']; // yönü seçilebilen geçişler
 const ZOOMT = ['zoom', 'punch']; // zoom yönü (içeri/dışarı) seçilebilen geçişler
@@ -1515,6 +1516,23 @@ function drawFramed(frame, src, s, r, look){
   ctx.filter = look; blit(ctx, src, s, r.x, r.y, r.w, r.h); ctx.restore();
 }
 const bgCv = document.createElement('canvas'), bgCtx = bgCv.getContext('2d');
+// Hareketin ilerlemesi (0→1). Fotoğrafta çıkış geçişini de kapsar ki hareket geçişten önce bitip durmasın.
+let photoT = null; // geçişte çıkan fotoğraf çizilirken onun zamanı
+function moveU(c, ct){
+  let d = c.out - c.in;
+  if (c.el.isPhoto){ const n = S.clips.indexOf(c) + 1; if (n > 0 && n < S.clips.length && TRANS[trOf(n).split(':')[0]]) d += trDur(n)*spd(c); }
+  return clamp((ct - c.in) / Math.max(0.1, d), 0, 1);
+}
+// Geçiş sürerken çıkan fotoğrafı hareketine devam ettirerek prevCv'ye çizer
+function drawOutgoingPhoto(W, H){
+  const i = S.cur, p = S.clips[i-1]; if (!p || !p.el.isPhoto || !TRANS[trOf(i).split(':')[0]]) return;
+  const local = S.t - offsets()[i]; if (local < 0 || local >= trDur(i)) return;
+  photoT = p.out + local*spd(p);
+  try { drawVideo(p, W, H); } finally { photoT = null; }
+  if (prevCv.width !== cv.width || prevCv.height !== cv.height){ prevCv.width = cv.width; prevCv.height = cv.height; }
+  prevCtx.drawImage(cv, 0, 0); prevTag = i - 1;
+  ctx.fillStyle = S.bg; ctx.fillRect(0, 0, W, H);
+}
 function drawVideo(c, W, H){
   const LKc = lookOf(c), look = `brightness(${LKc.bright}%) contrast(${LKc.contrast}%) saturate(${LKc.sat}%)` + filterCss(LKc);
   let r = videoRect(c, W, H); const frame = c.el.isPhoto && c.frame && c.frame !== 'none' ? c.frame : '';
@@ -1523,11 +1541,11 @@ function drawVideo(c, W, H){
   const src = c.el.img || c.el, s = srcRect(c);
   const mv = c.move || 'none';
   if (mv !== 'none'){ // kamera hareketi: klip ilerledikçe yakınlaş / kay / salla
-    const ct = c.el.currentTime, u = clamp((ct - c.in) / Math.max(0.1, c.out - c.in), 0, 1), sec = Math.max(0, ct - c.in) / spd(c);
+    const ct = photoT ?? c.el.currentTime, u = moveU(c, ct), ease = c.el.isPhoto ? v => v : easeIO, sec = Math.max(0, ct - c.in) / spd(c);
     let z = 1, dx = 0, dy = 0;
     if (mv === 'pushIn') z = 1 + 0.18*ease(u);
     else if (mv === 'pullOut') z = 1.18 - 0.18*ease(u);
-    else if (mv === 'punch') z = 1.06 + 0.28*(1 - ease(Math.min(1, sec/0.35)));
+    else if (mv === 'punch') z = 1.06 + 0.28*(1 - easeIO(Math.min(1, sec/0.35)));
     else if (mv === 'panL' || mv === 'panR'){ z = 1.16; dx = (mv === 'panL' ? 1 : -1) * (1 - 2*ease(u)) * r.w*0.08; }
     else if (mv === 'panU' || mv === 'panD'){ z = 1.16; dy = (mv === 'panU' ? 1 : -1) * (1 - 2*ease(u)) * r.h*0.08; }
     else if (mv === 'handheld'){ z = 1.07; dx = (Math.sin(ct*1.3) + 0.5*Math.sin(ct*3.1)) * r.w*0.008; dy = (Math.cos(ct*1.1) + 0.5*Math.sin(ct*2.7)) * r.h*0.006; }
@@ -1535,7 +1553,7 @@ function drawVideo(c, W, H){
     r = {...r, x: r.x - r.w*(z-1)/2 + dx, y: r.y - r.h*(z-1)/2 + dy, w: r.w*z, h: r.h*z};
   }
   if (c.el.isPhoto && c.kb !== false){ // yavaş yakınlaşma: klip boyunca %0 → %10
-    const z = 1 + 0.1 * clamp((c.el.currentTime - c.in) / Math.max(0.1, c.out - c.in), 0, 1);
+    const z = 1 + 0.1 * moveU(c, photoT ?? c.el.currentTime);
     r = {...r, x: r.x - r.w*(z-1)/2, y: r.y - r.h*(z-1)/2, w: r.w*z, h: r.h*z};
   }
   if (gaps && (S.fit === 'blur' || (frame && S.fit !== 'fit'))){
