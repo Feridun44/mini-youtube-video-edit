@@ -1243,6 +1243,34 @@ function seek(t){
   else { S.cur = i; const c = S.clips[i]; c.el.currentTime = clamp(c.in + mapOf(c).toSrc(local), 0, c.dur - 0.001); }
   draw(); updTime();
 }
+// Yaklaşan kliplerin videosunu önceden konumla: geçişte arama (seek) beklenmesin.
+// Kısa fotoğraflar atlanıp arkasındaki videoya da bakılır; duruyorken de hazırlanır ki oynat'a basınca hazır olsun.
+function prepNext(){
+  const cur = S.clips[S.cur]; if (!cur) return;
+  const used = new Set([cur.el]); let t = offsets()[S.cur] + len(cur);
+  for (let k = S.cur + 1; k < S.clips.length && t - S.t < 4; k++){
+    const n = S.clips[k], p = S.clips[k-1]; t += len(n);
+    if (n.el.isPhoto) continue;
+    if (n.mid === p.mid && Math.abs(n.in - p.out) < 0.05){ n.el = p.el; continue; } // kesintisiz devam: aynı öğe oynamayı sürdürür
+    if (used.has(n.el)){ // aynı videonun başka yeri: ikinci bir video öğesi gerekir
+      const m = MEDIA[n.mid], o = m && twin(m, n.el); if (!o || used.has(o)) break;
+      n.el = o; wireEl(o); // sesi, çıkışa ve dışa aktarmaya bağlı olsun
+    }
+    used.add(n.el);
+    if (n.el.paused && Math.abs(n.el.currentTime - n.in) > 0.02) n.el.currentTime = n.in;
+  }
+}
+// medyanın öbür öğesi; ilk istekte yüklenir, hazır olana kadar null döner
+function twin(m, el){
+  if (el !== m.el) return m.el;
+  if (!m.alt && !m.altBusy){
+    m.altBusy = true;
+    const v = document.createElement('video'); v.src = m.el.src; v.preload = 'auto'; v.playsInline = true; v.crossOrigin = 'anonymous';
+    $('hiddenMedia').appendChild(v);
+    loadMeta(v).then(() => { v.addEventListener('seeked', draw); v.addEventListener('loadeddata', draw); wireEl(v); m.alt = v; }, () => v.remove()); // yüklenemezse eski davranış sürer
+  }
+  return m.alt || null;
+}
 function tick(){
   if (S.playing && S.clips.length){
     const off = offsets(); let c = S.clips[S.cur];
@@ -1257,14 +1285,12 @@ function tick(){
       }
     }
     voTick(); musicTick(false);
-    // sıradaki klibi önceden konumla (farklı dosyaysa): geçişte bekleme olmasın
-    const nx = S.clips[S.cur + 1], cur0 = S.clips[S.cur];
-    if (nx && cur0 && nx.el !== cur0.el && nx.el.paused && cur0.out - cur0.el.currentTime < 1.2 && Math.abs(nx.el.currentTime - nx.in) > 0.05) nx.el.currentTime = nx.in;
     const cc = S.clips[S.cur];
     if (cc && cc.el._gain && AC) cc.el._gain.gain.setTargetAtTime(clipTarget(cc), AC.currentTime, 0.12);
     if (S.exporting) $('exBar').style.width = (100 * S.t / Math.max(0.01,total())) + '%';
     updTime();
   }
+  if (!recording) prepNext();
   draw();
   requestAnimationFrame(tick);
 }
@@ -1353,6 +1379,7 @@ function draw(){
   ctx.fillStyle = S.bg; ctx.fillRect(0,0,W,H);
   const c = S.clips[S.cur];
   if (c && c.el.readyState >= 2){ drawVideo(c, W, H); drawTransition(W, H); }
+  else if (c && S.playing && prevTag >= 0 && prevCv.width > 1) ctx.drawImage(prevCv, 0, 0, W, H); // video hazırlanırken son kare kalsın, görüntü boşalmasın
   if (S.rank.on && c) drawRank(c, W, H);
   for (const x of S.texts){
     const end = x.end == null ? Infinity : x.end;
@@ -3032,7 +3059,7 @@ $('exCancel').onclick = () => {
 let resetArm = 0;
 $('btnReset').onclick = () => {
   if (Date.now() - resetArm > 2500){ resetArm = Date.now(); $('btnReset').textContent = 'Emin misin?'; setTimeout(()=>$('btnReset').textContent='Sıfırla', 2500); return; }
-  stop(); S.clips.forEach(c => c.el.remove()); if (S.vo) S.vo.el.remove();
+  stop(); S.clips.forEach(c => c.el.remove()); for (const k in MEDIA){ MEDIA[k].el.remove(); if (MEDIA[k].alt) MEDIA[k].alt.remove(); } if (S.vo) S.vo.el.remove();
   if (S.music) S.music.el.pause();
   S.subs.items = [];
   Object.assign(S, {clips:[], texts:[], vo:null, music:null, sel:null, selText:null, t:0, cur:0});
