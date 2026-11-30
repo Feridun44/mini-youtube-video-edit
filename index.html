@@ -247,6 +247,44 @@ label.chk input{width:16px;flex:0 0 auto}
       <div id="drop">Video ve fotoğrafları buraya sürükle ya da <b>tıkla ve seç</b><br><small>Birden fazla dosya ekleyebilirsin; sırayla birleşir.</small></div>
       <input type="file" id="fileVideo" accept="video/*,image/*" multiple hidden>
       <div class="list" id="clipList"></div>
+      <div id="photoBox" style="margin-top:14px">
+        <h3>Fotoğraflardan video</h3>
+        <button id="phAdd" style="width:100%">🖼 Fotoğrafları seç</button>
+        <input type="file" id="filePhotos" accept="image/*" multiple hidden>
+        <p class="hint" id="phInfo"></p>
+        <div id="phTools" style="display:none">
+          <label>Hazır stil</label>
+          <div class="opts" id="phStyles">
+            <button data-p="belgesel"><b>Belgesel</b><small>Yavaş kamera · yumuşak</small></button>
+            <button data-p="ani"><b>Anı</b><small>Polaroid · sıcak ışık</small></button>
+            <button data-p="enerjik"><b>Enerjik</b><small>Hızlı · whip pan</small></button>
+            <button data-p="urun"><b>Ürün tanıtımı</b><small>Yuvarlak kart · kaydırma</small></button>
+            <button data-p="seyahat"><b>Seyahat</b><small>Beyaz çerçeve · canlı renk</small></button>
+            <button data-p="sinema"><b>Sinematik</b><small>Ağır · kararma</small></button>
+          </div>
+          <label>Her fotoğrafın süresi <span id="phDurV">3.0 sn</span></label>
+          <input type="range" id="phDur" min="5" max="150" value="30">
+          <label>Süreyi otomatik ayarla</label>
+          <div class="row" id="phFit" style="flex-wrap:wrap;gap:4px">
+            <button data-f="15">15 sn</button><button data-f="30">30 sn</button><button data-f="60">60 sn</button><button data-f="vo">Seslendirmeye</button><button data-f="beat">♪ Müziğin ritmine</button>
+          </div>
+          <label>Kamera hareketi</label>
+          <div class="row" style="gap:4px"><button id="phMix" style="flex:1">Karışık hareket ver</button><button id="phStill" style="flex:1">Sabit bırak</button></div>
+          <label>Çerçeve</label>
+          <div class="opts" id="phFrame">
+            <button data-f="none"><b>Yok</b></button><button data-f="white"><b>Beyaz</b></button><button data-f="polaroid"><b>Polaroid</b></button><button data-f="round"><b>Yuvarlak</b></button>
+          </div>
+          <label>Sırala</label>
+          <div class="row" id="phSort" style="flex-wrap:wrap;gap:4px">
+            <button data-s="name">Ada göre</button><button data-s="date">Tarihe göre</button><button data-s="rev">Ters çevir</button><button data-s="mix">Karıştır</button>
+          </div>
+          <label>Fotoğraf yazıları (her satır bir fotoğraf)</label>
+          <textarea id="phCaps" rows="4" placeholder="1. fotoğrafın yazısı&#10;2. fotoğrafın yazısı"></textarea>
+          <button id="phCapsGo" style="width:100%;margin-top:6px">Yazıları uygula</button>
+          <label class="chk"><input type="checkbox" id="phEnds"> Başta ve sonda karartma</label>
+          <p class="hint">Yalnızca fotoğrafları değiştirir, videolara dokunmaz. Müzik ve seslendirme Ses sekmesinde. Beğenmezsen ↶ ile geri al.</p>
+        </div>
+      </div>
       <div id="styleBox" style="margin-top:14px">
         <h3>Hazır edit stili</h3>
         <div class="opts opts3" id="styleBtns">
@@ -347,6 +385,8 @@ label.chk input{width:16px;flex:0 0 auto}
           <button data-m="punch"><b>Zoom vuruşu</b><small>Başta ani zoom</small></button>
           <button data-m="panL"><b>Sola kay</b><small>Yatay kaydırma</small></button>
           <button data-m="panR"><b>Sağa kay</b><small>Yatay kaydırma</small></button>
+          <button data-m="panU"><b>Yukarı kay</b><small>Dikey kaydırma</small></button>
+          <button data-m="panD"><b>Aşağı kay</b><small>Dikey kaydırma</small></button>
           <button data-m="handheld"><b>El kamerası</b><small>Hafif sallantı</small></button>
           <button data-m="shake"><b>Titreme</b><small>Güçlü sarsıntı</small></button>
         </div>
@@ -876,7 +916,7 @@ function loadMeta(el){
 const MEDIA = {}, CLIPS = {}, VOS = {};
 // Fotoğraf klibi: <video> gibi davranan küçük bir nesne (zaman, oynat/duraklat, olaylar)
 class PhotoEl {
-  constructor(img){ this.img = img; this.isPhoto = true; this.videoWidth = img.naturalWidth; this.videoHeight = img.naturalHeight;
+  constructor(img){ this.img = img; this.isPhoto = true; this.videoWidth = img.naturalWidth || img.width; this.videoHeight = img.naturalHeight || img.height;
     this.readyState = 4; this.ended = false; this._t = 0; this._p = true; this._t0 = 0; this._ev = {}; }
   get currentTime(){ return this._p ? this._t : this._t + (performance.now() - this._t0)/1000; }
   set currentTime(v){ this._t = v; this._t0 = performance.now(); setTimeout(() => this._fire('seeked'), 0); }
@@ -899,14 +939,20 @@ function makeThumb(m){
     v.removeAttribute('src'); v.load(); drawTimeline();
   }, {once:true});
 }
+// 12+ MP telefon fotoğrafları oynatmayı kastırmasın: uzun kenarı en çok 3840 piksel
+function shrink(img){
+  const w = img.naturalWidth, h = img.naturalHeight, k = 3840/Math.max(w, h); if (k >= 1) return img;
+  const c = document.createElement('canvas'); c.width = Math.round(w*k); c.height = Math.round(h*k);
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height); return c;
+}
 async function loadMedia(blob, name, mid){
   if ((blob.type || '').startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|avif)$/i.test(name)){
     const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode();
-    const el = new PhotoEl(img); el.addEventListener('seeked', draw);
+    const el = new PhotoEl(shrink(img)); el.addEventListener('seeked', draw);
     const tc = document.createElement('canvas'); tc.height = 54; tc.width = Math.max(1, Math.round(54 * img.naturalWidth / img.naturalHeight));
     tc.getContext('2d').drawImage(img, 0, 0, tc.width, tc.height);
     mid = mid || uid++;
-    MEDIA[mid] = {mid, el, dur: 600, name, photo: true, thumb: tc.toDataURL('image/jpeg', 0.7)};
+    MEDIA[mid] = {mid, el, dur: 600, name, photo: true, date: blob.lastModified || 0, thumb: tc.toDataURL('image/jpeg', 0.7)};
     return MEDIA[mid];
   }
   const el = document.createElement('video');
@@ -950,6 +996,117 @@ $('ofxBtns').onclick = e => { const b = e.target.closest('button'); if (!b) retu
   S.ofx = {...S.ofx, [k]: !S.ofx[k]}; syncOfx(); draw(); };
 $('progPos').onchange = e => { S.ofx = {...S.ofx, progPos: e.target.value}; draw(); };
 $('progColor').oninput = e => { S.ofx = {...S.ofx, progColor: e.target.value}; draw(); };
+// ---------- fotoğraflardan video ----------
+const photos = () => S.clips.filter(c => c.el.isPhoto);
+const PSTYLES = {
+  belgesel: {dur:4,   moves:['pushIn','panR','pullOut','panL'], trans:'dissolve', td:1,   filter:'none',  vig:0.15, frame:'none',     ends:true},
+  ani:      {dur:3.5, moves:['pushIn','pullOut'],               trans:'leak',     td:1,   filter:'warm',  vig:0.2,  frame:'polaroid', ends:true},
+  enerjik:  {dur:1.2, moves:['punch','panL','punch','panR'],    trans:'whip',     td:0.4, filter:'vivid', vig:0,    frame:'none',     ends:false},
+  urun:     {dur:2.5, moves:['pushIn','pullOut'],               trans:'slide',    td:0.5, filter:'none',  vig:0,    frame:'round',    ends:false},
+  seyahat:  {dur:3,   moves:['panR','panU','panL','panD'],      trans:'zoom',     td:0.6, filter:'vivid', vig:0,    frame:'white',    ends:false},
+  sinema:   {dur:5,   moves:['pushIn','panR','pullOut'],        trans:'fade',     td:1,   filter:'cine',  vig:0.3,  frame:'none',     ends:true},
+};
+const MIX = ['pushIn','panR','pullOut','panU','pushIn','panL','pullOut','panD'];
+// tek geri alma adımı; fn false dönerse hiçbir şey değişmemiştir
+function photoEdit(fn, msg){
+  const ps = photos(); if (!ps.length) return toast('Önce fotoğraf ekle');
+  captureNow(); stop();
+  let ok = true; retime(() => { ok = fn(ps) !== false; });
+  seek(Math.min(S.t, total())); refresh(); captureNow(); if (ok && msg) toast(msg);
+}
+const giveMoves = (ps, list) => ps.forEach((c, i) => { c.kb = false; c.move = list[i % list.length]; });
+function refreshPhotos(){
+  const ps = photos(), act = document.activeElement;
+  $('phTools').style.display = ps.length ? 'block' : 'none';
+  $('phInfo').textContent = ps.length ? `${ps.length} fotoğraf · toplam ${ps.reduce((a, c) => a + len(c), 0).toFixed(1)} sn` : 'Fotoğraflarını seç; stil, süre, müzik ritmi, çerçeve ve yazı ayarları burada açılır.';
+  if (!ps.length) return;
+  const avg = ps.reduce((a, c) => a + len(c), 0)/ps.length;
+  if (act !== $('phDur')) setRange('phDur', Math.round(avg*10), avg.toFixed(1) + ' sn'); else $('phDurV').textContent = avg.toFixed(1) + ' sn';
+  $('phFrame').querySelectorAll('button').forEach(b => b.classList.toggle('on', ps.every(c => (c.frame || 'none') === b.dataset.f)));
+  $('phEnds').checked = !!S.ofx.ends;
+  if (act !== $('phCaps') && act !== $('phCapsGo')) $('phCaps').value = ps.map(c => (S.texts.find(x => x.cap === c.id) || {text:''}).text.replace(/\n/g, ' ')).join('\n').trimEnd();
+}
+$('phAdd').onclick = () => $('filePhotos').click();
+$('filePhotos').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; addVideoFiles(fs); };
+$('phStyles').onclick = e => { const b = e.target.closest('button'); if (!b) return; const st = PSTYLES[b.dataset.p];
+  photoEdit(ps => {
+    giveMoves(ps, st.moves);
+    for (const c of ps){ c.out = c.in + st.dur; c.trans = st.trans; c.frame = st.frame; c.look = {...(c.look || {}), filter: st.filter, filterAmt: 1, vig: st.vig}; }
+    if (ps.length === S.clips.length) S.transDur = st.td; // video varsa onun geçiş süresine dokunma
+    S.ofx = {...S.ofx, ends: st.ends}; syncControls();
+  }, b.querySelector('b').textContent + ' stili uygulandı'); };
+$('phDur').oninput = e => photoEdit(ps => { for (const c of ps) c.out = c.in + e.target.value/10; });
+$('phMix').onclick = () => photoEdit(ps => giveMoves(ps, MIX), 'Fotoğraflara karışık hareket verildi');
+$('phStill').onclick = () => photoEdit(ps => { giveMoves(ps, ['none']); }, 'Fotoğraflar sabit');
+$('phFrame').onclick = e => { const b = e.target.closest('button'); if (b) photoEdit(ps => { for (const c of ps) c.frame = b.dataset.f; }); };
+$('phEnds').onchange = e => { S.ofx = {...S.ofx, ends: e.target.checked}; draw(); };
+$('phSort').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.s;
+  photoEdit(ps => {
+    const o = [...ps];
+    if (k === 'name') o.sort((a, b) => a.name.localeCompare(b.name, 'tr', {numeric: true}));
+    else if (k === 'date') o.sort((a, b) => (MEDIA[a.mid]?.date || 0) - (MEDIA[b.mid]?.date || 0));
+    else if (k === 'rev') o.reverse();
+    else for (let i = o.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+    let i = 0; S.clips = S.clips.map(c => c.el.isPhoto ? o[i++] : c); // videolar yerinde kalır
+  }, 'Fotoğraflar sıralandı'); };
+$('phCapsGo').onclick = () => { const ps = photos(); if (!ps.length) return;
+  const lines = $('phCaps').value.split('\n'), off = offsets();
+  captureNow();
+  ps.forEach((c, i) => { const t = (lines[i] || '').trim(), x = S.texts.find(o => o.cap === c.id), a = off[S.clips.indexOf(c)];
+    if (!t) S.texts = S.texts.filter(o => o !== x);
+    else if (x) x.text = t;
+    else S.texts.push({id: uid++, cap: c.id, text: t, font:'Montserrat', size:88, color:'#ffffff', hl:'#ffd400', stroke:'#000000', strokeW:6, y:0.84, bg:'none', bgColor:'#000000', bgOp:0.6, bgPad:0.3, bgRad:0.25, animIn:'fade', animOut:'none', animDur:0.4, start: a, end: a + len(c)}); });
+  loadFont('Montserrat'); refresh(); draw(); captureNow(); toast(lines.length > ps.length ? `Fazla satırlar atlandı: ${ps.length} fotoğraf var` : 'Yazılar uygulandı'); };
+// Müzikteki vuruşları bul: enerji artışları + en iyi oturan sabit tempo. period/phase: müzik dosyasının saniyesi
+async function findBeat(m){
+  const ab = await fetch(m.el.src).then(r => r.arrayBuffer()), buf = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(ab);
+  const sr = buf.sampleRate, hop = 256, data = buf.getChannelData(0), n = Math.floor(Math.min(data.length, sr*120)/hop), fl = new Float32Array(n);
+  let prev = 0;
+  for (let i = 0; i < n; i++){ let e = 0; for (let j = i*hop; j < (i + 1)*hop; j++) e += data[j]*data[j];
+    const v = Math.log(1 + 1000*e/hop); fl[i] = i ? Math.max(0, v - prev) : 0; prev = v; }
+  let mean = 0; for (const v of fl) mean += v; mean /= n || 1;
+  if (!mean || n*hop/sr < 4) return null;
+  let best = null;
+  for (let bpm = 70; bpm <= 180; bpm += 0.1){
+    const P = 60/bpm*sr/hop, w = Math.exp(-0.5*Math.pow(Math.log2(bpm/120)/0.7, 2));
+    for (let ph = 0; ph < P; ph += 1){
+      let s = 0, k = 0; for (let x = ph; x < n - 1; x += P){ const i = Math.round(x); s += Math.max(fl[i], fl[i + 1], i ? fl[i - 1] : 0); k++; }
+      const sc = s/k*w; if (!best || sc > best.sc) best = {sc, raw: s/k, period: P*hop/sr, phase: ph*hop/sr};
+    }
+  }
+  return best.raw > mean*3 ? best : null;
+}
+let beatBusy = false;
+async function fitBeat(){
+  const m = S.music; if (!m) return toast('Önce Ses sekmesinden müzik ekle');
+  if (beatBusy) return; beatBusy = true; toast('Müziğin ritmi bulunuyor…');
+  await new Promise(r => setTimeout(r, 60));
+  try {
+    const bt = await findBeat(m); if (S.music !== m) return;
+    if (!bt) return toast('Bu müzikte belirgin bir ritim bulunamadı');
+    photoEdit(ps => {
+      const P = bt.period; let t = 0;
+      for (const c of S.clips){
+        if (c.el.isPhoto){ // bitişi, istenen süreye en yakın vuruşa oturt
+          const j = (t + len(c) + m.start - bt.phase)/P; let e = Math.round(j)*P + bt.phase - m.start;
+          while (e - t < 0.4) e += P;
+          c.out = c.in + (e - t);
+        }
+        t += len(c);
+      }
+    }, `Fotoğraflar ritme oturdu · ${Math.round(60/bt.period)} BPM`);
+  } catch(e){ console.error(e); toast('Müzik incelenemedi'); }
+  finally { beatBusy = false; }
+}
+$('phFit').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.f;
+  if (k === 'beat') return fitBeat();
+  if (k === 'vo' && !S.vo) return toast('Önce Ses sekmesinden seslendirme ekle');
+  const st = S.vo, T = k === 'vo' ? st.offset + (st.out - st.in) : +k, ps = photos(), vid = total() - ps.reduce((a, c) => a + len(c), 0), d = (T - vid)/ps.length;
+  if (d < 0.5) return toast(vid >= T ? 'Videolar zaten bu süreden uzun' : 'Bu süreye çok fazla fotoğraf var; en az 0,5 sn gerekli');
+  if (d > 600) return toast('Bu süre için daha fazla fotoğraf ekle');
+  const off = st && k === 'vo' ? st.offset : null;
+  photoEdit(() => { for (const c of ps) c.out = c.in + d; }, `Toplam ${T.toFixed(1)} sn · fotoğraf başına ${d.toFixed(2)} sn`);
+  if (off != null){ S.vo.offset = off; refresh(); captureNow(); } };
 // kamera hareketi
 $('ciMove').onclick = e => { const b = e.target.closest('button'); if (!b) return; withSel(c => { c.move = b.dataset.m; }); draw(); };
 $('ciMoveAll').onclick = () => withSel(c => { const m = c.move || 'none'; S.clips.forEach(o => o.move = m); toast(`Hareket ${S.clips.length} klibe uygulandı`); });
@@ -1191,6 +1348,10 @@ function draw(){
   }
   drawSubs(W, H);
   drawProgress(W, H);
+  if (S.ofx.ends && S.clips.length){ // başta ve sonda karartma
+    const T = total(), a = 1 - Math.min(1, S.t/0.6, Math.max(0, T - S.t)/0.6);
+    if (a > 0){ ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+  }
   if (S.safe && !S.exporting && !S.fullRes) drawSafe(W, H);
   $('empty').style.display = S.clips.length ? 'none' : 'flex';
 }
@@ -1296,10 +1457,23 @@ function videoRect(c, W, H){
   const dw = vw*sc, dh = vh*sc, mx = Math.max(0, (dw - W)/2), my = Math.max(0, (dh - H)/2);
   return {x: (W-dw)/2 - (c.panX||0)*mx, y: (H-dh)/2 - (c.panY||0)*my, w: dw, h: dh, mx, my};
 }
+// fotoğraf çerçevesi: beyaz kenar, polaroid (altı geniş) ya da yuvarlak köşe; hepsi gölgeli
+function drawFramed(frame, src, s, r, look){
+  const m = Math.min(r.w, r.h), b = frame === 'round' ? 0 : m*0.035, bot = frame === 'polaroid' ? m*0.14 : b;
+  ctx.save();
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 40*ctx.getTransform().a; ctx.shadowOffsetY = 14*ctx.getTransform().a;
+  ctx.fillStyle = frame === 'round' ? '#222' : '#fff'; ctx.beginPath();
+  if (frame === 'round') ctx.roundRect(r.x, r.y, r.w, r.h, m*0.06); else ctx.rect(r.x - b, r.y - b, r.w + 2*b, r.h + b + bot);
+  ctx.fill(); ctx.restore();
+  if (frame === 'round'){ ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, m*0.06); ctx.clip(); }
+  ctx.filter = look; blit(ctx, src, s, r.x, r.y, r.w, r.h); ctx.restore();
+}
 const bgCv = document.createElement('canvas'), bgCtx = bgCv.getContext('2d');
 function drawVideo(c, W, H){
   const LKc = lookOf(c), look = `brightness(${LKc.bright}%) contrast(${LKc.contrast}%) saturate(${LKc.sat}%)` + filterCss(LKc);
-  let r = videoRect(c, W, H); const gaps = r.x > 0.5 || r.y > 0.5 || r.x + r.w < W - 0.5 || r.y + r.h < H - 0.5;
+  let r = videoRect(c, W, H); const frame = c.el.isPhoto && c.frame && c.frame !== 'none' ? c.frame : '';
+  if (frame){ const s1 = srcRect(c), k = Math.min(W*0.7/s1.sw, H*0.64/s1.sh); r = {x: (W - s1.sw*k)/2, y: (H - s1.sh*k)/2, w: s1.sw*k, h: s1.sh*k}; }
+  const gaps = !!frame || r.x > 0.5 || r.y > 0.5 || r.x + r.w < W - 0.5 || r.y + r.h < H - 0.5;
   const src = c.el.img || c.el, s = srcRect(c);
   const mv = c.move || 'none';
   if (mv !== 'none'){ // kamera hareketi: klip ilerledikçe yakınlaş / kay / salla
@@ -1309,6 +1483,7 @@ function drawVideo(c, W, H){
     else if (mv === 'pullOut') z = 1.18 - 0.18*ease(u);
     else if (mv === 'punch') z = 1.06 + 0.28*(1 - ease(Math.min(1, sec/0.35)));
     else if (mv === 'panL' || mv === 'panR'){ z = 1.16; dx = (mv === 'panL' ? 1 : -1) * (1 - 2*ease(u)) * r.w*0.08; }
+    else if (mv === 'panU' || mv === 'panD'){ z = 1.16; dy = (mv === 'panU' ? 1 : -1) * (1 - 2*ease(u)) * r.h*0.08; }
     else if (mv === 'handheld'){ z = 1.07; dx = (Math.sin(ct*1.3) + 0.5*Math.sin(ct*3.1)) * r.w*0.008; dy = (Math.cos(ct*1.1) + 0.5*Math.sin(ct*2.7)) * r.h*0.006; }
     else if (mv === 'shake'){ z = 1.12; dx = (Math.sin(ct*37) + Math.sin(ct*23)) * r.w*0.012; dy = (Math.cos(ct*31) + Math.sin(ct*19)) * r.h*0.008; }
     r = {...r, x: r.x - r.w*(z-1)/2 + dx, y: r.y - r.h*(z-1)/2 + dy, w: r.w*z, h: r.h*z};
@@ -1317,7 +1492,7 @@ function drawVideo(c, W, H){
     const z = 1 + 0.1 * clamp((c.el.currentTime - c.in) / Math.max(0.1, c.out - c.in), 0, 1);
     r = {...r, x: r.x - r.w*(z-1)/2, y: r.y - r.h*(z-1)/2, w: r.w*z, h: r.h*z};
   }
-  if (gaps && S.fit === 'blur'){
+  if (gaps && (S.fit === 'blur' || (frame && S.fit !== 'fit'))){
     // küçük tuvale çiz, büyüt: ucuz ve yumuşak bulanıklık (gerçek zamanlı dışa aktarmada da akıcı)
     const div = 6 + Math.round(S.blurAmt * 26), bw = Math.max(8, Math.round(W/div)), bh = Math.max(8, Math.round(H/div));
     if (bgCv.width !== bw || bgCv.height !== bh){ bgCv.width = bw; bgCv.height = bh; }
@@ -1327,7 +1502,7 @@ function drawVideo(c, W, H){
     bgCtx.filter = 'none';
     ctx.drawImage(bgCv, 0, 0, W, H);
   }
-  if (gaps && S.fit === 'mirror'){
+  if (gaps && !frame && S.fit === 'mirror'){
     ctx.save(); ctx.filter = look + ' brightness(80%)';
     if (r.y > 0.5){ // üst/alt boşluk: dikey ayna
       ctx.save(); ctx.translate(0, r.y); ctx.scale(1, -1); blit(ctx, src, s, r.x, 0, r.w, r.h); ctx.restore();
@@ -1339,12 +1514,12 @@ function drawVideo(c, W, H){
     }
     ctx.restore();
   }
-  ctx.filter = look;
-  blit(ctx, src, s, r.x, r.y, r.w, r.h);
+  if (frame) drawFramed(frame, src, s, r, look);
+  else { ctx.filter = look; blit(ctx, src, s, r.x, r.y, r.w, r.h); }
   ctx.filter = 'none';
   filterOverlay(W, H, LKc);
   drawOfx(W, H);
-  if (gaps && (S.fit === 'blur' || S.fit === 'mirror')){
+  if (gaps && !frame && (S.fit === 'blur' || S.fit === 'mirror')){
     // video kenarına ince gölge: arka plandan ayrışsın
     ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = W*0.02; ctx.strokeStyle = 'rgba(0,0,0,.01)';
     ctx.strokeRect(r.x, r.y, r.w, r.h); ctx.restore();
@@ -1725,6 +1900,7 @@ function updTransport(){
   $('tPlay').textContent = S.playing ? '❚❚' : '▶'; $('tPlay').setAttribute('aria-label', S.playing ? 'Duraklat' : 'Oynat');
 }
 function refresh(){
+  refreshPhotos();
   const T = total(), [W,H] = FORMATS[S.fmt];
   $('info').textContent = `${S.clips.length} klip · ${fmtT(T)} · ${W}×${H}`;
   cv.style.setProperty('--ar', W + '/' + H);
@@ -2167,7 +2343,17 @@ function applyTime(st){
     }
     return newOff[j] + mapOf(c).toLocal(clamp(src, c.in, c.out) - c.in);
   };
-  for (const [x, a, b] of st.texts){ x.start = map(a); if (b != null) x.end = Math.max(x.start + 0.05, map(b)); }
+  const gone = new Set();
+  for (const [x, a, b] of st.texts){
+    const oi = x.cap != null ? old.findIndex(o => o.c.id === x.cap) : -1;
+    // fotoğraf yazısı: zamanı elle değiştirilmediyse fotoğrafını birebir izler, fotoğraf silinirse silinir
+    if (oi >= 0 && b != null && Math.abs(a - off[oi]) < 0.06 && Math.abs(b - off[oi] - old[oi].L) < 0.06){
+      const j = idx.get(old[oi].c);
+      if (j == null) gone.add(x); else { x.start = newOff[j]; x.end = newOff[j] + len(S.clips[j]); }
+      continue;
+    }
+    x.start = map(a); if (b != null) x.end = Math.max(x.start + 0.05, map(b)); }
+  if (gone.size) S.texts = S.texts.filter(x => !gone.has(x));
   for (const [cue, a, b] of st.subs){ cue.start = map(a); cue.end = Math.max(cue.start + 0.05, map(b)); }
   if (S.vo && st.vo != null) S.vo.offset = map(st.vo);
   S.t = clamp(map(st.t), 0, newT);
@@ -2878,7 +3064,7 @@ function snapshot(){
   const o = {v:1};
   for (const k of LOOK) o[k] = S[k];
   o.duck = {...S.duck};
-  o.clips = S.clips.map(c => { CLIPS[c.id] = c; return {id:c.id, mid:c.mid, in:c.in, out:c.out, vol:c.vol, muted:c.muted, label:c.label, panX:c.panX||0, panY:c.panY||0, kb:c.kb !== false, speed:c.speed || 1, ramp:c.ramp || 'none', crop:cropOf(c), trans:c.trans || 'auto', move:c.move || 'none', look:c.look ? {...c.look} : null}; });
+  o.clips = S.clips.map(c => { CLIPS[c.id] = c; return {id:c.id, mid:c.mid, in:c.in, out:c.out, vol:c.vol, muted:c.muted, label:c.label, panX:c.panX||0, panY:c.panY||0, kb:c.kb !== false, speed:c.speed || 1, ramp:c.ramp || 'none', crop:cropOf(c), trans:c.trans || 'auto', move:c.move || 'none', frame:c.frame || 'none', look:c.look ? {...c.look} : null}; });
   o.texts = S.texts.map(({_bb, ...x}) => x);
   o.music = S.music ? {aid:S.music.aid, name:S.music.name, vol:S.music.vol, start:S.music.start, loop:S.music.loop, fadeIn:S.music.fadeIn, fadeOut:S.music.fadeOut, duck:S.music.duck} : null;
   o.vo = S.vo ? {vid:S.vo.vid, name:S.vo.name, in:S.vo.in, out:S.vo.out, offset:S.vo.offset, fadeIn:S.vo.fadeIn, fadeOut:S.vo.fadeOut} : null;
