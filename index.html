@@ -160,6 +160,13 @@ footer{border-top:1px solid var(--line);background:var(--panel)}
 #snapLine{position:absolute;top:0;bottom:0;width:0;border-left:1.5px dashed var(--acc);pointer-events:none;z-index:6;display:none}
 .blk small{display:block;opacity:.8;font-weight:500}
 #trMusic .blk{background:#22a06b;color:#fff;cursor:default}
+#phList{display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto}
+.phRow{display:flex;align-items:center;gap:6px;padding:3px 5px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.phRow.on{border-color:var(--acc);background:var(--accSoft)}
+.phRow img{width:30px;height:36px;object-fit:cover;border-radius:4px;flex:none}
+.phRow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px}
+.phRow button{min-height:26px;width:26px;padding:0;flex:none}
+.phRow input[type=number]{width:66px;flex:none;padding:3px 5px}
 #trVO .blk{background:#f08a3c;padding:0;cursor:grab;touch-action:none}
 #trVO .blk canvas{position:absolute;inset:0;width:100%;height:100%}
 #trVO .blk span{position:relative;padding:3px 7px;font-size:10.5px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.3)}
@@ -264,7 +271,9 @@ label.chk input{width:16px;flex:0 0 auto}
             <button data-p="seyahat"><b>Seyahat</b><small>Beyaz çerçeve · canlı renk</small></button>
             <button data-p="sinema"><b>Sinematik</b><small>Ağır · kararma</small></button>
           </div>
-          <label>Her fotoğrafın süresi <span id="phDurV">3.0 sn</span></label>
+          <label>Fotoğrafların süresi (tek tek)</label>
+          <div id="phList"></div>
+          <label>Hepsine aynı süre <span id="phDurV">3.0 sn</span></label>
           <input type="range" id="phDur" min="5" max="150" value="30">
           <label>Süreyi otomatik ayarla</label>
           <div class="row" id="phFit" style="flex-wrap:wrap;gap:4px">
@@ -1029,12 +1038,40 @@ function refreshPhotos(){
   $('phTools').style.display = ps.length ? 'block' : 'none';
   $('phInfo').textContent = ps.length ? `${ps.length} fotoğraf · toplam ${ps.reduce((a, c) => a + len(c), 0).toFixed(1)} sn` : 'Fotoğraflarını seç; stil, süre, müzik ritmi, çerçeve ve yazı ayarları burada açılır.';
   if (!ps.length) return;
+  refreshPhotoList(ps);
   const avg = ps.reduce((a, c) => a + len(c), 0)/ps.length;
   if (act !== $('phDur')) setRange('phDur', Math.round(avg*10), avg.toFixed(1) + ' sn'); else $('phDurV').textContent = avg.toFixed(1) + ' sn';
   $('phFrame').querySelectorAll('button').forEach(b => b.classList.toggle('on', ps.every(c => (c.frame || 'none') === b.dataset.f)));
   $('phEnds').checked = !!S.ofx.ends;
   if (act !== $('phCaps') && act !== $('phCapsGo')) $('phCaps').value = ps.map(c => (S.texts.find(x => x.cap === c.id) || {text:''}).text.replace(/\n/g, ' ')).join('\n').trimEnd();
 }
+// fotoğraf başına süre: satırlar yalnızca sıra/liste değişince yeniden kurulur ki yazarken odak kaybolmasın
+let phKey = '';
+function refreshPhotoList(ps){
+  const box = $('phList'), key = ps.map(c => c.id + ':' + c.mid).join();
+  if (key !== phKey || box.children.length !== ps.length){
+    phKey = key; box.innerHTML = '';
+    ps.forEach((c, i) => {
+      const d = document.createElement('div'); d.className = 'phRow'; d.dataset.id = c.id;
+      d.innerHTML = `<img alt=""><span class="nm"></span><button data-d="-0.1" aria-label="0,1 sn kısalt">−</button><input type="number" min="0.1" max="600" step="0.01" aria-label="${i + 1}. fotoğrafın süresi (sn)"><button data-d="0.1" aria-label="0,1 sn uzat">+</button><small>sn</small>`;
+      d.querySelector('img').src = (MEDIA[c.mid] && MEDIA[c.mid].thumb) || ''; const nm = d.querySelector('.nm'); nm.textContent = `${i + 1}. ${c.name}`; nm.title = c.name;
+      box.appendChild(d);
+    });
+  }
+  ps.forEach((c, i) => { const d = box.children[i], inp = d.querySelector('input'); d.classList.toggle('on', c.id === S.sel);
+    if (document.activeElement !== inp) inp.value = +len(c).toFixed(2); });
+}
+const phClip = e => { const r = e.target.closest('.phRow'); return r && S.clips.find(c => c.id === +r.dataset.id); };
+// yalnızca bu fotoğrafın süresi değişir; sonraki klipler, yazılar ve sesler kayar
+function setPhotoDur(c, v){ S.sel = c.id; S.focus = 'clip'; photoEdit(() => { c.out = c.in + clamp(Math.round(v*100)/100, 0.1, 600); }); seek(offsets()[S.clips.indexOf(c)] + 0.001); }
+$('phList').onclick = e => { const c = phClip(e); if (!c) return; const b = e.target.closest('button');
+  if (b) return setPhotoDur(c, len(c) + +b.dataset.d);
+  if (S.sel === c.id && e.target.matches('input')) return;
+  S.sel = c.id; S.focus = 'clip'; stop(); seek(offsets()[S.clips.indexOf(c)] + 0.001); refresh(); };
+$('phList').onchange = e => { const c = phClip(e); if (!c) return; const v = +e.target.value;
+  if (e.target.value === '' || !isFinite(v) || v <= 0){ e.target.value = +len(c).toFixed(2); return toast('Süre 0’dan büyük olmalı'); }
+  setPhotoDur(c, v); e.target.value = +len(c).toFixed(2); };
+$('phList').onkeydown = e => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur(); };
 $('phAdd').onclick = () => $('filePhotos').click();
 $('filePhotos').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; addVideoFiles(fs); };
 $('phStyles').onclick = e => { const b = e.target.closest('button'); if (!b) return; const st = PSTYLES[b.dataset.p];
