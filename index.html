@@ -140,7 +140,7 @@ footer{border-top:1px solid var(--line);background:var(--panel)}
 .blk .bdg{display:inline-block;margin-left:5px;padding:0 5px;border-radius:4px;background:rgba(0,0,0,.35);font-size:10px}
 #trClips:empty:after{content:"Video ya da fotoğraf eklemek için + Video / foto ekle";position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--muted)}
 #tl{position:relative;min-width:100%;user-select:none}
-#ruler{height:18px;position:relative;color:var(--muted);font-size:10.5px;cursor:pointer;font-variant-numeric:tabular-nums}
+#ruler{height:18px;position:relative;background:repeating-linear-gradient(90deg,var(--line2) 0 1px,transparent 1px var(--sub,12px)) 0 0/100% 3px no-repeat;color:var(--muted);font-size:10.5px;cursor:pointer;font-variant-numeric:tabular-nums}
 #ruler i{position:absolute;top:0;height:6px;border-left:1px solid var(--line2)}
 #ruler b{position:absolute;top:5px;font-weight:500;transform:translateX(3px)}
 .track{position:relative;height:46px;background:var(--panel2);border:1px solid var(--line);border-radius:var(--rs);margin-top:5px;cursor:pointer}
@@ -164,6 +164,8 @@ footer{border-top:1px solid var(--line);background:var(--panel)}
 #trVO .blk canvas{position:absolute;inset:0;width:100%;height:100%}
 #trVO .blk span{position:relative;padding:3px 7px;font-size:10.5px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.3)}
 #ph{position:absolute;top:0;bottom:0;width:2px;background:var(--warn);pointer-events:none;z-index:5}
+#phT{position:absolute;top:0;left:7px;padding:0 5px;border-radius:4px;background:var(--warn);color:#fff;font-size:10.5px;font-weight:700;line-height:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#phT.flip{left:auto;right:7px}
 #ph:before{content:"";position:absolute;top:0;left:-5px;border:6px solid transparent;border-top-color:var(--warn)}
 
 .meter{height:6px;background:var(--panel2);border:1px solid var(--line);border-radius:4px;overflow:hidden;margin:10px 0 2px}
@@ -791,7 +793,7 @@ label.chk input{width:16px;flex:0 0 auto}
     <span class="mono" id="tlInfo">0 klip</span>
     <div class="zoomCtl" title="Yakınlaştır: Cmd/Ctrl + fare tekerleği">
       <button id="tlOut" class="ghost" aria-label="Uzaklaştır">−</button>
-      <input type="range" id="tlZoom" min="10" max="300" value="60" aria-label="Zaman çizelgesi yakınlığı">
+      <input type="range" id="tlZoom" min="10" max="800" value="60" aria-label="Zaman çizelgesi yakınlığı">
       <button id="tlIn" class="ghost" aria-label="Yakınlaştır">+</button>
       <button id="tlFit" class="ghost" title="Tüm projeyi sığdır">Sığdır</button>
     </div>
@@ -805,7 +807,7 @@ label.chk input{width:16px;flex:0 0 auto}
       <div id="trTexts"></div>
       <div class="track small" id="trVO"></div>
       <div class="track small" id="trMusic"></div>
-      <div id="ph"></div><div id="snapLine"></div>
+      <div id="ph"><span id="phT">0:00.00</span></div><div id="snapLine"></div>
     </div>
   </div>
   </div>
@@ -845,7 +847,7 @@ const S = {
 let uid = 1;
 
 // ---------- yardımcılar ----------
-const fmtT = s => { s = Math.max(0, s||0); const m = Math.floor(s/60); const r = s - m*60; return m + ':' + r.toFixed(2).padStart(5,'0'); };
+const fmtT = s => { s = Math.round(Math.max(0, s||0)*100)/100; const m = Math.floor(s/60); const r = s - m*60; return m + ':' + r.toFixed(2).padStart(5,'0'); };
 const clamp = (v,a,b) => Math.min(b, Math.max(a, v));
 const toast = msg => { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._h); toast._h = setTimeout(()=>t.classList.remove('show'), 1800); };
 const spd = c => (c.el && c.el.isPhoto) ? 1 : (c.speed || 1);
@@ -1911,7 +1913,8 @@ function updTime(){
   const T = total();
   $('tTime').textContent = fmtT(S.t) + ' / ' + fmtT(T);
   if (document.activeElement !== $('seek')) $('seek').value = T ? Math.round(1000*S.t/T) : 0;
-  $('ph').style.left = (S.t * S.pps) + 'px';
+  $('ph').style.left = (S.t * S.pps) + 'px'; $('phT').textContent = fmtT(S.t);
+  $('phT').classList.toggle('flip', S.t * S.pps + 70 > (parseFloat($('tl').style.width) || 1e9));
 }
 function updTransport(){
   $('tPlay').textContent = S.playing ? '❚❚' : '▶'; $('tPlay').setAttribute('aria-label', S.playing ? 'Duraklat' : 'Oynat');
@@ -1937,7 +1940,7 @@ function refresh(){
   $('clipList').innerHTML = '';
   S.clips.forEach((c, i) => {
     const d = document.createElement('div'); d.className = 'item' + (c.id === S.sel ? ' sel' : '');
-    d.innerHTML = `<span class="grip" title="Sürükleyerek sırasını değiştir" aria-hidden="true">⠿</span><span class="mono">${i+1}</span><span class="nm"></span><span class="mono">${len(c).toFixed(1)}s</span><button class="ghost x" title="Klibi sil" aria-label="Klibi sil">✕</button>`;
+    d.innerHTML = `<span class="grip" title="Sürükleyerek sırasını değiştir" aria-hidden="true">⠿</span><span class="mono">${i+1}</span><span class="nm"></span><span class="mono">${len(c).toFixed(2)}s</span><button class="ghost x" title="Klibi sil" aria-label="Klibi sil">✕</button>`;
     d.querySelector('.nm').textContent = c.name;
     d.onclick = e => { S.sel = c.id; S.focus = 'clip'; if (e.target.closest('.x')){ deleteClip(c); return; } seek(off[i] + 0.001); refresh(); };
     // listede sürükle-bırak: üst/alt yarıya göre araya yerleştir
@@ -2032,9 +2035,11 @@ function drawTimeline(){
   const wpx = T * S.pps + 40;
   $('tl').style.width = wpx + 'px';
   // cetvel
-  const step = S.pps >= 80 ? 1 : S.pps >= 30 ? 2 : S.pps >= 15 ? 5 : 10;
+  // etiketler saliseli; aralık, yazılar üst üste binmeyecek en sık adım. Ara çizgiler arka plan deseni.
+  const step = [0.1, 0.2, 0.5, 1, 2, 5, 10].find(s => s*S.pps >= 58) || 10, sub = step*S.pps/(step === 0.2 || step === 2 ? 4 : 5);
+  $('ruler').style.setProperty('--sub', sub + 'px');
   let h = '';
-  for (let s = 0; s <= T; s += step) h += `<i style="left:${s*S.pps}px"></i><b style="left:${s*S.pps}px">${fmtT(s).replace(/\.\d+$/,'')}</b>`;
+  for (let n = 0, s = 0; s <= T + 1e-6; s = ++n*step) h += `<i style="left:${s*S.pps}px"></i><b style="left:${s*S.pps}px">${fmtT(s)}</b>`;
   $('ruler').innerHTML = h;
   // klipler: film şeridi gibi küçük resimli
   const off = offsets();
@@ -2045,7 +2050,7 @@ function drawTimeline(){
     const th = MEDIA[c.mid] && MEDIA[c.mid].thumb;
     if (th) b.style.backgroundImage = `linear-gradient(rgba(23,26,33,.05), rgba(23,26,33,.55)), url(${th})`;
     const extra = (c.el.isPhoto ? '<span class="bdg">foto</span>' : '') + (spd(c) !== 1 || rampOf(c) !== 'none' ? `<span class="bdg">${+spd(c).toFixed(2)}x${rampOf(c) !== 'none' ? ' ∿' : ''}</span>` : '') + (c.muted ? '<span class="bdg">sessiz</span>' : '');
-    b.innerHTML = `<span></span>${extra}<small>${len(c).toFixed(1)} sn</small>`;
+    b.innerHTML = `<span></span>${extra}<small>${len(c).toFixed(2)} sn</small>`;
     b.querySelector('span').textContent = (i+1) + '. ' + c.name;
     b.dataset.id = c.id;
     $('trClips').appendChild(b);
@@ -2086,7 +2091,8 @@ function drawTimeline(){
   if (S.vo){
     const b = document.createElement('div'); b.className = 'blk';
     b.style.left = (S.vo.offset*S.pps) + 'px'; b.style.width = Math.max(6, S.vo.dur*S.pps - 2) + 'px';
-    const c = document.createElement('canvas'); c.width = Math.max(6, Math.round(S.vo.dur*S.pps)); c.height = 40;
+    const c = document.createElement('canvas'); c.width = clamp(Math.round(S.vo.dur*S.pps), 6, 8000); // tuval genişlik sınırı; CSS uzatır
+    c.height = 40;
     drawPeaks(c, S.vo.peaks, 0, 1, 'rgba(255,255,255,.85)');
     const sp = document.createElement('span'); sp.textContent = '🎙 ' + S.vo.name;
     b.append(c, sp); $('trVO').appendChild(b);
@@ -2225,7 +2231,7 @@ function setZoom(pps, anchorClientX){
   const sc = $('tlScroll'), r = sc.getBoundingClientRect();
   const ax = anchorClientX == null ? r.left + sc.clientWidth/2 : anchorClientX;
   const tAt = (sc.scrollLeft + ax - r.left - 14) / S.pps;
-  S.pps = clamp(pps, 10, 300); $('tlZoom').value = Math.round(S.pps);
+  S.pps = clamp(pps, 10, 800); $('tlZoom').value = Math.round(S.pps);
   drawTimeline(); updTime();
   sc.scrollLeft = Math.max(0, tAt * S.pps - (ax - r.left - 14));
 }
