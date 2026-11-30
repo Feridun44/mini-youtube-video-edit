@@ -282,6 +282,13 @@ label.chk input{width:16px;flex:0 0 auto}
             <button data-d="d" title="Yeni klip üstten gelir"><b>↓</b><small>Aşağı</small></button>
           </div>
         </div>
+        <div id="transZoomBox" style="display:none;margin-top:8px">
+          <label>Zoom yönü</label>
+          <div class="opts" id="transZoom">
+            <button data-d="in" class="on" title="Görüntü büyüyerek geçer"><b>İçeri</b><small>Yakınlaşır</small></button>
+            <button data-d="out" title="Görüntü küçülerek geçer"><b>Dışarı</b><small>Uzaklaşır</small></button>
+          </div>
+        </div>
         <div id="transDurBox"><label>Geçiş süresi <span id="transDurV">1.0 sn</span></label>
         <input type="range" id="transDur" min="2" max="30" value="10">
         <p class="hint">Kısa kliplerde geçiş, klibin yarısını geçmeyecek şekilde otomatik kısalır.</p></div>
@@ -302,8 +309,8 @@ label.chk input{width:16px;flex:0 0 auto}
           <select id="ciTrans">
             <option value="auto">Genel ayar</option><option value="none">Yok (düz kesme)</option>
             <option value="dissolve">Yumuşak</option><option value="fade">Kararma</option><option value="flash">Flaş</option>
-            <option value="slide">Kaydırma ←</option><option value="slide:r">Kaydırma →</option><option value="slide:u">Kaydırma ↑</option><option value="slide:d">Kaydırma ↓</option><option value="zoom">Yakınlaşma</option><option value="blur">Bulanık</option>
-            <option value="leak">Işık sızması</option><option value="whip">Whip pan ←</option><option value="whip:r">Whip pan →</option><option value="whip:u">Whip pan ↑</option><option value="whip:d">Whip pan ↓</option><option value="punch">Zoom vuruşu</option>
+            <option value="slide">Kaydırma ←</option><option value="slide:r">Kaydırma →</option><option value="slide:u">Kaydırma ↑</option><option value="slide:d">Kaydırma ↓</option><option value="zoom">Yakınlaşma (içeri)</option><option value="zoom:out">Yakınlaşma (dışarı)</option><option value="blur">Bulanık</option>
+            <option value="leak">Işık sızması</option><option value="whip">Whip pan ←</option><option value="whip:r">Whip pan →</option><option value="whip:u">Whip pan ↑</option><option value="whip:d">Whip pan ↓</option><option value="punch">Zoom vuruşu (içeri)</option><option value="punch:out">Zoom vuruşu (dışarı)</option>
             <option value="spin">Dönme</option><option value="glitch">Glitch</option><option value="shake">Sarsıntı</option>
           </select>
         </div>
@@ -787,7 +794,7 @@ const FORMATS = {'9:16':[1080,1920],'4:5':[1080,1350],'1:1':[1080,1080],'16:9':[
 
 const S = {
   clips: [], texts: [], vo: null,
-  transType:'none', transDur:1, transDir:'l',
+  transType:'none', transDur:1, transDir:'l', transZoom:'in',
   ofx:{grain:false, vhs:false, rgb:false, bars:false, prog:false, progPos:'top', progColor:'#ff2d55'}, music:null, filter:'none', filterAmt:1, vig:0,
   subs:{items:[], style:{preset:'karaoke', font:'Montserrat', size:76, color:'#ffffff', hl:'#ffd400', upper:true, words:4, x:0.5, y:0.72}},
   fmt:'9:16', fit:'blur', blurAmt:0.6, bgDim:0.2, safe:'', bg:'#000000', zoom:1, bright:100, contrast:100, sat:100, master:1, voVol:1,
@@ -1007,7 +1014,10 @@ $('styleBtns').onclick = e => { const b = e.target.closest('button'); if (!b) re
   for (const c of S.clips) if (c.look) c.look = {...c.look, filter: st.filter, vig: st.vig};
   syncControls(); seek(0); refresh(); captureNow(); toast(st.msg); };
 function syncTransDir(){ $('transDirBox').style.display = DIRT.includes(S.transType) ? 'block' : 'none';
-  $('transDir').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.d === (S.transDir || 'l'))); }
+  $('transDir').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.d === (S.transDir || 'l')));
+  $('transZoomBox').style.display = ZOOMT.includes(S.transType) ? 'block' : 'none';
+  $('transZoom').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.d === (S.transZoom || 'in'))); }
+$('transZoom').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.transZoom = b.dataset.d; syncTransDir(); draw(); };
 $('transDir').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.transDir = b.dataset.d; syncTransDir(); draw(); };
 $('transDur').oninput = e => { S.transDur = e.target.value/10; $('transDurV').textContent = S.transDur.toFixed(1) + ' sn'; draw(); };
 $('fileVideo').onchange = e => { addVideoFiles([...e.target.files]); e.target.value = ''; };
@@ -1201,7 +1211,9 @@ const tmpCv = document.createElement('canvas'), tmpCtx = tmpCv.getContext('2d');
 const ease = p => p < .5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2)/2;
 // i. klibin girişindeki geçiş: klibe özel seçim, yoksa genel ayar
 const DIRT = ['slide', 'whip']; // yönü seçilebilen geçişler
+const ZOOMT = ['zoom', 'punch']; // zoom yönü (içeri/dışarı) seçilebilen geçişler
 function trOf(i){ const c = S.clips[i]; if (!c || i <= 0) return 'none'; if (c.trans && c.trans !== 'auto') return c.trans;
+  if (ZOOMT.includes(S.transType)) return S.transZoom === 'out' ? S.transType + ':out' : S.transType;
   return DIRT.includes(S.transType) && S.transDir && S.transDir !== 'l' ? S.transType + ':' + S.transDir : S.transType; }
 // yön: kayma vektörü (l = içerik sola kayar, yeni klip sağdan gelir)
 const DIRV = {l: [-1, 0], r: [1, 0], u: [0, -1], d: [0, 1]};
@@ -1217,7 +1229,10 @@ const TRANS = {
   dissolve(p){ ctx.globalAlpha = 1 - p; ctx.drawImage(prevCv, 0, 0, this.W, this.H); },
   slide(p, q, ks, dir){ const {W, H} = this, cur = curFrame(), [vx, vy] = DIRV[dir] || DIRV.l;
     ctx.drawImage(prevCv, vx*W*p, vy*H*p, W, H); ctx.drawImage(cur, vx*W*(p-1), vy*H*(p-1), W, H); },
-  zoom(p){ const z = 1 + (1 - p)*0.35; ctx.globalAlpha = 1 - p; drawZoomed(prevCv, z, 0, this.W, this.H); },
+  // içeri: eski klip büyüyerek kaybolur; dışarı: eski klip küçülür, yeni klip yakından yerine oturur
+  zoom(p, q, ks, dir){ const {W, H} = this, out = dir === 'out';
+    if (out) drawZoomed(curFrame(), 1 + (1 - p)*0.35, 0, W, H);
+    ctx.globalAlpha = 1 - p; drawZoomed(prevCv, out ? 1 - 0.4*p : 1 + 0.35*p, 0, W, H); },
   blur(p, q, ks){ const {W, H} = this, cur = curFrame(), b = Math.sin(Math.PI*q) * 22 * ks;
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     ctx.filter = `blur(${b.toFixed(1)}px)`; ctx.drawImage(cur, 0, 0, W, H);
@@ -1232,9 +1247,11 @@ const TRANS = {
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     ctx.filter = b > 0.5 ? `blur(${b.toFixed(1)}px)` : 'none';
     ctx.drawImage(prevCv, vx*W*p, vy*H*p, W, H); ctx.drawImage(cur, vx*W*(p-1), vy*H*(p-1), W, H); },
-  punch(p, q, ks){ const {W, H} = this, cur = curFrame(), first = q < 0.5, t = first ? q*2 : 2 - q*2; // 0→1→0
+  punch(p, q, ks, dir){ const {W, H} = this, cur = curFrame(), first = q < 0.5, t = first ? q*2 : 2 - q*2; // 0→1→0
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-    ctx.filter = `blur(${(t*16*ks).toFixed(1)}px)`; drawZoomed(first ? prevCv : cur, 1 + 0.7*ease(t), 0, W, H); },
+    ctx.filter = `blur(${(t*16*ks).toFixed(1)}px)`; const img = first ? prevCv : cur;
+    if (dir === 'out'){ drawZoomed(img, 1.3, 0, W, H); drawZoomed(img, 1 - 0.45*ease(t), 0, W, H); } // boşalan kenarı aynı kare doldurur
+    else drawZoomed(img, 1 + 0.7*ease(t), 0, W, H); },
   spin(p, q, ks){ const {W, H} = this, cur = curFrame(), first = q < 0.5, t = first ? q*2 : 2 - q*2;
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     ctx.filter = `blur(${(t*12*ks).toFixed(1)}px)`;
@@ -2873,7 +2890,7 @@ const store = (() => {
 
 // ---------- proje durumu: kaydet / geri yükle / geri al ----------
 const LK = ['filter','filterAmt','vig','bright','contrast','sat','zoom'];
-const LOOK = ['ofx','filter','filterAmt','vig','transType','transDur','transDir','fmt','fit','blurAmt','bgDim','safe','bg','zoom','bright','contrast','sat','master','voVol'];
+const LOOK = ['ofx','filter','filterAmt','vig','transType','transDur','transDir','transZoom','fmt','fit','blurAmt','bgDim','safe','bg','zoom','bright','contrast','sat','master','voVol'];
 function snapshot(){
   const o = {v:1};
   for (const k of LOOK) o[k] = S[k];
