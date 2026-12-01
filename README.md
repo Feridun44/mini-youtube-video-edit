@@ -54,6 +54,7 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 - **Fotoğraf geçişi:** fotoğrafların geçişi tek yerden seçilir; "Geçişi ve hareketi kaldır" kaymayı ve yakınlaşmayı tek tıkla kapatır
 - **Toplu düzenleme:** klip, fotoğraf ve yazıların yanındaki kutucukları işaretle; ayarlar yalnız işaretlilere birlikte uygulanır, tek ↶ ile geri alınır
 - **Fotoğraf gibi akma:** video akıcı oynamak yerine art arda fotoğraflar gibi kare kare atlar; karenin ekranda kalma süresi 0,05–2 sn arası seçilir, ses normal akar
+- **Düzelt sekmesi:** büyük görüntüde fareyle kırpma (serbest ya da hazır oran), baş/son kesme, kare kare gezme, bölme, aradan parça çıkarma ve renk düzeltme
 - **Geri al / yinele:** Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z ya da üst çubuktaki ↶ ↷
 
 ## Notlar

@@ -248,6 +248,33 @@ label.chk input{width:16px;flex:0 0 auto}
   .chgOn header{padding-top:2px;padding-bottom:2px}
   .chgOn main{padding-top:4px;padding-bottom:4px}
 }
+/* Düzelt sekmesi */
+#viewTabs{margin:0 auto 0 12px;padding:2px;flex:none} #viewTabs button{padding:2px 14px;min-height:28px}
+.logo{margin-right:0}
+#fixView{grid-row:2/4;display:grid;grid-template-columns:240px minmax(0,1fr) 304px;gap:12px;padding:12px;min-height:0}
+#app.fixOn>main,#app.fixOn>footer{display:none}
+.fixPad{padding:12px 14px 0}
+#fixList{overflow:auto;flex:1;padding:0 14px 14px}
+#fixList .item img{width:30px;height:36px;object-fit:cover;border-radius:4px;flex:none;background:var(--line)}
+#fixList .ok{color:#1f9d63;font-weight:800}
+#fixStage{flex:1;min-height:0;position:relative;background:#1b1e26;border-radius:14px 14px 0 0}
+#fixCv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#fixEmpty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#c9ced8;pointer-events:none}
+#fixTime{padding:10px 14px 14px}
+#fixT{color:var(--muted);font-size:12.5px}
+#fixStrip{position:relative;height:56px;margin:10px 8px;background:var(--panel2);border-radius:6px;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none}
+#fixFilm{width:100%;height:100%;border-radius:6px;display:block}
+#fixStrip i{position:absolute;top:0;bottom:0;pointer-events:none}
+#fixOff1,#fixOff2{background:rgba(238,240,244,.78)}
+#fixCutR{background:rgba(229,72,77,.45)}
+#fixSel{border:solid var(--acc);border-width:3px 0}
+#fixStrip b{position:absolute;top:0;bottom:0;width:12px;margin-left:-12px;background:var(--acc);border-radius:5px 0 0 5px;cursor:ew-resize}
+#fixStrip b:after{content:"";position:absolute;inset:0 -12px}
+#fixStrip #fixOut{margin-left:0;border-radius:0 5px 5px 0}
+#fixPh{width:2px;margin-left:-1px;background:var(--warn)}
+#fixCuts{flex-wrap:wrap;gap:6px} #fixCuts button{padding:6px 8px;white-space:nowrap}
+#fixTools{overflow:auto;flex:1;padding-bottom:14px}
+@media (max-width:1180px) and (min-width:981px){#fixView{grid-template-columns:200px minmax(0,1fr) 270px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
 @media (max-width:980px){
@@ -259,6 +286,11 @@ label.chk input{width:16px;flex:0 0 auto}
   #transport{order:-1;background:var(--panel);border:1px solid var(--line);border-radius:14px}
   #cv{height:min(34vh,360px);max-height:none}
   .pane{max-height:none}
+  #fixView{grid-row:auto;grid-template-columns:minmax(0,1fr);padding:10px 16px}
+  #fixMid{display:contents}
+  #fixStage{order:-2;height:38vh;flex:none;position:sticky;top:0;z-index:6;border-radius:0 0 14px 14px}
+  #fixTime{order:-1;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+  #fixList{max-height:220px}
   header{flex-wrap:wrap;padding:10px 16px}
   #info{order:3;flex-basis:100%;text-align:left}
   #tlScroll,#tlbar{padding-left:16px;padding-right:16px}
@@ -281,6 +313,7 @@ label.chk input{width:16px;flex:0 0 auto}
 <div id="topbar">
 <header>
   <div class="logo">Kurgu<span>Masası</span></div>
+  <div class="tabs" id="viewTabs"><button class="active" data-v="edit" aria-pressed="true">Kurgu</button><button data-v="fix" aria-pressed="false">Düzelt</button></div>
   <div id="info" hidden>0 klip · 0:00 · 1080×1920</div>
   <span id="saveState" class="mono" title="Çalışman bu tarayıcıda otomatik kaydedilir"></span>
   <button id="btnUndo" class="ghost" title="Geri al (Ctrl/Cmd+Z)" aria-label="Geri al" disabled>↶</button>
@@ -295,6 +328,38 @@ label.chk input{width:16px;flex:0 0 auto}
 </div>
 </div>
 
+<section id="fixView" hidden aria-label="Video düzeltme">
+  <div class="panel" id="fixLeft">
+    <div class="fixPad"><button id="fixAdd" class="primary" style="width:100%">+ Video / foto ekle</button>
+    <div class="markBar" id="fixBar" hidden></div></div>
+    <div class="list" id="fixList"></div>
+  </div>
+  <div class="panel" id="fixMid">
+    <div id="fixStage"><canvas id="fixCv" aria-label="Kırpma alanı: kenar ve köşelerden çek, içinden tutup taşı"></canvas><p id="fixEmpty" class="hint">Düzeltmek için video ya da fotoğraf ekle.</p></div>
+    <div id="fixTime">
+      <div class="row" id="fixCtl">
+        <button id="fixPlay" class="primary auto" aria-label="Oynat">▶</button>
+        <button id="fixB" class="auto" title="Bir kare geri (←)" aria-label="Bir kare geri">|◀</button>
+        <button id="fixF" class="auto" title="Bir kare ileri (→)" aria-label="Bir kare ileri">▶|</button>
+        <span class="mono" id="fixT"></span>
+      </div>
+      <div id="fixStrip"><canvas id="fixFilm"></canvas><i id="fixOff1"></i><i id="fixOff2"></i><i id="fixCutR"></i><i id="fixSel"></i>
+        <b id="fixIn" role="slider" tabindex="0" aria-label="Baş"></b><b id="fixOut" role="slider" tabindex="0" aria-label="Son"></b><i id="fixPh"></i></div>
+      <div class="row" id="fixCuts">
+        <button id="fixInHere" title="Klibin başını bu kareye getir">Başı buraya</button><button id="fixOutHere" title="Klibin sonunu bu kareye getir">Sonu buraya</button><button id="fixSplit" title="Klibi bu kareden böl (S)">✂ Böl</button>
+        <button id="fixA" title="Çıkarılacak aralığın başı">Aralık başı</button><button id="fixZ" title="Çıkarılacak aralığın sonu">Aralık sonu</button><button id="fixCut" class="danger" disabled>Aralığı çıkar</button>
+      </div>
+    </div>
+  </div>
+  <div class="panel" id="fixRight">
+    <div class="row fixPad"><button id="fixPrev">‹ Önceki</button><button id="fixNext">Sonraki ›</button></div>
+    <div class="fixPad" id="fixTools">
+      <p class="markNote" data-m="c" hidden></p>
+      <h3>Kırpma oranı</h3>
+      <div class="row" id="fixRatio" style="flex-wrap:wrap;gap:4px"><button data-r="0" class="on">Serbest</button><button data-r="0.5625">9:16</button><button data-r="1">1:1</button><button data-r="0.8">4:5</button><button data-r="1.7777777778">16:9</button></div>
+    </div>
+  </div>
+</section>
 <main>
   <!-- SOL PANEL -->
   <section class="panel">
@@ -458,8 +523,8 @@ label.chk input{width:16px;flex:0 0 auto}
           <p class="hint">Video akmaz; art arda fotoğraflar gibi kare kare atlar. Süre, her karenin ekranda kalma süresidir. Ses ve klip süresi değişmez.</p>
         </div>
         <div id="ciAudio">
-        <label>Klip sesi <span id="ciVolV">100%</span></label>
-        <div class="row"><input type="range" id="ciVol" min="0" max="200" value="100"><button class="auto" id="ciMute">Sessiz</button></div>
+        <div id="volBlock"><label>Klip sesi <span id="ciVolV">100%</span></label>
+        <div class="row"><input type="range" id="ciVol" min="0" max="200" value="100"><button class="auto" id="ciMute">Sessiz</button></div></div><span id="volHome" hidden></span>
         <button id="ciSil" style="width:100%;margin-top:8px">✂ Sessiz yerleri kes</button>
         <p class="hint">Konuşma videolarında duraklamaları otomatik çıkarır (jump cut). Klip parçalara bölünür.</p>
         </div>
@@ -828,13 +893,15 @@ label.chk input{width:16px;flex:0 0 auto}
           <button data-sc="all"><b>Tüm klipler</b><small>Hepsi birlikte değişir</small></button>
         </div>
       </div>
+      <div id="cropBlock">
       <h3 style="margin-top:12px">Videoyu kırp</h3>
       <p class="hint" style="margin-top:0" id="cropHint">Seçili klibin kenarlarını kes. Altta bozuk kısım, yazı ya da logo varsa Alt'ı artır.</p>
-      <label>Üst <span id="cropTV">0%</span></label><input type="range" id="cropT" min="0" max="45" value="0">
-      <label>Alt <span id="cropBV">0%</span></label><input type="range" id="cropB" min="0" max="45" value="0">
-      <label>Sol <span id="cropLV">0%</span></label><input type="range" id="cropL" min="0" max="45" value="0">
-      <label>Sağ <span id="cropRV">0%</span></label><input type="range" id="cropR" min="0" max="45" value="0">
+      <label>Üst <span id="cropTV">0%</span></label><input type="range" id="cropT" min="0" max="90" value="0">
+      <label>Alt <span id="cropBV">0%</span></label><input type="range" id="cropB" min="0" max="90" value="0">
+      <label>Sol <span id="cropLV">0%</span></label><input type="range" id="cropL" min="0" max="90" value="0">
+      <label>Sağ <span id="cropRV">0%</span></label><input type="range" id="cropR" min="0" max="90" value="0">
       <div class="row" style="margin-top:6px"><button id="cropAll" style="flex:1">Tüm kliplere uygula</button><button id="cropReset" style="flex:1">Kırpmayı sıfırla</button></div>
+      </div><span id="cropHome" hidden></span>
       <h3 style="margin-top:12px">Boşlukları doldur</h3>
       <p class="hint" style="margin-top:0">Video oranı platforma uymadığında üstte/altta ya da yanlarda kalan boşluk.</p>
       <div class="opts" id="fitBtns">
@@ -884,6 +951,7 @@ label.chk input{width:16px;flex:0 0 auto}
         <option value="shorts">YouTube Shorts</option>
       </select>
       <p class="hint">Uygulamanın butonları ve açıklaması yazının üstüne gelmesin diye kapalı alanları gösterir. Sadece önizlemede görünür, videoya girmez. Değerler yaklaşıktır.</p>
+      <div id="adjBlock">
       <h3 style="margin-top:14px" id="adjHead">Düzeltme</h3>
       <div class="row"><button id="adjAuto" class="primary" style="flex:1">✨ Otomatik</button><button id="adjCmp" style="flex:1" title="Basılı tut: düzeltmesiz hali göster">Öncesi</button></div>
       <div id="adjBox"></div>
@@ -893,6 +961,7 @@ label.chk input{width:16px;flex:0 0 auto}
       </div>
       <label>Ufuk düzeltme <span id="tiltV">0°</span></label><input type="range" id="tilt" min="-200" max="200" value="0" aria-label="Ufuk düzeltme">
       <button id="adjReset" style="margin-top:10px;width:100%">Düzeltmeyi sıfırla</button>
+      </div><span id="adjHome" hidden></span>
       <h3 style="margin-top:14px">Filtre</h3>
       <div class="opts opts3" id="fxPreset">
         <button data-f="none" class="on"><b>Yok</b><small>Orijinal</small></button>
@@ -1001,6 +1070,7 @@ const S = {
   sel:null, selText:null, t:0, playing:false, cur:0, exporting:null, pps:60
 };
 let uid = 1;
+let fixOn = false; const fx = {id: null, t: 0, sent: null, play: false, a: null, b: null, ratio: 0}; // Düzelt sekmesinin durumu
 
 // ---------- yardımcılar ----------
 const fmtT = s => { s = Math.round(Math.max(0, s||0)*100)/100; const m = Math.floor(s/60); const r = s - m*60; return m + ':' + r.toFixed(2).padStart(5,'0'); };
@@ -1512,6 +1582,7 @@ function voTick(){
   else if (inside && Math.abs(el.currentTime - l) > 0.2) el.currentTime = l;
 }
 function play(){
+  if (fixOn) setFix(false);
   if (!S.clips.length) return toast('Önce video yükle');
   ensureAudio();
   if (S.t >= total() - 0.05) S.t = 0;
@@ -1519,10 +1590,11 @@ function play(){
   const {i, local} = locate(S.t);
   startClip(i, local); if (!(S.exporting && S.exporting.held)){ syncVO(); musicTick(true); } updTransport();
 }
-function stop(){ S.playing = false; coolDown(); pauseAll(); updTransport(); }
+function stop(){ fx.play = false; S.playing = false; coolDown(); pauseAll(); updTransport(); }
 function toggle(){ S.playing ? stop() : play(); }
 function seek(t){
   const T = total(); S.t = clamp(t, 0, T);
+  if (fixOn){ S.cur = S.clips.length ? locate(S.t).i : 0; draw(); updTime(); return; } // video konumu Düzelt'in elinde
   if (!S.clips.length){ draw(); updTime(); return; }
   const {i, local} = locate(S.t);
   if (S.playing){ startClip(i, local); syncVO(); musicTick(true); }
@@ -1581,7 +1653,7 @@ function tick(){
     if (S.exporting) $('exBar').style.width = (100 * S.t / Math.max(0.01,total())) + '%';
     updTime();
   }
-  if (!recording) prepNext();
+  if (!recording && !fixOn) prepNext(); // Düzelt'te klibin konumunu değiştirmesin
   draw();
   requestAnimationFrame(tick);
 }
@@ -1655,6 +1727,7 @@ cv.addEventListener('pointermove', e => {
 const endDrag = () => { if (drag){ drag = null; cv.style.cursor = 'grab'; refresh(); } };
 cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
 function draw(){
+  if (fixOn && !S.exporting && !S.fullRes) return drawFix(); // kurgu önizlemesi gizli
   const [W,H] = FORMATS[S.fmt];
   // Önizleme: ekranda görünen piksel kadar çiz (küçültme bozulması olmasın). Dışa aktarma / PNG: tam çözünürlük.
   let k = 1;
@@ -2653,7 +2726,7 @@ function updTransport(){
   $('tPlay').textContent = S.playing ? '❚❚' : '▶'; $('tPlay').setAttribute('aria-label', S.playing ? 'Duraklat' : 'Oynat');
 }
 function refresh(){
-  const fk = document.activeElement && document.activeElement.dataset.k, fb = document.activeElement && document.activeElement.closest('#clipList,#textList,.markBar');
+  const fk = document.activeElement && document.activeElement.dataset.k, fb = document.activeElement && document.activeElement.closest('#clipList,#textList,#fixList,.markBar');
   { const n = ownTrans().length; $('transOwn').style.display = n ? 'block' : 'none';
     $('transOwn').textContent = n ? `${n} klibin kendi geçişi var. Buradan bir geçiş seçersen hepsine uygulanır.` : ''; }
   refreshPhotos();
@@ -2769,7 +2842,7 @@ function refresh(){
   refreshVO(); refreshMusic(); refreshSubs();
   // sıralama
   $('rankOn').textContent = S.rank.on ? 'Açık' : 'Kapalı'; $('rankOn').classList.toggle('on', S.rank.on);
-  refreshMarks();
+  refreshMarks(); if (fixOn) syncFix();
   if (fk && fb && !fb.contains(document.activeElement)) [...fb.querySelectorAll('[data-k]')].find(o => o.dataset.k === fk)?.focus({preventScroll: true}); // liste yeniden kuruldu: odağı koru
   drawTimeline(); updTime(); draw();
 }
@@ -2992,7 +3065,7 @@ function switchTab(group, id){
   const tabs = document.querySelector(`.tabs[data-group="${group}"]`);
   tabs.querySelectorAll('button').forEach(b => { const on = b.dataset.tab === id; b.classList.toggle('active', on); $(b.dataset.tab).classList.toggle('active', on); });
 }
-document.querySelectorAll('.tabs').forEach(t => t.addEventListener('click', e => { const b = e.target.closest('button'); if (b) switchTab(t.dataset.group, b.dataset.tab); }));
+document.querySelectorAll('.tabs[data-group]').forEach(t => t.addEventListener('click', e => { const b = e.target.closest('button'); if (b) switchTab(t.dataset.group, b.dataset.tab); }));
 
 // ---------- transport ----------
 $('tPlay').onclick = toggle;
@@ -3062,6 +3135,7 @@ function deleteMarked(set){
 function refreshMarks(){
   const m = marked(), t = markedT(), x = selTxt(), ph = m.filter(c => c.el.isPhoto).length;
   markBar($('markBar'), marks, S.clips, m, [['Fotoğraflar', c => c.el.isPhoto], ['Videolar', c => !c.el.isPhoto]].filter(([, f]) => S.clips.some(f) && !S.clips.every(f)));
+  if (fixOn) markBar($('fixBar'), marks, S.clips, m, []);
   markBar($('markBarT'), marksT, S.texts, t, []);
   const note = (k, txt) => document.querySelectorAll(`.markNote[data-m="${k}"]`).forEach(e => { e.hidden = !txt; e.textContent = txt; });
   note('c', m.length ? `${m.length} klip birlikte değişiyor` : '');
@@ -3319,8 +3393,9 @@ function cropClip(){ return editClip() || S.clips[S.cur]; }
 for (const K of 'TBLR'){
   const el = $('crop'+K), key = K.toLowerCase();
   el.oninput = () => { const c = cropClip(); if (!c) return;
-    const v = el.value/100; for (const o of geoTargets()) o.crop = {...cropOf(o), [key]: v};
-    $('crop'+K+'V').textContent = el.value + '%'; draw(); };
+    const opp = {t: 'b', b: 't', l: 'r', r: 'l'}[key]; // karşı kenarla birlikte en az %10 görüntü kalsın
+    for (const o of geoTargets()){ const k = cropOf(o); o.crop = {...k, [key]: Math.max(0, Math.min(el.value/100, 0.9 - k[opp]))}; }
+    el.value = Math.round(cropOf(c)[key]*100); $('crop'+K+'V').textContent = el.value + '%'; draw(); };
   el.addEventListener('change', () => { captureNow(); refresh(); });
 }
 $('cropReset').onclick = () => { const c = cropClip(); if (!c) return; captureNow(); for (const o of marked().length ? marked() : [c]) o.crop = {t:0,b:0,l:0,r:0}; refresh(); draw(); captureNow(); toast('Kırpma sıfırlandı'); };
@@ -3870,6 +3945,7 @@ function pickMime(){
 }
 $('btnExport').onclick = () => {
   if (!S.clips.length || S.exporting) return;
+  setFix(false);
   if (S.clips.some(c => c.el.missing)) return toast('Okunamayan klip var; önce onu sil ya da sayfayı yenile');
   const mm = pickMime(); if (!mm) return toast('Bu tarayıcı video kaydını desteklemiyor');
   ensureAudio(); stop();
@@ -3935,6 +4011,177 @@ $('exCancel').onclick = () => {
   if (S.exporting){ S.exporting.cancelled = true; stop(); S.exporting.rec.stop(); toast('Dışa aktarma iptal'); }
   else exBox(false);
 };
+
+// ---------- Düzelt sekmesi: büyük görüntüde kırpma, baş/son kesme ve düzeltme ----------
+// kırpma, düzeltme ve ses alanları tektir; sekme açılınca buraya taşınır, kapanınca yerine döner
+const fixCv = $('fixCv'), fixG = fixCv.getContext('2d');
+function setFix(on){
+  if (on === fixOn) return; if (on && (recording || S.exporting)) return toast('Önce kaydı bitir');
+  stop(); if (!on && fx.id != null) fixPause();
+  if (on && !selClip()) S.sel = S.clips[S.cur]?.id ?? S.clips[0]?.id ?? null;
+  fixOn = on; $('app').classList.toggle('fixOn', on); $('fixView').hidden = !on;
+  $('viewTabs').querySelectorAll('button').forEach(b => { const a = (b.dataset.v === 'fix') === on; b.classList.toggle('active', a); b.setAttribute('aria-pressed', a); });
+  for (const n of ['crop', 'adj', 'vol']) on ? $('fixTools').append($(n + 'Block')) : $(n + 'Home').before($(n + 'Block'));
+  if (on){ lookScope = 'clip'; $('lookScope').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.sc === 'clip')); fx.id = null; }
+  else { $('volBlock').hidden = false; fx.id = null; }
+  refresh(); if (!on) seek(S.t);
+}
+$('viewTabs').onclick = e => { const b = e.target.closest('button'); if (b) setFix(b.dataset.v === 'fix'); };
+$('fixAdd').onclick = () => $('fileVideo').click();
+const fixClip = () => selClip();
+const fixVid = () => { const c = fixClip(); return c && !c.el.isPhoto ? c : null; };
+const fixDone = c => { const k = cropOf(c), g = geoOf(c), L = lookOf(c); return k.t || k.b || k.l || k.r || g.rot || g.fx || g.fy || g.tilt || !plainLook({...PLAIN, adj: L.adj}) || (!c.el.isPhoto && (c.in > 0.05 || c.out < c.dur - 0.05)); };
+function fixPause(){ fx.play = false; const c = S.clips.find(o => o.id === fx.id); if (c && !c.el.paused){ c.el.pause(); fx.t = c.el.currentTime; } }
+function fixSeek(t){ const c = fixVid(); if (!c) return; fixPause(); fx.t = clamp(t, 0, c.dur - 0.001); fx.sent = null; draw(); }
+function fixStep(n){ const c = fixVid(); if (c) fixSeek((Math.round(fx.t*30) + n)/30 + 0.001); }
+function syncFix(){
+  const c = fixClip(); if (c && c.id !== fx.id){ fixPause(); fx.id = c.id; fx.t = c.in; fx.sent = null; fx.a = fx.b = null; fx.ratio = 0; }
+  if (!c){ fixPause(); fx.id = null; }
+  $('fixEmpty').style.display = c ? 'none' : 'flex';
+  $('fixTime').style.visibility = fixVid() && !c.el.missing ? '' : 'hidden'; $('fixTools').style.visibility = c ? '' : 'hidden'; $('volBlock').hidden = !fixVid();
+  const i = S.clips.indexOf(c); $('fixPrev').disabled = i <= 0; $('fixNext').disabled = i < 0 || i >= S.clips.length - 1;
+  const top = $('fixList').scrollTop;
+  $('fixList').replaceChildren(...S.clips.map((o, k) => {
+    const d = document.createElement('div'); d.className = 'item' + (o === c ? ' sel' : '');
+    const im = document.createElement('img'), n = document.createElement('span'); im.alt = ''; const th = MEDIA[o.mid] && MEDIA[o.mid].thumb; if (th) im.src = th;
+    n.className = 'nm'; n.textContent = `${k + 1}. ${o.name}`; n.title = o.name; d.append(markBox(marks, o.id, n.textContent), im, n);
+    if (fixDone(o)){ const y = document.createElement('span'); y.className = 'ok'; y.textContent = '✓'; y.title = 'Düzeltildi'; d.append(y); }
+    d.onclick = e => { if (e.target.closest('.mark')) return; S.sel = o.id; S.focus = 'clip'; refresh(); };
+    return d;
+  })); $('fixList').scrollTop = top;
+  fixUi(); drawFix(); fixFilm();
+}
+const fixGo = n => { const i = S.clips.indexOf(fixClip()) + n; if (S.clips[i]){ S.sel = S.clips[i].id; S.focus = 'clip'; refresh(); } };
+$('fixPrev').onclick = () => fixGo(-1); $('fixNext').onclick = () => fixGo(1);
+function fixUi(){
+  const c = fixVid(); $('fixRatio').querySelectorAll('button').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.r - fx.ratio) < 1e-6));
+  { const b = $('fixPlay'), t = fx.play ? '❚❚' : '▶'; if (b.textContent !== t){ b.textContent = t; b.setAttribute('aria-label', fx.play ? 'Duraklat' : 'Oynat'); } }
+  if (!c) return; const p = t => (100*clamp(t/c.dur, 0, 1)) + '%', st = (id, l, w) => { $(id).style.left = l; $(id).style.width = w; }, pc = (a, b) => (100*Math.max(0, b - a)/c.dur) + '%';
+  $('fixIn').style.left = p(c.in); $('fixOut').style.left = p(c.out); $('fixPh').style.left = p(fx.t);
+  for (const [id, v] of [['fixIn', c.in], ['fixOut', c.out]]){ const e = $(id); e.setAttribute('aria-valuenow', v.toFixed(2)); e.setAttribute('aria-valuemin', 0); e.setAttribute('aria-valuemax', c.dur.toFixed(2)); }
+  st('fixOff1', '0', p(c.in)); st('fixOff2', p(c.out), pc(c.out, c.dur)); st('fixSel', p(c.in), pc(c.in, c.out));
+  const a = fx.a, b = fx.b, ok = a != null && b != null && b - a > 0.04; $('fixCut').disabled = !ok;
+  if (ok) st('fixCutR', p(a), pc(a, b)); else st('fixCutR', p(a ?? b ?? 0), a != null || b != null ? '2px' : '0');
+  $('fixT').textContent = `${fmtT(fx.t)} · baş ${c.in.toFixed(2)} · son ${c.out.toFixed(2)} · kalan ${(c.out - c.in).toFixed(2)} sn`;
+}
+// film şeridi: ayrı bir video öğesiyle, oynatmayı etkilemeden
+async function fixFilm(){
+  const c = fixVid(), f = $('fixFilm'), m = c && MEDIA[c.mid]; if (!m || m.el.missing) return;
+  const show = () => { if (fixVid()?.mid !== c.mid) return; f.width = m.strip.width; f.height = m.strip.height; f.getContext('2d').drawImage(m.strip, 0, 0); };
+  if (m.strip) return show(); if (m.stripBusy) { f.width = f.width; return; }
+  m.stripBusy = true; f.width = f.width;
+  const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.playsInline = true; v.src = m.el.src;
+  const once = n => new Promise((res, rej) => { v.addEventListener(n, res, {once: true}); v.addEventListener('error', rej, {once: true}); setTimeout(rej, 8000); });
+  try {
+    await once('loadeddata'); const s = document.createElement('canvas'), n = 14; s.width = 980; s.height = 56; const g = s.getContext('2d'), w = s.width/n; m.strip = s;
+    for (let i = 0; i < n; i++){ const p = once('seeked'); v.currentTime = Math.max(0.001, m.dur*(i + 0.5)/n); await p; if (MEDIA[c.mid] !== m) break;
+      const k = Math.max(w/v.videoWidth, s.height/v.videoHeight), sw = w/k, sh = s.height/k; g.drawImage(v, (v.videoWidth - sw)/2, (v.videoHeight - sh)/2, sw, sh, i*w, 0, w, s.height); show(); }
+  } catch(e){ console.warn('film şeridi', e); } finally { m.stripBusy = false; v.removeAttribute('src'); v.load(); }
+}
+// --- görüntü
+const fixDim = c => { const w = c.el.videoWidth || 16, h = c.el.videoHeight || 9; return (c.rot || 0) % 2 && GFX.ok() ? [h, w] : [w, h]; };
+function fixView(c){ const d = window.devicePixelRatio || 1, W = fixCv.clientWidth, H = fixCv.clientHeight, [w, h] = fixDim(c), m = 24, k = Math.max(0.001, Math.min((W - 2*m)/w, (H - 2*m)/h));
+  return {d, x: (W - w*k)/2, y: (H - h*k)/2, w: w*k, h: h*k}; }
+function drawFix(){
+  const c = fixClip(), d = window.devicePixelRatio || 1, W = fixCv.clientWidth, H = fixCv.clientHeight;
+  if (fixCv.width !== Math.round(W*d) || fixCv.height !== Math.round(H*d)){ fixCv.width = Math.round(W*d); fixCv.height = Math.round(H*d); }
+  const g = fixG; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); if (!c) return;
+  const el = c.el;
+  if (!el.isPhoto){
+    if (fx.play){ if (el.currentTime >= c.out - 0.03 || el.ended || el.currentTime < c.in - 0.2){ el.currentTime = c.in; if (el.paused) el.play().catch(() => {}); } fx.t = el.currentTime; }
+    else if (fx.sent !== fx.t && !el.seeking){ fx.sent = fx.t; if (Math.abs(el.currentTime - fx.t) > 0.001) el.currentTime = fx.t; }
+    if (el.readyState < 2) return; fixUi();
+  }
+  const v = fixView(c), [fw, fh] = fixDim(c), geo = geoOf(c), L = cmp ? {...lookOf(c), ...PLAIN} : {...lookOf(c), efx: null}, src = el.img || el, s = srcRect(c), k = cropOf(c);
+  const part = (r, q, x, y, w, h) => { // q: yön; kırpılmış ve eğik hali dışa aktarılanla aynı yoldan geçer
+    const out = GFX.ok() && (!plainLook(L) || q.rot || q.fx || q.fy || q.tilt) && GFX.look(src, !!el.isPhoto, el.videoWidth, el.videoHeight, r, q, L, Math.max(1, Math.min(r.sw, w*d)), Math.max(1, Math.min(r.sh, h*d)), {});
+    out ? g.drawImage(out, x, y, w, h) : blit(g, src, r, x, y, w, h); };
+  const x = v.x + v.w*k.l, y = v.y + v.h*k.t, w = v.w*(1 - k.l - k.r), h = v.h*(1 - k.t - k.b);
+  part({sx: 0, sy: 0, sw: fw, sh: fh}, {...geo, tilt: 0}, v.x, v.y, v.w, v.h);
+  if (k.l || k.r || k.t || k.b || geo.tilt){ g.fillStyle = 'rgba(15,17,22,.72)'; g.fillRect(v.x, v.y, v.w, v.h); part(s, geo, x, y, w, h); }
+  g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.beginPath();
+  for (const i of [1, 2]){ g.moveTo(x + w*i/3, y); g.lineTo(x + w*i/3, y + h); g.moveTo(x, y + h*i/3); g.lineTo(x + w, y + h*i/3); } g.stroke();
+  g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.strokeRect(x, y, w, h);
+  g.lineWidth = 4; g.beginPath(); const a = Math.min(22, w/3, h/3);
+  for (const [X, Y, sx, sy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]){ g.moveTo(X + a*sx, Y); g.lineTo(X, Y); g.lineTo(X, Y + a*sy); }
+  g.moveTo(x + w/2 - a/2, y); g.lineTo(x + w/2 + a/2, y); g.moveTo(x + w/2 - a/2, y + h); g.lineTo(x + w/2 + a/2, y + h);
+  g.moveTo(x, y + h/2 - a/2); g.lineTo(x, y + h/2 + a/2); g.moveTo(x + w, y + h/2 - a/2); g.lineTo(x + w, y + h/2 + a/2); g.stroke();
+}
+// --- kırpma çerçevesi
+const fixTargets = c => marked().length ? marked() : [c];
+function fixHit(c, e){
+  const b = fixCv.getBoundingClientRect(), v = fixView(c), k = cropOf(c), px = e.clientX - b.left, py = e.clientY - b.top, R = e.pointerType === 'touch' ? 26 : 14;
+  const x0 = v.x + v.w*k.l, x1 = v.x + v.w*(1 - k.r), y0 = v.y + v.h*k.t, y1 = v.y + v.h*(1 - k.b);
+  if (px < x0 - R || px > x1 + R || py < y0 - R || py > y1 + R) return null;
+  const near = (p, a, z) => { const i = Math.abs(p - a), j = Math.abs(p - z); return Math.min(i, j) > R ? '' : i <= j ? 'a' : 'z'; };
+  const X = near(px, x0, x1), Y = near(py, y0, y1);
+  return {v, px, py, X, Y, box: {x: k.l, y: k.t, w: 1 - k.l - k.r, h: 1 - k.t - k.b}};
+}
+const fixMin = 0.1;
+// kutu: kesir cinsinden x,y,w,h. f: w/h (kesir) oranı, 0 = serbest
+function fixDrag(o, dx, dy, f){
+  let {x, y, w, h} = o.box;
+  if (!o.X && !o.Y) return {x: clamp(x + dx, 0, 1 - w), y: clamp(y + dy, 0, 1 - h), w, h};
+  let x1 = x + w, y1 = y + h;
+  if (o.X === 'a') x = clamp(x + dx, 0, x1 - fixMin); if (o.X === 'z') x1 = clamp(x1 + dx, x + fixMin, 1);
+  if (o.Y === 'a') y = clamp(y + dy, 0, y1 - fixMin); if (o.Y === 'z') y1 = clamp(y1 + dy, y + fixMin, 1);
+  if (!f) return {x, y, w: x1 - x, h: y1 - y};
+  const B = o.box, cx = B.x + B.w/2, cy = B.y + B.h/2, ax = o.X === 'a' ? B.x + B.w : B.x, ay = o.Y === 'a' ? B.y + B.h : B.y; // sabit kalan nokta
+  let W = o.X && o.Y ? Math.max(x1 - x, (y1 - y)*f) : o.X ? x1 - x : (y1 - y)*f;
+  const mw = !o.X ? 2*Math.min(cx, 1 - cx) : o.X === 'a' ? ax : 1 - ax, mh = !o.Y ? 2*Math.min(cy, 1 - cy) : o.Y === 'a' ? ay : 1 - ay;
+  W = Math.min(Math.max(W, fixMin, fixMin*f), mw, mh*f); const Hh = W/f;
+  return {x: !o.X ? cx - W/2 : o.X === 'a' ? ax - W : ax, y: !o.Y ? cy - Hh/2 : o.Y === 'a' ? ay - Hh : ay, w: W, h: Hh};
+}
+const boxCrop = b => ({l: Math.max(0, b.x), t: Math.max(0, b.y), r: Math.max(0, 1 - b.x - b.w), b: Math.max(0, 1 - b.y - b.h)});
+const fixF = c => { const [w, h] = fixDim(c); return fx.ratio ? fx.ratio*h/w : 0; };
+let fixD = null;
+fixCv.addEventListener('pointerdown', e => { const c = fixClip(); if (!c || c.el.missing || e.button) return; const h = fixHit(c, e); if (!h) return;
+  e.preventDefault(); captureNow(); rangeHold = true; fixD = {...h, c, id: e.pointerId}; fixCv.setPointerCapture(e.pointerId); });
+fixCv.addEventListener('pointermove', e => {
+  const c = fixClip(); if (!c) return;
+  if (!fixD){ const h = fixHit(c, e); fixCv.style.cursor = !h ? '' : h.X && h.Y ? (h.X === h.Y ? 'nwse-resize' : 'nesw-resize') : h.X ? 'ew-resize' : h.Y ? 'ns-resize' : 'move'; return; }
+  if (e.pointerId !== fixD.id) return;
+  const b = fixCv.getBoundingClientRect(), k = boxCrop(fixDrag(fixD, (e.clientX - b.left - fixD.px)/fixD.v.w, (e.clientY - b.top - fixD.py)/fixD.v.h, fixF(fixD.c)));
+  for (const o of fixTargets(fixD.c)) o.crop = {...k}; draw();
+});
+for (const n of ['pointerup', 'pointercancel']) fixCv.addEventListener(n, e => { if (!fixD || e.pointerId !== fixD.id) return; fixD = null; refresh(); });
+$('fixRatio').onclick = e => { const b = e.target.closest('button'); if (!b) return; const c = fixClip(); fx.ratio = +b.dataset.r; if (!c) return;
+  if (fx.ratio){ captureNow(); for (const o of fixTargets(c)){ const k = cropOf(o), f = fixF(o), cx = (k.l + 1 - k.r)/2, cy = (k.t + 1 - k.b)/2, w = Math.min(1, f), h = w/f;
+    o.crop = boxCrop({x: clamp(cx - w/2, 0, 1 - w), y: clamp(cy - h/2, 0, 1 - h), w, h}); } refresh(); captureNow(); } fixUi(); };
+$('geoBtns').addEventListener('click', e => { if (fixOn && e.target.closest('[data-g=l],[data-g=r]')){ fx.ratio = 0; fixUi(); } });
+// --- oynatma ve şerit
+$('fixPlay').onclick = () => { const c = fixVid(); if (!c || c.el.missing) return; if (fx.play){ fixPause(); return draw(); }
+  ensureAudio(); for (const o of S.clips) if (o.el !== c.el && !o.el.paused) o.el.pause();
+  if (c.el._gain){ c.el._gain.gain.cancelScheduledValues(0); c.el._gain.gain.value = c.muted ? 0 : c.vol; }
+  c.el._vf = null; c.el.playbackRate = 1; c.el.currentTime = fx.t >= c.in && fx.t < c.out - 0.1 ? fx.t : c.in; fx.play = true; fx.sent = null; c.el.play().catch(err => { fx.play = false; toast('Oynatılamadı: ' + err.message); }); fixUi(); };
+$('fixB').onclick = () => fixStep(-1); $('fixF').onclick = () => fixStep(1);
+let fixTr = null;
+const fixAt = e => { const b = $('fixStrip').getBoundingClientRect(); return clamp((e.clientX - b.left)/b.width, 0, 1)*fixVid().dur; };
+// zamanlar sürüklemenin başındaki duruma göre taşınır: ileri geri çekmek yazıları kaydırmaz
+function fixTrim(c, k, v, st){ k === 'in' ? setIn(c, v) : setOut(c, v); applyTime(st); fx.t = k === 'in' ? c.in : Math.max(c.in, c.out - 1/30); fx.sent = null; }
+$('fixStrip').addEventListener('pointerdown', e => { const c = fixVid(); if (!c || c.el.missing || e.button) return; e.preventDefault(); fixPause();
+  const k = e.target.id === 'fixIn' ? 'in' : e.target.id === 'fixOut' ? 'out' : 'seek'; $('fixStrip').setPointerCapture(e.pointerId);
+  if (k !== 'seek'){ captureNow(); rangeHold = true; fixTr = {k, c, st: timeState(), off: c[k] - fixAt(e)}; } else { fixTr = {k, c}; fixSeek(fixAt(e)); } });
+$('fixStrip').addEventListener('pointermove', e => { if (!fixTr) return; if (fixTr.k === 'seek') return fixSeek(fixAt(e)); fixTrim(fixTr.c, fixTr.k, fixAt(e) + fixTr.off, fixTr.st); draw(); });
+for (const n of ['pointerup', 'pointercancel']) $('fixStrip').addEventListener(n, () => { if (!fixTr) return; const k = fixTr.k; fixTr = null; if (k !== 'seek') refresh(); });
+const fixEdge = (k, v) => { const c = fixVid(); if (!c) return; fixPause(); captureNow(); fixTrim(c, k, v, timeState()); refresh(); captureNow(); };
+for (const [id, k] of [['fixIn', 'in'], ['fixOut', 'out']]) $(id).addEventListener('keydown', e => { const c = fixVid(), d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (!d || !c) return; e.preventDefault(); e.stopPropagation(); fixEdge(k, c[k] + d*(e.shiftKey ? 1 : 1/30)); });
+$('fixInHere').onclick = () => { const c = fixVid(); if (!c) return; if (fx.t > c.out - 0.1) return toast('Bu kare klibin sonundan sonra'); fixEdge('in', fx.t); };
+$('fixOutHere').onclick = () => { const c = fixVid(); if (!c) return; if (fx.t < c.in + 0.1) return toast('Bu kare klibin başından önce'); fixEdge('out', fx.t); };
+// klibi [a,b] aralıksız iki parçaya ayırır; a === b ise yalnız böler
+function fixParts(c, a, b, trans){
+  fixPause(); captureNow(); const st = timeState(), i = S.clips.indexOf(c), n = {...c, id: uid++, in: b, label: '', ...(trans ? {trans} : {})}; c.out = a;
+  S.clips.splice(i + 1, 0, n); if (marks.has(c.id)) marks.add(n.id); applyTime(st); S.focus = 'clip'; return n;
+}
+$('fixSplit').onclick = () => { const c = fixVid(); if (!c) return; if (fx.t <= c.in + 0.1 || fx.t >= c.out - 0.1) return toast('Klibin ucuna çok yakın');
+  const n = fixParts(c, fx.t, fx.t); S.sel = n.id; refresh(); captureNow(); toast('Klip bölündü'); };
+const fixMark = k => { const c = fixVid(); if (!c) return; fx[k] = clamp(fx.t, c.in, c.out); const o = k === 'a' ? 'b' : 'a'; if (fx[o] != null && fx.b <= fx.a) fx[o] = null; fixUi(); };
+$('fixA').onclick = () => fixMark('a'); $('fixZ').onclick = () => fixMark('b');
+$('fixCut').onclick = () => { const c = fixVid(); if (!c || fx.a == null || fx.b == null) return; const a = Math.max(fx.a, c.in), b = Math.min(fx.b, c.out); if (b - a <= 0.04) return toast('Aralık klibin dışında kaldı');
+  const l = a - c.in <= 0.1, r = c.out - b <= 0.1; if (l && r) return toast('Aralık klibin tamamı; klibi silmek için Kurgu sekmesini kullan');
+  fx.a = fx.b = null; if (l) fixEdge('in', b); else if (r) fixEdge('out', a); else { fixParts(c, a, b, 'none'); fx.t = Math.max(c.in, a - 1/30); fx.sent = null; refresh(); captureNow(); }
+  toast(`${(b - a).toFixed(2)} sn çıkarıldı · geri almak için ${UNDO_HINT}`); };
+window.addEventListener('resize', () => { if (fixOn) draw(); });
 
 // ---------- değişiklik çubuğu: varsayılandan farklı her ayar bir etiket ----------
 const chgBtn = (box, attr, v) => $(box).querySelector(`[data-${attr}="${v}"] b`)?.textContent || v;
@@ -4008,7 +4255,7 @@ function allChanges(){
 const CHG_G = [['clip', 'Klip'], ['all', 'Video'], ['text', 'Yazı'], ['snd', 'Ses']];
 let chgSel = '', chgKey = '', chgHold = false, chgNow = [];
 function updChg(){
-  if (chgHold || S.exporting) return;
+  if (chgHold || rangeHold || S.exporting) return; // sürüklerken çubuk belirip görüntüyü kaydırmasın
   chgNow = allChanges();
   if (chgSel && !chgNow.some(o => o.g === chgSel)) chgSel = '';
   const ci = S.clips.indexOf(cropClip()) + 1, mn = marked().length, key = JSON.stringify([chgSel, ci, mn, chgNow]);
@@ -4044,6 +4291,7 @@ $('chg').onclick = e => {
     syncControls(); seek(Math.min(S.t, total())); refresh(); draw(); captureNow(); updUndo(); updChg(); return toast(`${o.t} kaldırıldı`);
   }
   if (o.g === 'clip'){ const c = cropClip(); if (c){ S.sel = c.id; S.focus = 'clip'; refresh(); } }
+  if (fixOn && !$('fixView').contains($(o.el))) setFix(false);
   switchTab(o.p === 'pMedia' || o.p === 'pAudio' ? 'L' : 'R', o.p);
   const t = $(o.el); t.scrollIntoView({block: 'center'}); t.classList.remove('chgHit'); void t.offsetWidth; t.classList.add('chgHit');
   t.addEventListener('animationend', () => t.classList.remove('chgHit'), {once: true});
@@ -4079,6 +4327,12 @@ document.addEventListener('keydown', e => {
   }
   if ((e.metaKey || e.ctrlKey) && e.key === 'y' && !e.target.matches('input[type=text],input[type=number],textarea')){ e.preventDefault(); redo(); return; }
   if (e.target.matches('input,textarea,select')) return;
+  if (fixOn){ // Düzelt: silme ve taşıma kısayolları kapalı
+    if (e.code === 'Space'){ e.preventDefault(); $('fixPlay').click(); }
+    else if (e.key === 's' || e.key === 'S') $('fixSplit').click();
+    else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey){ e.preventDefault(); fixStep((e.key === 'ArrowLeft' ? -1 : 1)*(e.shiftKey ? 30 : 1)); }
+    return;
+  }
   if (e.code === 'Space'){ e.preventDefault(); toggle(); }
   else if (e.key === 's' || e.key === 'S') $('bSplit').click();
   else if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); deleteFocused(); }
