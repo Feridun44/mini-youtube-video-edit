@@ -61,6 +61,7 @@ header{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var
 .logo{font-weight:800;font-size:15px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px;margin-right:auto}
 .logo:before{content:"";width:10px;height:10px;border-radius:50%;background:var(--danger);box-shadow:0 0 0 3px #fde4e5}
 .logo span{color:var(--muted);font-weight:600}
+#tabBar{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:center;padding:4px 16px;background:#fff4e0;border-bottom:1px solid #f1d7a8;font-weight:600}
 /* Değişiklik çubuğu: açıkken yerini üst boşluklardan alır, önizleme küçülmez */
 #chg{display:flex;align-items:center;gap:12px;height:32px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line)}
 #chgTabs{display:flex;gap:2px;flex:none}
@@ -252,9 +253,11 @@ label.chk input{width:16px;flex:0 0 auto}
 @media (max-width:980px){
   #app{height:auto;min-height:100vh}
   main{grid-template-columns:minmax(0,1fr);padding:10px 16px}
-  #stage{order:-1}
-  #canvasWrap{flex:none;height:auto}
-  #cv{height:min(52vh,520px);max-height:none}
+  /* önizleme yukarıda sabit kalır: ayarı oynatırken etkisi görünsün */
+  #stage{display:contents}
+  #canvasWrap{order:-2;flex:none;height:auto;position:sticky;top:0;z-index:6;border:1px solid var(--line);border-radius:0 0 14px 14px;box-shadow:var(--shadow);background-color:var(--panel2)}
+  #transport{order:-1;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+  #cv{height:min(34vh,360px);max-height:none}
   .pane{max-height:none}
   header{flex-wrap:wrap;padding:10px 16px}
   #info{order:3;flex-basis:100%;text-align:left}
@@ -285,6 +288,7 @@ label.chk input{width:16px;flex:0 0 auto}
   <button id="btnReset" class="ghost" title="Her şeyi temizle">Sıfırla</button>
   <button id="btnExport" class="primary" disabled>⤓ Dışa aktar</button>
 </header>
+<div id="tabBar" role="status" hidden><span>Bu proje başka bir sekmede açık. Burada yaptıkların kaydedilmez.</span><button id="tabTake">Burada devam et</button></div>
 <div id="chg" role="region" aria-label="Yapılan değişiklikler" hidden>
   <div id="chgTabs" role="group" aria-label="Değişiklikleri süz"></div>
   <div id="chgList"></div>
@@ -1041,7 +1045,6 @@ function ensureAudio(){
     voGain = AC.createGain(); voGain.gain.value = S.voVol; voGain.connect(masterGain);
   }
   for (const c of S.clips) wireEl(c.el);
-  if (S.vo && !S.vo.el._src){ S.vo.el._src = AC.createMediaElementSource(S.vo.el); S.vo.el._src.connect(voGain); }
   if (AC.state === 'suspended') AC.resume();
 }
 function wireEl(el){
@@ -1051,6 +1054,22 @@ function wireEl(el){
 }
 function clipTarget(c){ return c.muted ? 0 : c.vol * (S.duck.on && voSpeaking() ? S.duck.lvl : 1); }
 function applyClipGain(c){ if (c && c.el._gain) c.el._gain.gain.value = clipTarget(c); }
+
+// Çözülmüş sesi <audio> gibi çalar. Safari'de <audio> 0,3-0,7 sn geç başladığından konum sürekli kaymış görünüp
+// baştan sarılıyor, ses kopuyordu; tampon hemen başlar ve konumu ses saatinden okunur.
+class BufEl {
+  constructor(buf, out, src){ this.buf = buf; this.out = out; this.src = src; this.duration = buf.duration; this._loop = false; this._p = true; this._t = 0; this._n = null; this._src = true; }
+  get currentTime(){ const t = this._p ? this._t : this._t + AC.currentTime - this._t0; return this._loop ? t % this.duration : Math.min(t, this.duration); }
+  set currentTime(v){ this._t = clamp(v, 0, this.duration); if (!this._p) this._start(); }
+  get loop(){ return this._loop; }
+  set loop(v){ if (v === this._loop) return; const t = this.currentTime; this._loop = v; if (this._n) this._n.loop = v; if (!this._p){ this._t = t; this._t0 = AC.currentTime; } }
+  get paused(){ return this._p; }
+  _stop(){ if (this._n){ this._n.stop(); this._n.disconnect(); this._n = null; } }
+  _start(){ this._stop(); const n = this._n = AC.createBufferSource(); n.buffer = this.buf; n.loop = this._loop; n.connect(this.out); this._t0 = AC.currentTime; n.start(0, Math.min(this._t, this.duration)); }
+  play(){ if (this._p){ this._p = false; this._start(); } return Promise.resolve(); }
+  pause(){ if (!this._p){ this._t = this.currentTime; this._p = true; this._stop(); } }
+  remove(){ this.pause(); }
+}
 
 // ---------- medya yükleme ----------
 function loadMeta(el){
@@ -1063,6 +1082,7 @@ function loadMeta(el){
       res(el.duration);
     }, {once:true});
     el.addEventListener('error', () => rej(new Error('Dosya okunamadı')), {once:true});
+    setTimeout(() => rej(new Error('Dosya okunamadı')), 20000); // hiç yanıt vermeyen dosyada asılı kalma
   });
 }
 // Yüklenen her dosya bir kez "medya" olarak tutulur; klipler (bölünmüş parçalar dahil) ona mid ile bağlanır.
@@ -1099,8 +1119,8 @@ function shrink(img){
   const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height); return c;
 }
 async function loadMedia(blob, name, mid){
-  if ((blob.type || '').startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|avif)$/i.test(name)){
-    const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode();
+  if ((blob.type || '').startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i.test(name)){
+    const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode().catch(() => { throw new Error('Dosya okunamadı'); });
     const el = new PhotoEl(shrink(img)); el.addEventListener('seeked', draw);
     const tc = document.createElement('canvas'); tc.height = 54; tc.width = Math.max(1, Math.round(54 * img.naturalWidth / img.naturalHeight));
     tc.getContext('2d').drawImage(img, 0, 0, tc.width, tc.height);
@@ -1122,10 +1142,18 @@ async function loadMedia(blob, name, mid){
     return MEDIA[mid];
   } catch(e){ el.remove(); throw e; }
 }
+// Geri yüklemede okunamayan dosya: klip yer tutucuyla korunur, proje onsuz kaydedilmez; dosya sonraki açılışta yeniden denenir
+function missingMedia(mid, name){
+  const t = document.createElement('canvas'); t.width = 1080; t.height = 1920; const g = t.getContext('2d');
+  g.fillStyle = '#23262f'; g.fillRect(0, 0, 1080, 1920); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 64px system-ui'; g.fillText('Dosya okunamadı', 540, 930);
+  g.font = '40px system-ui'; g.fillText(name.slice(0, 40), 540, 1010);
+  const el = new PhotoEl(t); el.missing = true; el.addEventListener('seeked', draw);
+  MEDIA[mid] = {mid, el, dur: 36000, name: '⚠ ' + name, thumb: null};
+}
 async function addVideoFiles(files){
   let n = 0;
   for (const f of files){
-    if (!f.type.startsWith('video/') && !f.type.startsWith('image/') && !/\.(mp4|mov|webm|m4v|mkv|jpe?g|png|webp|gif)$/i.test(f.name)) { toast(f.name + ' video ya da fotoğraf değil'); continue; }
+    if (!f.type.startsWith('video/') && !f.type.startsWith('image/') && !/\.(mp4|mov|webm|m4v|mkv|jpe?g|png|webp|gif|heic|heif|avif)$/i.test(f.name)) { toast(f.name + ' video ya da fotoğraf değil'); continue; }
     try {
       const m = await loadMedia(f, f.name);
       store.put('m:' + m.mid, f);
@@ -1154,7 +1182,7 @@ $('ofxBtns').onclick = e => { const b = e.target.closest('button'); if (!b) retu
 $('progPos').onchange = e => { S.ofx = {...S.ofx, progPos: e.target.value}; draw(); };
 $('progColor').oninput = e => { S.ofx = {...S.ofx, progColor: e.target.value}; draw(); };
 // ---------- fotoğraflardan video ----------
-const photos = () => S.clips.filter(c => c.el.isPhoto);
+const photos = () => S.clips.filter(c => c.el.isPhoto && !c.el.missing);
 const PSTYLES = {
   belgesel: {dur:4,   moves:['pushIn','panR','pullOut','panL'], trans:'dissolve', td:1,   filter:'none',  vig:0.15, frame:'none',     ends:true},
   ani:      {dur:3.5, moves:['pushIn','pullOut'],               trans:'leak',     td:1,   filter:'warm',  vig:0.2,  frame:'polaroid', ends:true},
@@ -1426,6 +1454,10 @@ function warmTick(c, rem){
   if (warm.moving){ if (rem > 0.3) coolDown(); return false; } // çok erken hazır oldu: başa al, öğrenilen süreyle yeniden dene
   return performance.now() - warm.t0 < 1800;
 }
+// kayıt duraklayınca müzik ve seslendirme de durur; sürünce voTick/musicTick aynı yerden başlatır
+function exPause(ex){ if (S.exporting !== ex) return; ex.held = true; if (ex.rec.state === 'recording') ex.rec.pause();
+  if (S.vo) S.vo.el.pause(); if (S.music) S.music.el.pause(); }
+function exResume(ex){ if (S.exporting !== ex) return; ex.held = false; if (ex.rec.state === 'paused') ex.rec.resume(); }
 function startClip(i, local){
   S.cur = i; const c = S.clips[i];
   const hot = !!warm && warm.n === c && warm.el === c.el && local === 0 && !c.el.paused;
@@ -1436,12 +1468,17 @@ function startClip(i, local){
   const m = mapOf(c), target = c.in + m.toSrc(local);
   if (!c.el.isPhoto){ c.el.playbackRate = clamp(m.rate(target - c.in), 0.0625, 16); c.el.preservesPitch = true; }
   if (!hot && Math.abs(c.el.currentTime - target) > 0.03) c.el.currentTime = target;
-  // Dışa aktarmada yeni klip oynamaya başlayana kadar kaydı duraklat: donmuş kare yazılmasın
+  // Dışa aktarmada klip gerçekten kare verene kadar kayıt durur: donmuş kare yazılmasın
   const ex = S.exporting;
-  if (ex && ex.rec.state === 'recording' && local < 0.05 && !hot){
-    ex.rec.pause();
-    const go = () => { if (S.exporting === ex && ex.rec.state === 'paused') ex.rec.resume(); };
-    c.el.addEventListener('playing', go, {once:true}); setTimeout(go, 1500);
+  if (ex && hot) exResume(ex);
+  else if (ex && local < 0.05){
+    exPause(ex); let done = false;
+    const go = () => { if (done) return; done = true; exResume(ex); };
+    if (c.el.isPhoto || !c.el.requestVideoFrameCallback) c.el.addEventListener('playing', go, {once:true});
+    else { const t0 = performance.now(), cb = (now, m) => { if (done) return;
+      if (m.mediaTime > target + 0.005 && m.mediaTime < target + 0.3 + c.el.playbackRate*(performance.now() - t0)/1000) go(); else c.el.requestVideoFrameCallback(cb); };
+      c.el.requestVideoFrameCallback(cb); }
+    setTimeout(go, 1500);
   }
   const p = c.el.play(); if (p) p.catch(err => { toast('Oynatılamadı: ' + err.message); stop(); });
 }
@@ -1472,7 +1509,7 @@ function play(){
   if (S.t >= total() - 0.05) S.t = 0;
   S.playing = true;
   const {i, local} = locate(S.t);
-  startClip(i, local); syncVO(); musicTick(true); updTransport();
+  startClip(i, local); if (!(S.exporting && S.exporting.held)){ syncVO(); musicTick(true); } updTransport();
 }
 function stop(){ S.playing = false; coolDown(); pauseAll(); updTransport(); }
 function toggle(){ S.playing ? stop() : play(); }
@@ -1523,13 +1560,13 @@ function tick(){
       S.t = off[S.cur] + mp.toLocal(sNow);
       if (!c.el.isPhoto && rampOf(c) !== 'none') c.el.playbackRate = clamp(mp.rate(sNow), 0.0625, 16);
       const rem = len(c) - mp.toLocal(sNow), wait = warmTick(c, rem), done = c.el.currentTime >= c.out - 0.03 || c.el.ended;
-      if (done && wait){ if (!c.el.isPhoto && !c.el.paused) c.el.pause(); S.t = off[S.cur] + len(c) - 0.001; const n = performance.now(); if (holdAt) fxOff += (n - holdAt)/1000; holdAt = n; }
+      if (done && wait){ if (!c.el.isPhoto && !c.el.paused) c.el.pause(); S.t = off[S.cur] + len(c) - 0.001; const n = performance.now(); if (holdAt) fxOff += (n - holdAt)/1000; holdAt = n; if (S.exporting) exPause(S.exporting); }
       else if (done || (warm && warm.moving && rem <= 0.3)){
         if (S.cur < S.clips.length - 1){ startClip(S.cur + 1, 0); S.t = off[S.cur]; }
         else { S.t = total(); stop(); if (S.exporting) finishExport(); }
       }
     }
-    voTick(); musicTick(false);
+    if (!(S.exporting && S.exporting.held)){ voTick(); musicTick(false); }
     const cc = S.clips[S.cur];
     if (cc && cc.el._gain && AC) cc.el._gain.gain.setTargetAtTime(clipTarget(cc), AC.currentTime, 0.12);
     if (S.exporting) $('exBar').style.width = (100 * S.t / Math.max(0.01,total())) + '%';
@@ -2952,14 +2989,15 @@ const marked = () => S.clips.filter(c => marks.has(c.id)), markedT = () => S.tex
 const targets = () => { const m = marked(), c = selClip(); return m.length ? m : c ? [c] : []; };
 // değerleri panelde görünen klip: seçili klip işaretliyse o, değilse ilk işaretli
 const editClip = () => { const m = marked(), c = selClip(); return m.length && !m.includes(c) ? m[0] : c; };
-const editPhotos = () => { const m = marked(); return (m.length ? m : S.clips).filter(c => c.el.isPhoto); };
+const editPhotos = () => { const m = marked(); return (m.length ? m : S.clips).filter(c => c.el.isPhoto && !c.el.missing); };
 // yazı ve görselin ayarları farklı: yalnız seçili öğeyle aynı türdeki işaretliler değişir
 const sameKind = x => markedT().filter(o => (o.kind === 'img') === (x.kind === 'img'));
 const editTxt = x => { const m = sameKind(x); return m.length && !m.includes(x) ? m[0] : x; };
 // kaydırıcı sürüklenirken geçmişe ara adım yazma: sürükleme tek ↶ ile geri alınır
 let rangeHold = false;
 document.addEventListener('pointerdown', e => { if (e.target.matches && e.target.matches('input[type=range]')){ captureNow(); rangeHold = true; } }, true);
-for (const n of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(n, () => { if (rangeHold) setTimeout(() => { rangeHold = false; captureNow(); updUndo(); }); }, true);
+// yalnız pencere odağı kaybolursa; tıklanınca önceki alanın odak kaybı sürüklemeyi bitirmesin
+for (const n of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(n, e => { if (rangeHold && (n !== 'blur' || e.target === window)) setTimeout(() => { rangeHold = false; captureNow(); updUndo(); }); }, true);
 function withMany(fn, only){ const l = targets().filter(only || (() => true));
   if (!targets().length) return toast('Önce klip seç'); if (!l.length) return toast('İşaretlilerde buna uygun klip yok');
   captureNow(); fn(l); refresh(); captureNow(); }
@@ -3540,16 +3578,13 @@ $('sbAuto').onclick = async () => {
 const MUS = {};
 async function setMusic(blob, name, opts){
   ensureAudio();
-  const el = document.createElement('audio'); el.preload = 'auto'; el.src = URL.createObjectURL(blob); el.loop = true;
-  $('hiddenMedia').appendChild(el);
-  let dur;
-  try { dur = await loadMeta(el); } catch(e){ el.remove(); return toast('Müzik okunamadı'); }
+  let buf; try { buf = await AC.decodeAudioData(await blob.arrayBuffer()); } catch(e){ return toast('Müzik okunamadı'); }
+  const dur = buf.duration, gain = AC.createGain(), el = new BufEl(buf, gain, URL.createObjectURL(blob)); el.loop = true;
   if (S.music && S.music.el) S.music.el.pause();
   const aid = opts && opts.aid || uid++;
-  el._src = AC.createMediaElementSource(el); el._gain = AC.createGain(); el._gain.gain.value = 0;
-  el._src.connect(el._gain); el._gain.connect(masterGain);
+  el._gain = gain; gain.gain.value = 0; gain.connect(masterGain);
   S.music = Object.assign({aid, name, el, dur, vol:0.3, start:0, loop:true, fadeIn:1, fadeOut:2, duck:true}, opts && opts.props || {});
-  MUS[aid] = S.music;
+  MUS[aid] = S.music; lost.music = null;
   if (!(opts && opts.restoring)){ store.put('a:' + aid, blob); toast('Müzik eklendi'); }
   musicTick(true); refresh();
 }
@@ -3569,7 +3604,8 @@ function musicTick(force){
   if (m.loop && m.dur > 0) pos %= m.dur;
   el.loop = m.loop;
   if (!inside){ if (!el.paused) el.pause(); return; }
-  if (force || el.paused || Math.abs(el.currentTime - pos) > 0.3) el.currentTime = pos;
+  const d = Math.abs(el.currentTime - pos), off = m.loop ? Math.min(d, m.dur - d) : d; // başa sarma anında fark süre kadar görünür
+  if (el.paused || off > (force ? 0.03 : 0.3)) el.currentTime = pos;
   if (el.paused) el.play().catch(() => {});
   if (el._gain && AC) el._gain.gain.setTargetAtTime(musicTarget(), AC.currentTime, force ? 0.01 : 0.15);
 }
@@ -3614,15 +3650,6 @@ function peaksOf(buf, n){
   let mx = 0; for (const v of out) if (v > mx) mx = v;
   if (mx > 0) for (let k = 0; k < n; k++) out[k] /= mx;
   return out;
-}
-function wavBlob(buf){
-  const ch = buf.numberOfChannels, sr = buf.sampleRate, n = buf.length, bytes = 44 + n*ch*2;
-  const dv = new DataView(new ArrayBuffer(bytes)); let o = 0;
-  const str = t => { for (const c of t) dv.setUint8(o++, c.charCodeAt(0)); }, u32 = v => { dv.setUint32(o, v, true); o += 4; }, u16 = v => { dv.setUint16(o, v, true); o += 2; };
-  str('RIFF'); u32(bytes-8); str('WAVE'); str('fmt '); u32(16); u16(1); u16(ch); u32(sr); u32(sr*ch*2); u16(ch*2); u16(16); str('data'); u32(n*ch*2);
-  const d = [...Array(ch)].map((_,i) => buf.getChannelData(i));
-  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++){ const v = Math.max(-1, Math.min(1, d[c][i])); dv.setInt16(o, v < 0 ? v*0x8000 : v*0x7fff, true); o += 2; }
-  return new Blob([dv], {type:'audio/wav'});
 }
 // Sessiz anlarda gürültüyü bastıran kapı (20 ms pencereler, yumuşak açılıp kapanır)
 function noiseGate(buf){
@@ -3678,11 +3705,10 @@ async function renderVO(){
     if (pk > 0.0001){ const k = 0.89 / pk; for (let c = 0; c < out.numberOfChannels; c++){ const d = out.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= k; } }
   }
   if (S.vo !== v) return; // bu arada değişti
-  const el = document.createElement('audio'); el.preload = 'auto'; el.src = URL.createObjectURL(wavBlob(out));
-  $('hiddenMedia').appendChild(el);
-  await new Promise(r => { el.addEventListener('loadedmetadata', r, {once:true}); el.addEventListener('error', r, {once:true}); });
+  ensureAudio();
+  const el = new BufEl(out, voGain, '');
   const old = v.el; v.el = el; v.dur = segLen; v.peaks = peaksOf(out, 1200);
-  if (old){ old.pause(); URL.revokeObjectURL(old.src); old.remove(); }
+  if (old) old.remove();
   ensureAudio();
   if (S.playing){ v.el.pause(); voTick(); }
   const fx = FX.filter(id => $(id).checked).length;
@@ -3815,6 +3841,7 @@ function pickMime(){
 }
 $('btnExport').onclick = () => {
   if (!S.clips.length || S.exporting) return;
+  if (S.clips.some(c => c.el.missing)) return toast('Okunamayan klip var; önce onu sil ya da sayfayı yenile');
   const mm = pickMime(); if (!mm) return toast('Bu tarayıcı video kaydını desteklemiyor');
   ensureAudio(); stop();
   const stream = cv.captureStream(30);
@@ -3825,7 +3852,7 @@ $('btnExport').onclick = () => {
   S.exporting = {rec, chunks, ext: mm.ext, cancelled: false};
   rec.onstop = async () => {
     const ex = S.exporting; S.exporting = null;
-    if (ex.cancelled){ $('exportBox').classList.remove('show'); return; }
+    if (ex.cancelled){ exBox(false); return; }
     const raw = new Blob(chunks, {type: mm.m.split(';')[0]});
     const stamp = new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
     let blob = raw, ext = mm.ext, note = '';
@@ -3851,12 +3878,14 @@ $('btnExport').onclick = () => {
   };
   $('exMsg').textContent = 'Video gerçek zamanlı kaydediliyor. Bu sekmeyi açık tut.';
   $('exDl').style.display = 'none'; $('exCancel').textContent = 'İptal'; $('exBar').style.width = '0';
-  $('exportBox').classList.add('show');
+  exBox(true);
   seek(0);
-  rec.start(250);
-  setTimeout(play, 120);
+  rec.start(250); exPause(S.exporting); // ilk klip oynayana kadar kaydetme
+  setTimeout(() => { if (S.exporting && S.exporting.rec === rec) play(); }, 120);
 };
 // Mediabunny (MPL-2.0) ile standart MP4: https://mediabunny.dev
+// inert: kutu açıkken arkadaki alanlar klavyeyle de değiştirilemez
+function exBox(on){ $('exportBox').classList.toggle('show', on); $('app').inert = on; if (on) $('exCancel').focus({preventScroll: true}); }
 let MB = null;
 async function toStandardMp4(blob, onProgress){
   MB = MB || await import('https://cdn.jsdelivr.net/npm/mediabunny@1.65.2/+esm');
@@ -3872,10 +3901,10 @@ async function toStandardMp4(blob, onProgress){
   await conv.execute();
   return new Blob([output.target.buffer], {type: 'video/mp4'});
 }
-function finishExport(){ if (S.exporting && S.exporting.rec.state !== 'inactive') setTimeout(() => S.exporting && S.exporting.rec.stop(), 150); }
+function finishExport(){ if (S.exporting) exPause(S.exporting); if (S.exporting && S.exporting.rec.state !== 'inactive') setTimeout(() => S.exporting && S.exporting.rec.stop(), 150); }
 $('exCancel').onclick = () => {
   if (S.exporting){ S.exporting.cancelled = true; stop(); S.exporting.rec.stop(); toast('Dışa aktarma iptal'); }
-  else $('exportBox').classList.remove('show');
+  else exBox(false);
 };
 
 // ---------- değişiklik çubuğu: varsayılandan farklı her ayar bir etiket ----------
@@ -4003,15 +4032,18 @@ $('btnReset').onclick = () => {
   stop(); S.clips.forEach(c => c.el.remove()); for (const k in MEDIA){ MEDIA[k].el.remove(); if (MEDIA[k].alt) MEDIA[k].alt.remove(); } if (S.vo) S.vo.el.remove();
   if (S.music) S.music.el.pause();
   S.subs.items = []; marks.clear(); marksT.clear();
+  Object.assign(S, JSON.parse(DEFAULTS)); for (const id of FX) $(id).checked = true;
+  lookScope = 'clip'; $('lookScope').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.sc === 'clip')); lost.music = lost.vo = null;
   Object.assign(S, {clips:[], texts:[], vo:null, music:null, sel:null, selText:null, t:0, cur:0});
   if (S.music) S.music.el.pause(); S.music = null;
   for (const o of [MEDIA, CLIPS, VOS, MUS, IMGS]) for (const k in o) delete o[k];
   store.clear(); hist.length = 0; hIdx = -1; lastSaved = '';
-  $('btnReset').textContent = 'Sıfırla'; resetArm = 0; refresh(); toast('Proje sıfırlandı');
+  $('btnReset').textContent = 'Sıfırla'; resetArm = 0; syncControls(); refresh(); toast('Proje sıfırlandı');
 };
 
 // ---------- klavye ----------
 document.addEventListener('keydown', e => {
+  if (S.exporting || $('exportBox').classList.contains('show')) return; // kayıt sürerken kısayol projeyi değiştirmesin
   if ((e.metaKey || e.ctrlKey) && (e.key === 'z' || e.key === 'Z') && !e.target.matches('input[type=text],input[type=number],textarea')){
     e.preventDefault(); (e.shiftKey ? redo : undo)(); return;
   }
@@ -4026,6 +4058,23 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowRight') seek(S.t + (e.shiftKey ? 1 : 1/30));
 });
 
+// ---------- sekme kilidi ----------
+let mine = true;
+const tabCh = window.BroadcastChannel ? new BroadcastChannel('kurgu-masasi') : null;
+function setMine(v){ mine = v; $('tabBar').hidden = v; if (!v) $('saveState').textContent = 'Kaydedilmiyor'; }
+const lockReady = (async () => {
+  if (!navigator.locks) return;
+  let take = false; try { take = sessionStorage.getItem('kurgu-al') === '1'; sessionStorage.removeItem('kurgu-al'); } catch(e){}
+  const ask = opt => new Promise(res => { let got = false;
+    navigator.locks.request('kurgu-masasi', opt, l => { got = !!l; res(got); return l ? new Promise(() => {}) : undefined; })
+      .catch(() => { if (got) setMine(false); else res(false); }); }); // kilit alındıktan sonra ret: başka sekme devraldı
+  if (take && await ask({steal: true})) return;
+  for (let k = 0; k < 6; k++){ if (await ask({ifAvailable: true})) return; await new Promise(r => setTimeout(r, 250)); } // yenilemede eski sayfanın kilidi geç bırakılabilir
+  setMine(false);
+})();
+if (tabCh) tabCh.onmessage = async e => { if (e.data === 'kaydet' && mine && ready){ captureNow(); const j = hist[hIdx]; if (j){ lastSaved = j; await store.put('project', j); } } };
+$('tabTake').onclick = () => { if (tabCh) tabCh.postMessage('kaydet'); try { sessionStorage.setItem('kurgu-al', '1'); } catch(e){} $('tabTake').disabled = true; setTimeout(() => location.reload(), 700); };
+
 // ---------- kayıt deposu (IndexedDB) ----------
 const store = (() => {
   let dbp = null, broken = false;
@@ -4039,30 +4088,34 @@ const store = (() => {
     t.oncomplete = () => res(out && out.result); t.onerror = t.onabort = () => rej(t.error);
   }));
   const fail = e => { if (!broken){ broken = true; toast('Otomatik kayıt yapılamadı: tarayıcı deposu dolu ya da kapalı'); } console.warn(e); };
+  // Proje tek sekmede kaydedilir: ikinci sekme öbürünün kaydını ezmesin
+  const own = async fn => { await lockReady; return mine ? fn() : undefined; };
   return {
-    put: (k, v) => tx('readwrite', st => st.put(v, k)).catch(fail),
+    put: (k, v) => own(() => tx('readwrite', st => st.put(v, k)).catch(fail)),
     get: k => tx('readonly', st => st.get(k)).catch(() => undefined),
     keys: () => tx('readonly', st => st.getAllKeys()).catch(() => []),
-    del: k => tx('readwrite', st => st.delete(k)).catch(() => {}),
-    clear: () => tx('readwrite', st => st.clear()).catch(() => {}),
+    del: k => own(() => tx('readwrite', st => st.delete(k)).catch(() => {})),
+    clear: () => own(() => tx('readwrite', st => st.clear()).catch(() => {})),
   };
 })();
 
 // ---------- proje durumu: kaydet / geri yükle / geri al ----------
 const LK = ['efx','adj','filter','filterAmt','vig','bright','contrast','sat','zoom'];
 const LOOK = ['ofx','efx','adj','filter','filterAmt','vig','transType','transDur','transDir','transZoom','fmt','fit','blurAmt','bgDim','safe','bg','zoom','bright','contrast','sat','master','voVol'];
+const lost = {music: null, vo: null}; // geri yüklenemeyen ses: yenisi eklenene kadar kayıtta kalsın
 function snapshot(){
   const o = {v:1};
   for (const k of LOOK) o[k] = S[k];
   o.duck = {...S.duck};
   o.clips = S.clips.map(c => { CLIPS[c.id] = c; return {id:c.id, mid:c.mid, in:c.in, out:c.out, vol:c.vol, muted:c.muted, label:c.label, panX:c.panX||0, panY:c.panY||0, kb:c.kb !== false, speed:c.speed || 1, ramp:c.ramp || 'none', crop:cropOf(c), ...geoOf(c), trans:c.trans || 'auto', move:c.move || 'none', frame:c.frame || 'none', look:c.look ? {...c.look} : null}; });
   o.texts = S.texts.map(({_bb, ...x}) => x);
-  o.music = S.music ? {aid:S.music.aid, name:S.music.name, vol:S.music.vol, start:S.music.start, loop:S.music.loop, fadeIn:S.music.fadeIn, fadeOut:S.music.fadeOut, duck:S.music.duck} : null;
-  o.vo = S.vo ? {vid:S.vo.vid, name:S.vo.name, in:S.vo.in, out:S.vo.out, offset:S.vo.offset, fadeIn:S.vo.fadeIn, fadeOut:S.vo.fadeOut} : null;
+  o.music = S.music ? {aid:S.music.aid, name:S.music.name, vol:S.music.vol, start:S.music.start, loop:S.music.loop, fadeIn:S.music.fadeIn, fadeOut:S.music.fadeOut, duck:S.music.duck} : lost.music;
+  o.vo = S.vo ? {vid:S.vo.vid, name:S.vo.name, in:S.vo.in, out:S.vo.out, offset:S.vo.offset, fadeIn:S.vo.fadeIn, fadeOut:S.vo.fadeOut} : lost.vo;
   o.fx = Object.fromEntries(FX.map(id => [id, $(id).checked]));
   o.subs = {items: S.subs.items.map(c => ({...c})), style: {...S.subs.style}};
   return JSON.stringify(o);
 }
+const DEFAULTS = JSON.stringify(Object.fromEntries([...LOOK, 'duck', 'rank', 'subs'].map(k => [k, S[k]])));
 function setRange(id, val, txt){ const e = $(id); if (!e) return; e.value = val; const l = $(id+'V'); if (l) l.textContent = txt; }
 function syncControls(){
   syncOfx();
@@ -4101,6 +4154,7 @@ function applySnap(json){
   const nv = o.vo && VOS[o.vo.vid];
   if (S.vo && S.vo !== nv && S.vo.el) S.vo.el.pause();
   S.vo = nv || null;
+  if (nv) lost.vo = null;
   if (nv){
     for (const k of ['in','out','fadeIn','fadeOut']) if (nv[k] !== o.vo[k]){ nv[k] = o.vo[k]; rer = true; }
     nv.offset = o.vo.offset;
@@ -4117,7 +4171,7 @@ function applySnap(json){
 const hist = []; let hIdx = -1, lastSaved = '', ready = false;
 function updUndo(){ $('btnUndo').disabled = hIdx <= 0; $('btnRedo').disabled = hIdx >= hist.length - 1; }
 // geri almadan önce henüz yakalanmamış son değişikliği geçmişe ekle (ör. silmeden hemen sonra Cmd+Z)
-function captureNow(){ if (!ready || applying || S.exporting || rangeHold) return; const j = snapshot(); if (j !== hist[hIdx]){ hist.splice(hIdx + 1); hist.push(j); hIdx = hist.length - 1; } }
+function captureNow(){ if (!ready || applying || S.exporting || rangeHold) return; const j = snapshot(); if (j !== hist[hIdx]){ hist.splice(hIdx + 1); hist.push(j); if (hist.length > 120) hist.shift(); hIdx = hist.length - 1; updUndo(); } }
 function undo(){ captureNow(); if (hIdx <= 0) return toast('Geri alınacak bir şey yok'); hIdx--; applySnap(hist[hIdx]); updUndo(); toast('Geri alındı'); }
 function redo(){ if (hIdx >= hist.length - 1) return; hIdx++; applySnap(hist[hIdx]); updUndo(); toast('Yinelendi'); }
 $('btnUndo').onclick = undo; $('btnRedo').onclick = redo;
@@ -4131,17 +4185,19 @@ setInterval(async () => {
   if (!ready || S.exporting) return;
   const j = hist[hIdx]; if (!j || j === lastSaved) return;
   lastSaved = j; await store.put('project', j);
-  $('saveState').textContent = S.clips.length ? 'Kaydedildi' : '';
+  $('saveState').textContent = !mine ? 'Kaydedilmiyor' : S.clips.length || S.texts.length || S.music || S.vo ? 'Kaydedildi' : '';
 }, 1500);
 async function restoreProject(){
   const j = await store.get('project');
   let o = null; try { o = j && JSON.parse(j); } catch(e){}
-  if (!o || !o.clips || !o.clips.length){ ready = true; return; }
+  if (!o || !o.clips || !(o.clips.length || o.texts.length || o.music || o.vo || o.subs && o.subs.items.length)){ ready = true; return; }
   $('saveState').textContent = 'Geri yükleniyor…';
+  let bad = 0;
   const mids = [...new Set(o.clips.map(c => c.mid))];
   for (const mid of mids){
     const blob = await store.get('m:' + mid);
-    if (blob) try { await loadMedia(blob, blob.name || 'video', mid); } catch(e){}
+    for (let k = 0; blob && k < 2 && !MEDIA[mid]; k++) try { await loadMedia(blob, blob.name || 'video', mid); } catch(e){ console.warn(e); }
+    if (!MEDIA[mid]){ missingMedia(mid, blob && blob.name || 'kayıp dosya'); bad++; }
   }
   for (const x of o.texts) if (x.kind === 'img'){ const b = await store.get('i:' + x.imgId); if (b) try { await loadImgBlob(b, x.imgId); } catch(e){} }
   uid = Math.max(uid, ...((o.subs && o.subs.items) || []).map(c => c.id + 1), ...o.texts.filter(x => x.kind === 'img').map(x => x.imgId + 1), ...o.clips.map(c => c.id + 1), ...mids.map(m => m + 1), ...o.texts.map(x => x.id + 1), o.vo ? o.vo.vid + 1 : 0, o.music ? o.music.aid + 1 : 0);
@@ -4153,6 +4209,8 @@ async function restoreProject(){
     const vb = await store.get('v:' + o.vo.vid);
     if (vb) await setVO(vb, o.vo.name, o.vo.offset, {vid:o.vo.vid, restoring:true, props:{in:o.vo.in, out:o.vo.out, fadeIn:o.vo.fadeIn, fadeOut:o.vo.fadeOut}});
   }
+  if (o.music && !S.music){ lost.music = o.music; bad++; }
+  if (o.vo && !S.vo){ lost.vo = o.vo; bad++; }
   applySnap(j);
   if (S.vo) await renderVO();
   hist.length = 0; hist.push(snapshot()); hIdx = 0; lastSaved = j; updUndo();
@@ -4161,10 +4219,16 @@ async function restoreProject(){
   for (const k of await store.keys()) if (!used.has(k)) store.del(k);
   ready = true;
   $('saveState').textContent = 'Kaydedildi';
-  toast('Önceki çalışman geri yüklendi');
+  toast(bad ? `${bad} dosya okunamadı; çalışman korundu. Yenilemeyi dene` : 'Önceki çalışman geri yüklendi');
 }
 
 window.__kurgu = S; // test için
+// yanındaki <label> metni ekran okuyucuya da okunsun
+for (const el of document.querySelectorAll('input:not([type=file]),select,textarea')){
+  if (el.getAttribute('aria-label') || el.closest('label') || el.labels && el.labels.length) continue;
+  let l = null; for (let n = el; n && !l && !n.matches('.pane,.card,section'); n = n.parentElement) for (let q = n.previousElementSibling; q && !l; q = q.previousElementSibling) if (q.matches('label')) l = q;
+  const t = (l ? [...l.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').trim() : '') || el.title || el.placeholder; if (t) el.setAttribute('aria-label', t);
+}
 refresh(); requestAnimationFrame(tick);
 restoreProject();
 })();

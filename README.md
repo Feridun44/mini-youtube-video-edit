@@ -47,7 +47,7 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 - **Arka plan müziği:** seviye, şarkıda başlangıç noktası, döngü, açılış/kapanış geçişi, konuşurken otomatik kısma
 - **Yazı animasyonu:** giriş (belirme, büyüme, kayma, daktilo, kelime kelime), çıkış (solma, küçülme), süre ayarı
 - **Otomatik kısma:** konuşurken video sesini kendiliğinden kısar
-- **Dışa aktarma:** 1080×1920 standart MP4 (H.264 High + AAC, sabit 30 fps) — WhatsApp ve Instagram'da sorunsuz açılır; tek kare PNG
+- **Dışa aktarma:** 1080×1920 standart MP4 (H.264 + AAC, sabit 30 fps; profil Chrome'da High, Safari'de Baseline) — WhatsApp ve Instagram'da sorunsuz açılır; tek kare PNG
 
 - **Otomatik kayıt:** videolar, yazılar, ses ve ayarlar tarayıcıda (IndexedDB) saklanır; sayfa yenilense de kaldığın yerden devam edersin. "Sıfırla" hepsini siler.
 - **Değişiklik çubuğu:** en üstte seçili klibe ve videoya yapılan her değişiklik etiket olarak görünür; gruplara göre süzülür, tıklayınca ayarı açar, × ile tek tek kaldırılır
@@ -57,9 +57,12 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 
 ## Notlar
 
+- Proje aynı anda tek sekmede kaydedilir; ikinci sekmede uyarı çıkar, "Burada devam et" ile kayıt o sekmeye geçer.
+- Geri yüklemede okunamayan dosyanın klibi silinmez, yer tutucuyla korunur.
+- Otomatik altyazı ve MP4 dönüştürme kütüphaneleri internetten geldiği için çevrimdışı çalışmaz.
 - Dışa aktarma gerçek zamanlıdır: 30 sn'lik video yaklaşık 30 sn sürer, sekmeyi açık tut.
 - Arayüz fontu Plus Jakarta Sans (SIL Open Font License), Google Fonts'tan yüklenir.
-- Fontlar: Anton, Bebas Neue, Montserrat, Poppins Google Fonts'tan yüklenir (SIL Open Font License). Impact, Arial ve Georgia sistem fontlarıdır, bilgisayarında yoksa yedek font kullanılır.
+- Fontlar: Anton, Archivo Black, Bangers, Bebas Neue, Caveat, Montserrat, Oswald, Pacifico, Playfair Display ve Poppins Google Fonts'tan yüklenir (hepsi SIL Open Font License). Impact, Arial ve Georgia sistem fontlarıdır, bilgisayarında yoksa yedek font kullanılır.
 - Otomatik altyazı için [Transformers.js](https://github.com/huggingface/transformers.js) (Apache-2.0) ve Whisper base modeli (MIT) ilk kullanımda indirilir (~80 MB), sonra tarayıcı önbelleğinde kalır.
 - MP4 dönüştürme için [Mediabunny](https://mediabunny.dev) (MPL-2.0) dışa aktarma sırasında CDN'den yüklenir; bunun için internet gerekir. İnternet yoksa ham kayıt indirilir.
 - Bu proje YouTube veya Google ile bağlantılı değildir.
