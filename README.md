@@ -64,6 +64,7 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 - **Anahtar kare:** klip, yazı ve görselde konum, boyut, dönüş, opaklık; klip ve müzikte ses seviyesi zamanla değişir; kareler arası 5 geçiş türü, çizelgede sürüklenebilen noktalar
 - **Video katmanı (B-roll):** ana videonun üstüne ikinci video; tam ekran, köşe ya da yarım kare; yeşil ekran silme, maske, 9 karışım modu (görsellerde de), ses, hız ve anahtar kare
 - **J/L kesim:** klibin sesi görüntüden 5 sn'ye kadar önce başlar ya da sonra biter (1x hızda)
+- **Profesyonel renk:** RGB eğrileri, gölge/orta/parlak renk tekerlekleri, 8 renk için HSL, `.cube` LUT (1B/3B), bir klibin rengini başka klibe benzetme; dalga, RGB, vektör ve histogram göstergeleri
 - **Geri al / yinele:** Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z ya da üst çubuktaki ↶ ↷
 
 ## Notlar
