@@ -62,6 +62,8 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 - **Ayar kopyala / yapıştır:** bir klibin rengi, hızı, hareketi, sesi vb. seçilerek işaretli kliplere geçer
 - **Ses dalgası:** video kliplerinin üstünde (30 dakikayı ya da 500 MB'ı aşan dosyalarda gösterilmez)
 - **Anahtar kare:** klip, yazı ve görselde konum, boyut, dönüş, opaklık; klip ve müzikte ses seviyesi zamanla değişir; kareler arası 5 geçiş türü, çizelgede sürüklenebilen noktalar
+- **Video katmanı (B-roll):** ana videonun üstüne ikinci video; tam ekran, köşe ya da yarım kare; yeşil ekran silme, maske, 9 karışım modu (görsellerde de), ses, hız ve anahtar kare
+- **J/L kesim:** klibin sesi görüntüden 5 sn'ye kadar önce başlar ya da sonra biter (1x hızda)
 - **Geri al / yinele:** Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z ya da üst çubuktaki ↶ ↷
 
 ## Notlar
