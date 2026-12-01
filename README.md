@@ -56,6 +56,7 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 - **Fotoğraf gibi akma:** video akıcı oynamak yerine art arda fotoğraflar gibi kare kare atlar; karenin ekranda kalma süresi 0,05–2 sn arası seçilir, ses normal akar
 - **Düzelt sekmesi:** büyük görüntüde fareyle kırpma (serbest ya da hazır oran), baş/son kesme, kare kare gezme, bölme, aradan parça çıkarma ve renk düzeltme
 - **Kurguya ekle:** Düzelt'in kendi listesi vardır; "Kurguya ekle" diyene kadar zaman çizelgesi değişmez. Kurgudaki klip "Düzelt'e al" ile getirilip sonra güncellenebilir
+- **Sade paneller:** solda malzeme (Medya, Ses), sağda düzenleme (Klip, Görünüm, Yazı, Altyazı, Proje); bölümler açılıp kapanır, kapalıyken o anki değeri gösterir
 - **Geri al / yinele:** Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z ya da üst çubuktaki ↶ ↷
 
 ## Notlar

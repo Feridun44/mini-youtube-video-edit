@@ -93,11 +93,32 @@ main{display:grid;grid-template-columns:304px minmax(0,1fr) 304px;gap:12px;paddi
 
 /* Sekmeler: bölmeli düğme */
 .tabs{display:flex;gap:2px;margin:10px 10px 0;padding:3px;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r)}
-.tabs button{flex:1;min-height:30px;padding:4px 6px;font-size:12.5px;background:transparent;border-color:transparent;box-shadow:none;color:var(--muted)}
+.tabs button{flex:1 1 auto;min-height:30px;padding:4px 5px;font-size:12.5px;background:transparent;border-color:transparent;box-shadow:none;color:var(--muted)}
 .tabs button:hover:not(:disabled){background:transparent;color:var(--text)}
 .tabs button.active{background:var(--panel);color:var(--text);border-color:var(--line);box-shadow:0 1px 2px rgba(23,26,33,.08)}
 .pane{padding:14px;overflow:auto;flex:1;display:none}
 .pane.active{display:block}
+/* açılır bölümler */
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-items:end}
+.pair>div{min-width:0} .pair label{margin-top:6px}
+.sec .opts small,.sec .opts3 small{display:none} /* açıklaması düğmenin ipucunda */
+.sec .opts button{min-height:34px;padding:5px 6px}
+.sec{border:1px solid var(--line);border-radius:var(--r);margin-bottom:6px;background:var(--panel)}
+.secHd{display:flex;align-items:center}
+.secH{flex:1;min-width:0;justify-content:flex-start;gap:8px;min-height:38px;padding:4px 10px;border:0;background:transparent!important;box-shadow:none;text-align:left}
+.secH b{font-weight:700;white-space:nowrap}
+.secH b:before{content:"";display:inline-block;width:6px;height:6px;margin:0 9px 2px 1px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.sec.open .secH b:before{transform:rotate(45deg)}
+.secH em{margin-left:auto;font-style:normal;font-weight:500;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sec.chgd .secH em{color:var(--acc2);font-weight:600}
+.sec.chgd .secH em:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-right:6px}
+.secB{display:none;padding:2px 12px 12px} .sec.open .secB{display:block}
+.sec.open{border-color:var(--line2)}
+.sec .blkH,.sec .help{display:none} .sec.showHelp .help{display:block}
+.q{min-height:26px;width:26px;padding:0;margin-right:6px;border-radius:50%;font-weight:700}
+.paneTop{position:sticky;top:-14px;z-index:3;margin:-14px -14px 10px;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+.paneTop .clipNm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.paneTop .markNote{margin:8px 0 0}
 
 /* Sahne: önizleme kesim matının üstünde */
 #stage{display:flex;flex-direction:column;min-height:0;overflow:hidden}
@@ -379,13 +400,12 @@ label.chk input{width:16px;flex:0 0 auto}
       <button data-tab="pRank" hidden>Sıralama</button>
     </div>
     <div class="pane active" id="pMedia">
-      <h3>Video yükle</h3>
       <div id="drop">Video ve fotoğrafları buraya sürükle ya da <b>tıkla ve seç</b><br><small>Birden fazla dosya ekleyebilirsin; sırayla birleşir.</small></div>
       <input type="file" id="fileVideo" accept="video/*,image/*" multiple hidden>
       <div class="markBar" id="markBar" hidden></div>
       <div class="list" id="clipList"></div>
-      <div id="photoBox" style="margin-top:14px">
-        <h3>Fotoğraflardan video</h3>
+      <div class="sec" style="margin-top:12px" data-sec="photo"><div class="secHd"><button class="secH" aria-expanded="false"><b>Toplu fotoğraf</b><em data-d=""></em></button></div><div class="secB">
+      <div id="photoBox">
         <button id="phAdd" style="width:100%">🖼 Fotoğrafları seç</button>
         <input type="file" id="filePhotos" accept="image/*" multiple hidden>
         <p class="hint" id="phInfo"></p>
@@ -428,134 +448,7 @@ label.chk input{width:16px;flex:0 0 auto}
           <p class="hint">Yalnızca fotoğrafları değiştirir, videolara dokunmaz. Müzik ve seslendirme Ses sekmesinde. Beğenmezsen ↶ ile geri al.</p>
         </div>
       </div>
-      <div id="styleBox" style="margin-top:14px">
-        <h3>Hazır edit stili</h3>
-        <p class="markNote" data-m="c" hidden></p>
-        <div class="opts opts3" id="styleBtns">
-          <button data-st="slow"><b>Slow edit</b><small>Ağır çekim · bulanık geçiş</small></button>
-          <button data-st="velocity"><b>Velocity</b><small>Hız rampası · zoom vuruşu</small></button>
-          <button data-st="cine"><b>Sinematik</b><small>Yavaş biter · ışık sızması</small></button>
-        </div>
-        <p class="hint">Tüm kliplere hız, geçiş ve renk uygular. Beğenmezsen ↶ ile geri al.</p>
-      </div>
-      <div id="transBox" style="margin-top:14px">
-        <h3>Klipler arası geçiş</h3>
-        <div class="opts opts3" id="transBtns">
-          <button data-tr="none" class="on"><b>Yok</b><small>Düz kesme</small></button>
-          <button data-tr="dissolve"><b>Yumuşak</b><small>Biri diğerine karışır</small></button>
-          <button data-tr="fade"><b>Kararma</b><small>Siyahtan geçer</small></button>
-          <button data-tr="flash"><b>Flaş</b><small>Beyaz parlama</small></button>
-          <button data-tr="slide"><b>Kaydırma</b><small>Yandan kayarak geçer</small></button>
-          <button data-tr="zoom"><b>Yakınlaşma</b><small>Hızlı zoom ile geçer</small></button>
-          <button data-tr="blur"><b>Bulanık</b><small>Slow edit klasiği</small></button>
-          <button data-tr="leak"><b>Işık sızması</b><small>Sıcak ışık patlaması</small></button>
-          <button data-tr="whip"><b>Whip pan</b><small>Hızlı, bulanık savrulma</small></button>
-          <button data-tr="punch"><b>Zoom vuruşu</b><small>Velocity edit</small></button>
-          <button data-tr="spin"><b>Dönme</b><small>Dönerek geçer</small></button>
-          <button data-tr="glitch"><b>Glitch</b><small>Bozulma efekti</small></button>
-          <button data-tr="shake"><b>Sarsıntı</b><small>Darbe etkisi</small></button>
-        </div>
-        <p class="hint" id="transOwn" style="display:none"></p>
-        <div id="transDirBox" style="display:none;margin-top:8px">
-          <label>Geçiş yönü</label>
-          <div class="opts" id="transDir" style="grid-template-columns:repeat(4,1fr)">
-            <button data-d="l" class="on" title="Yeni klip sağdan gelir"><b>←</b><small>Sola</small></button>
-            <button data-d="r" title="Yeni klip soldan gelir"><b>→</b><small>Sağa</small></button>
-            <button data-d="u" title="Yeni klip alttan gelir"><b>↑</b><small>Yukarı</small></button>
-            <button data-d="d" title="Yeni klip üstten gelir"><b>↓</b><small>Aşağı</small></button>
-          </div>
-        </div>
-        <div id="transZoomBox" style="display:none;margin-top:8px">
-          <label>Zoom yönü</label>
-          <div class="opts" id="transZoom">
-            <button data-d="in" class="on" title="Görüntü büyüyerek geçer"><b>İçeri</b><small>Yakınlaşır</small></button>
-            <button data-d="out" title="Görüntü küçülerek geçer"><b>Dışarı</b><small>Uzaklaşır</small></button>
-          </div>
-        </div>
-        <div id="transDurBox"><label>Geçiş süresi <span id="transDurV">1.0 sn</span></label>
-        <input type="range" id="transDur" min="2" max="30" value="10">
-        <p class="hint">Kısa kliplerde geçiş, klibin yarısını geçmeyecek şekilde otomatik kısalır.</p></div>
-      </div>
-      <div class="card" id="clipInsp" style="margin-top:10px;display:none">
-        <h3>Seçili klip</h3>
-        <p class="markNote" data-m="c" hidden></p>
-        <div class="hint" id="ciName"></div>
-        <button id="ciFix" style="width:100%;margin-bottom:4px" title="Klibi Düzelt sekmesine kopyalar">Düzelt'e al</button>
-        <div class="row">
-          <div><label>Başlangıç (sn)</label><input type="number" id="ciIn" step="0.1" min="0"></div>
-          <div><label>Bitiş (sn)</label><input type="number" id="ciOut" step="0.1" min="0"></div>
-        </div>
-        <div class="row" style="margin-top:6px">
-          <button id="ciInHere" title="Klibin başını oynatma çubuğuna çek">Başı buraya</button>
-          <button id="ciOutHere" title="Klibin sonunu oynatma çubuğuna çek">Sonu buraya</button>
-        </div>
-        <div id="ciTransBox">
-          <label>Bu klibe giriş geçişi</label>
-          <select id="ciTrans">
-            <option value="auto">Genel ayar</option><option value="none">Yok (düz kesme)</option>
-            <option value="dissolve">Yumuşak</option><option value="fade">Kararma</option><option value="flash">Flaş</option>
-            <option value="slide">Kaydırma ←</option><option value="slide:r">Kaydırma →</option><option value="slide:u">Kaydırma ↑</option><option value="slide:d">Kaydırma ↓</option><option value="zoom">Yakınlaşma (içeri)</option><option value="zoom:out">Yakınlaşma (dışarı)</option><option value="blur">Bulanık</option>
-            <option value="leak">Işık sızması</option><option value="whip">Whip pan ←</option><option value="whip:r">Whip pan →</option><option value="whip:u">Whip pan ↑</option><option value="whip:d">Whip pan ↓</option><option value="punch">Zoom vuruşu (içeri)</option><option value="punch:out">Zoom vuruşu (dışarı)</option>
-            <option value="spin">Dönme</option><option value="glitch">Glitch</option><option value="shake">Sarsıntı</option>
-          </select>
-        </div>
-        <div id="ciPhoto" style="display:none">
-          <label>Fotoğraf süresi <span id="ciPDurV">3.0 sn</span></label>
-          <input type="range" id="ciPDur" min="5" max="150" value="30">
-          <label class="chk"><input type="checkbox" id="ciKB" checked> Yavaş yakınlaşma (Ken Burns)</label>
-        </div>
-        <div id="ciSpeedBox">
-          <label>Hız <span id="ciSpeedV">1x</span></label>
-          <div class="row" id="ciSpeed" style="flex-wrap:wrap;gap:4px">
-            <button data-s="0.25">0.25x</button><button data-s="0.5">0.5x</button><button data-s="0.75">0.75x</button><button data-s="1">1x</button><button data-s="1.5">1.5x</button><button data-s="2">2x</button><button data-s="3">3x</button>
-          </div>
-          <input type="range" id="ciSpeedR" min="-332" max="232" step="1" aria-label="Serbest hız (0.1x – 5x)" style="margin-top:8px">
-          <div class="row" style="align-items:flex-end">
-            <div><label>Hedef süre (sn)</label><input type="number" id="ciTarget" min="0.1" step="0.1" placeholder="ör. 5"></div>
-            <button id="ciTargetGo" class="auto" title="Klibi bu süreye sığacak şekilde hızlandır/yavaşlat">Sığdır</button>
-          </div>
-          <label>Hız eğrisi</label>
-          <div class="opts opts3" id="ciRamp">
-            <button data-r="none"><b>Sabit</b><small>Tek hız</small></button>
-            <button data-r="slowIn"><b>Yavaş başla</b><small>Giderek hızlanır</small></button>
-            <button data-r="slowOut"><b>Yavaş bitir</b><small>Sona doğru ağır çekim</small></button>
-            <button data-r="slowMid"><b>Ortası ağır</b><small>Hızlı · ağır · hızlı</small></button>
-            <button data-r="fastMid"><b>Ortası hızlı</b><small>Ağır · hızlı · ağır</small></button>
-          </div>
-          <button id="ciSpeedAll" style="width:100%;margin-top:8px" title="Bu hızı ve eğriyi tüm video kliplerine uygula">Tüm kliplere uygula</button>
-          <p class="hint">Hız değişince klibin süresi de kısalır ya da uzar. Ses perdesi korunur; 4x üstünde tarayıcı sesi kısabilir.</p>
-        </div>
-        <div id="ciHoldBox">
-          <label>Fotoğraf gibi akma <span id="ciHoldV">Kapalı</span></label>
-          <div class="row" id="ciHold" style="flex-wrap:wrap;gap:4px">
-            <button data-h="0">Kapalı</button><button data-h="0.1">0.1 sn</button><button data-h="0.2">0.2 sn</button><button data-h="0.5">0.5 sn</button><button data-h="1">1 sn</button>
-          </div>
-          <input type="range" id="ciHoldR" min="0" max="200" step="5" value="0" aria-label="Her karenin ekranda kalma süresi" style="margin-top:8px">
-          <p class="hint">Video akmaz; art arda fotoğraflar gibi kare kare atlar. Süre, her karenin ekranda kalma süresidir. Ses ve klip süresi değişmez.</p>
-        </div>
-        <div id="ciAudio">
-        <div id="volBlock"><label>Klip sesi <span id="ciVolV">100%</span></label>
-        <div class="row"><input type="range" id="ciVol" min="0" max="200" value="100"><button class="auto" id="ciMute">Sessiz</button></div></div><span id="volHome" hidden></span>
-        <button id="ciSil" style="width:100%;margin-top:8px">✂ Sessiz yerleri kes</button>
-        <p class="hint">Konuşma videolarında duraklamaları otomatik çıkarır (jump cut). Klip parçalara bölünür.</p>
-        </div>
-        <label>Kamera hareketi</label>
-        <div class="opts opts3" id="ciMove">
-          <button data-m="none"><b>Yok</b><small>Sabit</small></button>
-          <button data-m="pushIn"><b>Yakınlaş</b><small>Yavaşça içeri</small></button>
-          <button data-m="pullOut"><b>Uzaklaş</b><small>Yavaşça dışarı</small></button>
-          <button data-m="punch"><b>Zoom vuruşu</b><small>Başta ani zoom</small></button>
-          <button data-m="panL"><b>Sola kay</b><small>Yatay kaydırma</small></button>
-          <button data-m="panR"><b>Sağa kay</b><small>Yatay kaydırma</small></button>
-          <button data-m="panU"><b>Yukarı kay</b><small>Dikey kaydırma</small></button>
-          <button data-m="panD"><b>Aşağı kay</b><small>Dikey kaydırma</small></button>
-          <button data-m="handheld"><b>El kamerası</b><small>Hafif sallantı</small></button>
-          <button data-m="shake"><b>Titreme</b><small>Güçlü sarsıntı</small></button>
-        </div>
-        <button id="ciMoveAll" style="width:100%;margin-top:8px">Hareketi tüm kliplere uygula</button>
-        <div hidden><label>Sıralama etiketi</label>
-        <input type="text" id="ciLabel" placeholder="ör. En hızlı araba"></div>
-      </div>
+      </div></div>
     </div>
 
     <div class="pane" id="pAudio">
@@ -676,11 +569,203 @@ label.chk input{width:16px;flex:0 0 auto}
   <!-- SAĞ PANEL -->
   <section class="panel">
     <div class="tabs" data-group="R">
-      <button class="active" data-tab="pText">Yazı</button>
+      <button class="active" data-tab="pClip">Klip</button>
+      <button data-tab="pLook">Görünüm</button>
+      <button data-tab="pText">Yazı</button>
       <button data-tab="pSubs">Altyazı</button>
-      <button data-tab="pLook">Görüntü</button>
+      <button data-tab="pProj">Proje</button>
     </div>
-    <div class="pane active" id="pText">
+    <div class="pane active" id="pClip">
+      <div class="paneTop"><div class="row"><b class="clipNm" id="ciName"></b><button id="ciFix" class="auto" title="Klibi Düzelt sekmesine kopyalar">Düzelt&#39;e al</button></div><p class="markNote" data-m="c" hidden></p></div>
+      <p class="hint clipNone">Soldan ya da zaman çizelgesinden bir klip seç.</p>
+      <div id="clipInsp" style="display:none">
+      <div class="sec" data-sec="time"><div class="secHd"><button class="secH" aria-expanded="false"><b>Süre ve hız</b><em data-d=""></em></button></div><div class="secB">
+        <div class="row">
+          <div><label>Başlangıç (sn)</label><input type="number" id="ciIn" step="0.1" min="0"></div>
+          <div><label>Bitiş (sn)</label><input type="number" id="ciOut" step="0.1" min="0"></div>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <button id="ciInHere" title="Klibin başını oynatma çubuğuna çek">Başı buraya</button>
+          <button id="ciOutHere" title="Klibin sonunu oynatma çubuğuna çek">Sonu buraya</button>
+        </div>
+        <div id="ciPhoto" style="display:none">
+          <label>Fotoğraf süresi <span id="ciPDurV">3.0 sn</span></label>
+          <input type="range" id="ciPDur" min="5" max="150" value="30">
+
+        </div>
+        <div id="ciSpeedBox">
+          <label>Hız <span id="ciSpeedV">1x</span></label>
+          <div class="row" id="ciSpeed" style="flex-wrap:wrap;gap:4px">
+            <button data-s="0.25">0.25x</button><button data-s="0.5">0.5x</button><button data-s="0.75">0.75x</button><button data-s="1">1x</button><button data-s="1.5">1.5x</button><button data-s="2">2x</button><button data-s="3">3x</button>
+          </div>
+          <input type="range" id="ciSpeedR" min="-332" max="232" step="1" aria-label="Serbest hız (0.1x – 5x)" style="margin-top:8px">
+          <div class="row" style="align-items:flex-end">
+            <div><label>Hedef süre (sn)</label><input type="number" id="ciTarget" min="0.1" step="0.1" placeholder="ör. 5"></div>
+            <button id="ciTargetGo" class="auto" title="Klibi bu süreye sığacak şekilde hızlandır/yavaşlat">Sığdır</button>
+          </div>
+          <label>Hız eğrisi</label>
+          <div class="opts opts3" id="ciRamp">
+            <button data-r="none"><b>Sabit</b><small>Tek hız</small></button>
+            <button data-r="slowIn"><b>Yavaş başla</b><small>Giderek hızlanır</small></button>
+            <button data-r="slowOut"><b>Yavaş bitir</b><small>Sona doğru ağır çekim</small></button>
+            <button data-r="slowMid"><b>Ortası ağır</b><small>Hızlı · ağır · hızlı</small></button>
+            <button data-r="fastMid"><b>Ortası hızlı</b><small>Ağır · hızlı · ağır</small></button>
+          </div>
+          <p class="hint">Hız değişince klibin süresi de kısalır ya da uzar. Ses perdesi korunur; 4x üstünde tarayıcı sesi kısabilir.</p>
+        </div>
+
+      </div></div>
+      <div class="sec" data-sec="move"><div class="secHd"><button class="secH" aria-expanded="false"><b>Hareket</b><em data-d="Yok"></em></button></div><div class="secB">
+        <div class="opts opts3" id="ciMove">
+          <button data-m="none"><b>Yok</b><small>Sabit</small></button>
+          <button data-m="pushIn"><b>Yakınlaş</b><small>Yavaşça içeri</small></button>
+          <button data-m="pullOut"><b>Uzaklaş</b><small>Yavaşça dışarı</small></button>
+          <button data-m="punch"><b>Zoom vuruşu</b><small>Başta ani zoom</small></button>
+          <button data-m="panL"><b>Sola kay</b><small>Yatay kaydırma</small></button>
+          <button data-m="panR"><b>Sağa kay</b><small>Yatay kaydırma</small></button>
+          <button data-m="panU"><b>Yukarı kay</b><small>Dikey kaydırma</small></button>
+          <button data-m="panD"><b>Aşağı kay</b><small>Dikey kaydırma</small></button>
+          <button data-m="handheld"><b>El kamerası</b><small>Hafif sallantı</small></button>
+          <button data-m="shake"><b>Titreme</b><small>Güçlü sarsıntı</small></button>
+        </div>
+        <div id="ciKBBox">
+          <label class="chk"><input type="checkbox" id="ciKB" checked> Yavaş yakınlaşma (Ken Burns)</label>
+        </div>
+      </div></div>
+      <div class="sec" data-sec="trans" data-box="ciTransBox"><div class="secHd"><button class="secH" aria-expanded="false"><b>Bu klibe geçiş</b><em data-d="Genel ayar"></em></button></div><div class="secB">
+        <div id="ciTransBox">
+          <label>Bu klibe giriş geçişi</label>
+          <select id="ciTrans">
+            <option value="auto">Genel ayar</option><option value="none">Yok (düz kesme)</option>
+            <option value="dissolve">Yumuşak</option><option value="fade">Kararma</option><option value="flash">Flaş</option>
+            <option value="slide">Kaydırma ←</option><option value="slide:r">Kaydırma →</option><option value="slide:u">Kaydırma ↑</option><option value="slide:d">Kaydırma ↓</option><option value="zoom">Yakınlaşma (içeri)</option><option value="zoom:out">Yakınlaşma (dışarı)</option><option value="blur">Bulanık</option>
+            <option value="leak">Işık sızması</option><option value="whip">Whip pan ←</option><option value="whip:r">Whip pan →</option><option value="whip:u">Whip pan ↑</option><option value="whip:d">Whip pan ↓</option><option value="punch">Zoom vuruşu (içeri)</option><option value="punch:out">Zoom vuruşu (dışarı)</option>
+            <option value="spin">Dönme</option><option value="glitch">Glitch</option><option value="shake">Sarsıntı</option>
+          </select>
+        </div>
+
+      </div></div>
+      <div class="sec" data-sec="sound" data-box="ciAudio"><div class="secHd"><button class="secH" aria-expanded="false"><b>Ses</b><em data-d="%100"></em></button></div><div class="secB">
+        <div id="ciAudio">
+        <div id="volBlock"><label>Klip sesi <span id="ciVolV">100%</span></label>
+        <div class="row"><input type="range" id="ciVol" min="0" max="200" value="100"><button class="auto" id="ciMute">Sessiz</button></div></div><span id="volHome" hidden></span>
+        <button id="ciSil" style="width:100%;margin-top:8px">✂ Sessiz yerleri kes</button>
+        <p class="hint">Konuşma videolarında duraklamaları otomatik çıkarır (jump cut). Klip parçalara bölünür.</p>
+        </div>
+
+      </div></div>
+      <div class="sec" data-sec="hold" data-box="ciHoldBox"><div class="secHd"><button class="secH" aria-expanded="false"><b>Fotoğraf gibi akma</b><em data-d="Kapalı"></em></button></div><div class="secB">
+        <div id="ciHoldBox">
+          <label>Süre <span id="ciHoldV">Kapalı</span></label>
+          <div class="row" id="ciHold" style="flex-wrap:wrap;gap:4px">
+            <button data-h="0">Kapalı</button><button data-h="0.1">0.1 sn</button><button data-h="0.2">0.2 sn</button><button data-h="0.5">0.5 sn</button><button data-h="1">1 sn</button>
+          </div>
+          <input type="range" id="ciHoldR" min="0" max="200" step="5" value="0" aria-label="Her karenin ekranda kalma süresi" style="margin-top:8px">
+          <p class="hint">Video akmaz; art arda fotoğraflar gibi kare kare atlar. Süre, her karenin ekranda kalma süresidir. Ses ve klip süresi değişmez.</p>
+        </div>
+
+      </div></div>
+      <div class="sec" data-sec="frame" data-box="ciFrameBox"><div class="secHd"><button class="secH" aria-expanded="false"><b>Çerçeve</b><em data-d="Yok"></em></button></div><div class="secB">
+        <div id="ciFrameBox"><div class="opts" id="ciFrame">
+            <button data-f="none"><b>Yok</b></button><button data-f="white"><b>Beyaz</b></button><button data-f="polaroid"><b>Polaroid</b></button><button data-f="round"><b>Yuvarlak</b></button>
+        </div></div>
+      </div></div>
+        <div hidden><label>Sıralama etiketi</label>
+        <input type="text" id="ciLabel" placeholder="ör. En hızlı araba"></div>
+      </div>
+    </div>
+
+    <div class="pane" id="pLook">
+      <div class="paneTop"><div class="row"><b class="clipNm"></b></div><p class="markNote" data-m="c" hidden></p></div>
+      <p class="hint clipNone">Soldan ya da zaman çizelgesinden bir klip seç.</p>
+      <div id="lookInsp">
+      <div class="sec" data-sec="filter"><div class="secHd"><button class="secH" aria-expanded="false"><b>Filtre</b><em data-d="Yok"></em></button></div><div class="secB">
+      <div class="opts opts3" id="fxPreset">
+        <button data-f="none" class="on"><b>Yok</b><small>Orijinal</small></button>
+        <button data-f="cine"><b>Sinematik</b><small>Turkuaz-turuncu</small></button>
+        <button data-f="vintage"><b>Vintage</b><small>Soluk, sıcak</small></button>
+        <button data-f="bw"><b>Siyah-beyaz</b><small>Kontrastlı</small></button>
+        <button data-f="warm"><b>Sıcak</b><small>Gün batımı</small></button>
+        <button data-f="cool"><b>Soğuk</b><small>Mavi tonlar</small></button>
+        <button data-f="vivid"><b>Canlı</b><small>Doygun renkler</small></button>
+        <button data-f="drama"><b>Dramatik</b><small>Koyu, sert</small></button>
+        <button data-f="fade"><b>Mat</b><small>Yumuşak, soluk</small></button>
+        <button data-f="teal"><b>Teal-Orange</b><small>Sinema rengi</small></button>
+        <button data-f="film"><b>Analog film</b><small>Yumuşak, mat</small></button>
+        <button data-f="golden"><b>Altın saat</b><small>Gün batımı ışığı</small></button>
+        <button data-f="neon"><b>Neon gece</b><small>Mor, doygun</small></button>
+        <button data-f="pastel"><b>Pastel</b><small>Açık, yumuşak</small></button>
+        <button data-f="noir"><b>Noir</b><small>Sert siyah-beyaz</small></button>
+        <button data-f="dream"><b>Rüya</b><small>Pembe, hafif</small></button>
+        <button data-f="nineties"><b>Retro 90'lar</b><small>Solmuş baskı</small></button>
+        <button data-f="polaroid"><b>Polaroid</b><small>Anlık fotoğraf</small></button>
+        <button data-f="moody"><b>Moody</b><small>Koyu, soluk</small></button>
+        <button data-f="clean"><b>Temiz ürün</b><small>Aydınlık, net</small></button>
+        <button data-f="summer"><b>Yaz</b><small>Sıcak, canlı</small></button>
+      </div>
+      <label>Filtre gücü <span id="fxAmtV">100%</span></label>
+      <input type="range" id="fxAmt" min="0" max="100" value="100">
+      <label>Vinyet (kenar karartma) <span id="vigV">0%</span></label>
+      <input type="range" id="vig" min="0" max="100" value="0">
+
+      </div></div>
+      <div class="sec" data-sec="adj"><div class="secHd"><button class="secH" aria-expanded="false"><b>Düzeltme</b><em data-d="Yok"></em></button></div><div class="secB">
+      <div id="adjBlock">
+      <h3 class="blkH" style="margin-top:14px" id="adjHead">Düzeltme</h3>
+      <div class="row"><button id="adjAuto" class="primary" style="flex:1">✨ Otomatik</button><button id="adjCmp" style="flex:1" title="Basılı tut: düzeltmesiz hali göster">Öncesi</button></div>
+      <div id="adjBox"></div>
+
+      <button id="adjReset" style="margin-top:10px;width:100%">Düzeltmeyi sıfırla</button>
+      </div><span id="adjHome" hidden></span>
+      </div></div>
+      <div class="sec" data-sec="color"><div class="secHd"><button class="secH" aria-expanded="false"><b>Renk</b><em data-d="Normal"></em></button></div><div class="secB">
+      <label>Parlaklık <span id="brightV">100%</span></label>
+      <input type="range" id="bright" min="30" max="200" value="100">
+      <label>Kontrast <span id="contrastV">100%</span></label>
+      <input type="range" id="contrast" min="30" max="200" value="100">
+      <label>Doygunluk <span id="satV">100%</span></label>
+      <input type="range" id="sat" min="0" max="200" value="100">
+      <button id="lookReset" style="margin-top:10px;width:100%">Renkleri sıfırla</button>
+      </div></div>
+      <div class="sec" data-sec="efx"><div class="secHd"><button class="secH" aria-expanded="false"><b>Görüntü efektleri</b><em data-d="Yok"></em></button></div><div class="secB">
+      <p class="hint">Aynı anda birden fazlası açılabilir.</p>
+      <div id="efxBox"></div>
+      <div id="efxOpt"></div>
+      <button id="efxReset" style="margin-top:10px;width:100%">Efektleri kaldır</button>
+      </div></div>
+      <div class="sec" data-sec="crop"><div class="secHd"><button class="secH" aria-expanded="false"><b>Kırpma ve yön</b><em data-d="Yok"></em></button></div><div class="secB">
+      <div id="cropBlock">
+      <h3 class="blkH" style="margin-top:12px">Videoyu kırp</h3>
+      <p class="hint" style="margin-top:0" id="cropHint">Seçili klibin kenarlarını kes. Altta bozuk kısım, yazı ya da logo varsa Alt'ı artır.</p>
+      <div class="pair">
+      <div><label>Üst <span id="cropTV">0%</span></label><input type="range" id="cropT" min="0" max="90" value="0"></div>
+      <div><label>Alt <span id="cropBV">0%</span></label><input type="range" id="cropB" min="0" max="90" value="0"></div>
+      <div><label>Sol <span id="cropLV">0%</span></label><input type="range" id="cropL" min="0" max="90" value="0"></div>
+      <div><label>Sağ <span id="cropRV">0%</span></label><input type="range" id="cropR" min="0" max="90" value="0"></div>
+      </div>
+      <div class="row" style="margin-top:6px"><button id="cropReset" style="flex:1">Kırpmayı sıfırla</button></div>
+      </div><span id="cropHome" hidden></span>
+      <div id="geoBlock">
+      <label>Yön</label>
+      <div class="row" id="geoBtns" style="flex-wrap:wrap;gap:4px">
+        <button data-g="l" title="Sola döndür">↺ 90°</button><button data-g="r" title="Sağa döndür">↻ 90°</button><button data-g="fx" title="Yatay çevir">⇆ Çevir</button><button data-g="fy" title="Dikey çevir">⇅ Çevir</button>
+      </div>
+      <label>Ufuk düzeltme <span id="tiltV">0°</span></label><input type="range" id="tilt" min="-200" max="200" value="0" aria-label="Ufuk düzeltme">
+      </div><span id="geoHome" hidden></span>
+      </div></div>
+      <div class="sec" data-sec="zoom"><div class="secHd"><button class="secH" aria-expanded="false"><b>Yakınlaştırma ve konum</b><em data-d="%100"></em></button></div><div class="secB">
+      <label>Yakınlaştırma <span id="zoomV">100%</span></label>
+      <input type="range" id="zoom" min="100" max="200" value="100">
+      <div id="optPan">
+        <p class="hint" id="panHint">Önizlemede videoyu sürükleyerek görünen kısmı seç (seçili klip için).</p>
+        <button id="panReset" style="width:100%">Videoyu ortala</button>
+      </div>
+
+      </div></div>
+      </div>
+    </div>
+
+    <div class="pane" id="pText">
       <div class="row"><button id="txAdd" class="primary">+ Yazı ekle</button><button id="txHook">Hızlı başlık</button></div>
       <button id="imAdd" style="width:100%;margin-top:6px" title="Logo, çıkartma ya da fotoğrafı videonun üstüne koy">🖼 Görsel ekle (logo, çıkartma)</button>
       <input type="file" id="fileImg" accept="image/*" hidden>
@@ -704,8 +789,9 @@ label.chk input{width:16px;flex:0 0 auto}
       </div>
       <div class="markBar" id="markBarT" hidden></div>
       <div class="list" id="textList"></div>
-      <div class="card" id="txInsp" style="margin-top:10px;display:none">
+      <div id="txInsp" style="margin-top:10px;display:none">
         <p class="markNote" data-m="t" hidden></p>
+      <div class="sec" data-sec="t"><div class="secHd"><button class="secH" aria-expanded="false"><b>Metin</b><em data-d=""></em></button></div><div class="secB">
         <label>Metin</label>
         <textarea id="txText"></textarea>
         <div class="row" style="margin-top:6px;align-items:center">
@@ -714,6 +800,9 @@ label.chk input{width:16px;flex:0 0 auto}
           <button id="txHlClear" title="Bu yazıdaki tüm kelime renklerini kaldır" style="flex:0 0 auto">Temizle</button>
         </div>
         <p class="hint">Renk seç, kelimeyi seç, butona bas. Her kelime farklı renk olabilir. Aynı renkle tekrar basarsan renk kalkar.</p>
+
+      </div></div>
+      <div class="sec" data-sec="tfont"><div class="secHd"><button class="secH" aria-expanded="false"><b>Font ve renk</b><em data-d=""></em></button></div><div class="secB">
         <div class="row">
           <div><label>Font</label>
             <select id="txFont">
@@ -738,7 +827,9 @@ label.chk input{width:16px;flex:0 0 auto}
           <div><label>Kenarlık</label><input type="color" id="txStroke"></div>
           <div><label>Kalınlık</label><input type="number" id="txStrokeW" min="0" max="30"></div>
         </div>
-        <h3 style="margin-top:12px">Yazı stili</h3>
+
+      </div></div>
+      <div class="sec" data-sec="tstyle"><div class="secHd"><button class="secH" aria-expanded="false"><b>Yazı stili</b><em data-d=""></em></button></div><div class="secB">
         <div id="txFx">
           <label>Saydam</label>
           <div class="opts opts3">
@@ -780,30 +871,9 @@ label.chk input{width:16px;flex:0 0 auto}
           <div><label>Yazı opaklığı <span id="txOpV"></span></label><input type="range" id="txOp" min="5" max="100"></div>
         </div>
         <button id="txFxAll" style="width:100%;margin-top:6px">Bu stili tüm yazılara uygula</button>
-        <label>Giriş animasyonu</label>
-        <div class="opts opts3" id="txAnimIn">
-          <button data-a="none" class="on"><b>Yok</b><small>Direkt görünür</small></button>
-          <button data-a="fade"><b>Belirme</b><small>Yavaşça görünür</small></button>
-          <button data-a="pop"><b>Büyüme</b><small>Zıplayarak gelir</small></button>
-          <button data-a="slide"><b>Kayma</b><small>Aşağıdan çıkar</small></button>
-          <button data-a="type"><b>Daktilo</b><small>Harf harf yazılır</small></button>
-          <button data-a="words"><b>Kelime</b><small>Kelime kelime gelir</small></button>
-        </div>
-        <label>Çıkış animasyonu</label>
-        <div class="row" id="txAnimOut">
-          <button data-a="none" class="on">Yok</button><button data-a="fade">Solma</button><button data-a="shrink">Küçülme</button>
-        </div>
-        <div class="row" style="align-items:flex-end">
-          <div><label>Animasyon süresi <span id="txAnimDurV">0.4 sn</span></label><input type="range" id="txAnimDur" min="15" max="120" value="40"></div>
-          <button id="txAnimPlay" class="auto" title="Yazının başından oynat">▶ Önizle</button>
-        </div>
-        <label>Konum <span class="hint" style="margin:0">(önizlemede yazıyı sürükleyerek de taşıyabilirsin)</span></label>
-        <div class="row" id="txPosBtns">
-          <button data-pos="0.12">Üst</button><button data-pos="0.5">Orta</button><button data-pos="0.85">Alt</button>
-        </div>
-        <label>Dikey konum <span id="txYV"></span></label>
-        <input type="range" id="txY" min="3" max="97">
-        <label>Yazı arka planı</label>
+
+      </div></div>
+      <div class="sec" data-sec="tbox"><div class="secHd"><button class="secH" aria-expanded="false"><b>Kutu</b><em data-d=""></em></button></div><div class="secB">
         <div class="opts opts3" id="txBgBtns">
           <button data-bg="none" class="on"><b>Yok</b><small>Sadece yazı</small></button>
           <button data-bg="box"><b>Kutu</b><small>Tüm yazı tek kutu</small></button>
@@ -833,6 +903,35 @@ label.chk input{width:16px;flex:0 0 auto}
           </div>
           <p class="hint">Hazır renkler yazı rengini de uyumlu yapar.</p>
         </div>
+
+      </div></div>
+      <div class="sec" data-sec="tanim"><div class="secHd"><button class="secH" aria-expanded="false"><b>Animasyon</b><em data-d=""></em></button></div><div class="secB">
+        <label>Giriş animasyonu</label>
+        <div class="opts opts3" id="txAnimIn">
+          <button data-a="none" class="on"><b>Yok</b><small>Direkt görünür</small></button>
+          <button data-a="fade"><b>Belirme</b><small>Yavaşça görünür</small></button>
+          <button data-a="pop"><b>Büyüme</b><small>Zıplayarak gelir</small></button>
+          <button data-a="slide"><b>Kayma</b><small>Aşağıdan çıkar</small></button>
+          <button data-a="type"><b>Daktilo</b><small>Harf harf yazılır</small></button>
+          <button data-a="words"><b>Kelime</b><small>Kelime kelime gelir</small></button>
+        </div>
+        <label>Çıkış animasyonu</label>
+        <div class="row" id="txAnimOut">
+          <button data-a="none" class="on">Yok</button><button data-a="fade">Solma</button><button data-a="shrink">Küçülme</button>
+        </div>
+        <div class="row" style="align-items:flex-end">
+          <div><label>Animasyon süresi <span id="txAnimDurV">0.4 sn</span></label><input type="range" id="txAnimDur" min="15" max="120" value="40"></div>
+          <button id="txAnimPlay" class="auto" title="Yazının başından oynat">▶ Önizle</button>
+        </div>
+
+      </div></div>
+      <div class="sec" data-sec="tpos"><div class="secHd"><button class="secH" aria-expanded="false"><b>Konum ve zaman</b><em data-d=""></em></button></div><div class="secB">
+        <label>Konum <span class="hint" style="margin:0">(önizlemede yazıyı sürükleyerek de taşıyabilirsin)</span></label>
+        <div class="row" id="txPosBtns">
+          <button data-pos="0.12">Üst</button><button data-pos="0.5">Orta</button><button data-pos="0.85">Alt</button>
+        </div>
+        <label>Dikey konum <span id="txYV"></span></label>
+        <input type="range" id="txY" min="3" max="97">
         <div class="row">
           <div><label>Başlangıç (sn)</label><input type="number" id="txStart" step="0.1" min="0"></div>
           <div><label>Bitiş (sn, boş=sona kadar)</label><input type="number" id="txEnd" step="0.1" min="0"></div>
@@ -840,6 +939,8 @@ label.chk input{width:16px;flex:0 0 auto}
         <div class="row" style="margin-top:6px" hidden>
           <button id="txStartHere">Baş = şimdi</button><button id="txEndHere">Bitiş = şimdi</button>
         </div>
+
+      </div></div>
         <button id="txDel" class="danger" style="margin-top:8px;width:100%">Yazıyı sil</button>
       </div>
     </div>
@@ -887,8 +988,8 @@ label.chk input{width:16px;flex:0 0 auto}
       </div>
     </div>
 
-    <div class="pane" id="pLook">
-      <h3>Platform</h3>
+    <div class="pane" id="pProj">
+      <div class="sec" data-sec="fmt"><div class="secHd"><button class="secH" aria-expanded="false"><b>Platform</b><em data-d="9:16"></em></button></div><div class="secB">
       <div class="opts" id="fmtBtns">
         <button data-fmt="9:16" class="on"><b>TikTok · Reels · Shorts</b><small>9:16 · 1080×1920</small></button>
         <button data-fmt="16:9"><b>YouTube</b><small>16:9 · 1920×1080</small></button>
@@ -896,24 +997,9 @@ label.chk input{width:16px;flex:0 0 auto}
         <button data-fmt="1:1"><b>Kare</b><small>1:1 · 1080×1080</small></button>
       </div>
       <button id="toShort" class="primary" style="width:100%;margin-top:8px">Shorts'a çevir · 9:16 tam ekran</button>
-      <div class="card" style="margin-top:12px;padding:10px">
-        <label style="margin-top:0">Kırpma, yakınlaştırma, filtre ve renk ayarları</label>
-        <p class="markNote" data-m="c" hidden></p>
-        <div class="opts" id="lookScope" style="grid-template-columns:1fr 1fr">
-          <button data-sc="clip" class="on"><b>Seçili klip</b><small id="lookScopeName">Sadece bu klip değişir</small></button>
-          <button data-sc="all"><b>Tüm klipler</b><small>Hepsi birlikte değişir</small></button>
-        </div>
-      </div>
-      <div id="cropBlock">
-      <h3 style="margin-top:12px">Videoyu kırp</h3>
-      <p class="hint" style="margin-top:0" id="cropHint">Seçili klibin kenarlarını kes. Altta bozuk kısım, yazı ya da logo varsa Alt'ı artır.</p>
-      <label>Üst <span id="cropTV">0%</span></label><input type="range" id="cropT" min="0" max="90" value="0">
-      <label>Alt <span id="cropBV">0%</span></label><input type="range" id="cropB" min="0" max="90" value="0">
-      <label>Sol <span id="cropLV">0%</span></label><input type="range" id="cropL" min="0" max="90" value="0">
-      <label>Sağ <span id="cropRV">0%</span></label><input type="range" id="cropR" min="0" max="90" value="0">
-      <div class="row" style="margin-top:6px"><button id="cropAll" style="flex:1">Tüm kliplere uygula</button><button id="cropReset" style="flex:1">Kırpmayı sıfırla</button></div>
-      </div><span id="cropHome" hidden></span>
-      <h3 style="margin-top:12px">Boşlukları doldur</h3>
+
+      </div></div>
+      <div class="sec" data-sec="fit"><div class="secHd"><button class="secH" aria-expanded="false"><b>Boşluk doldurma</b><em data-d="Bulanık"></em></button></div><div class="secB">
       <p class="hint" style="margin-top:0">Video oranı platforma uymadığında üstte/altta ya da yanlarda kalan boşluk.</p>
       <div class="opts" id="fitBtns">
         <button data-fit="blur" class="on"><b>Bulanık arka plan</b><small>Video tam görünür, kalite korunur</small></button>
@@ -929,13 +1015,59 @@ label.chk input{width:16px;flex:0 0 auto}
       </div>
       <div id="optColor" style="display:none"><label>Bant rengi</label>
       <input type="color" id="bgColor" value="#000000"></div>
-      <div id="optPan">
-        <p class="hint" id="panHint">Önizlemede videoyu sürükleyerek görünen kısmı seç (seçili klip için).</p>
-        <button id="panReset" style="width:100%">Videoyu ortala</button>
+
+      </div></div>
+      <div class="sec" data-sec="transall"><div class="secHd"><button class="secH" aria-expanded="false"><b>Tüm geçişler</b><em data-d="Yok"></em></button></div><div class="secB">
+      <div id="transBox">
+        <div class="opts opts3" id="transBtns">
+          <button data-tr="none" class="on"><b>Yok</b><small>Düz kesme</small></button>
+          <button data-tr="dissolve"><b>Yumuşak</b><small>Biri diğerine karışır</small></button>
+          <button data-tr="fade"><b>Kararma</b><small>Siyahtan geçer</small></button>
+          <button data-tr="flash"><b>Flaş</b><small>Beyaz parlama</small></button>
+          <button data-tr="slide"><b>Kaydırma</b><small>Yandan kayarak geçer</small></button>
+          <button data-tr="zoom"><b>Yakınlaşma</b><small>Hızlı zoom ile geçer</small></button>
+          <button data-tr="blur"><b>Bulanık</b><small>Slow edit klasiği</small></button>
+          <button data-tr="leak"><b>Işık sızması</b><small>Sıcak ışık patlaması</small></button>
+          <button data-tr="whip"><b>Whip pan</b><small>Hızlı, bulanık savrulma</small></button>
+          <button data-tr="punch"><b>Zoom vuruşu</b><small>Velocity edit</small></button>
+          <button data-tr="spin"><b>Dönme</b><small>Dönerek geçer</small></button>
+          <button data-tr="glitch"><b>Glitch</b><small>Bozulma efekti</small></button>
+          <button data-tr="shake"><b>Sarsıntı</b><small>Darbe etkisi</small></button>
+        </div>
+        <p class="hint" id="transOwn" style="display:none"></p>
+        <div id="transDirBox" style="display:none;margin-top:8px">
+          <label>Geçiş yönü</label>
+          <div class="opts" id="transDir" style="grid-template-columns:repeat(4,1fr)">
+            <button data-d="l" class="on" title="Yeni klip sağdan gelir"><b>←</b><small>Sola</small></button>
+            <button data-d="r" title="Yeni klip soldan gelir"><b>→</b><small>Sağa</small></button>
+            <button data-d="u" title="Yeni klip alttan gelir"><b>↑</b><small>Yukarı</small></button>
+            <button data-d="d" title="Yeni klip üstten gelir"><b>↓</b><small>Aşağı</small></button>
+          </div>
+        </div>
+        <div id="transZoomBox" style="display:none;margin-top:8px">
+          <label>Zoom yönü</label>
+          <div class="opts" id="transZoom">
+            <button data-d="in" class="on" title="Görüntü büyüyerek geçer"><b>İçeri</b><small>Yakınlaşır</small></button>
+            <button data-d="out" title="Görüntü küçülerek geçer"><b>Dışarı</b><small>Uzaklaşır</small></button>
+          </div>
+        </div>
+        <div id="transDurBox"><label>Geçiş süresi <span id="transDurV">1.0 sn</span></label>
+        <input type="range" id="transDur" min="2" max="30" value="10">
+        <p class="hint">Kısa kliplerde geçiş, klibin yarısını geçmeyecek şekilde otomatik kısalır.</p></div>
       </div>
-      <label>Yakınlaştırma <span id="zoomV">100%</span></label>
-      <input type="range" id="zoom" min="100" max="200" value="100">
-      <h3 style="margin-top:12px">Efektler</h3>
+      </div></div>
+      <div class="sec" data-sec="style"><div class="secHd"><button class="secH" aria-expanded="false"><b>Hazır edit stili</b><em data-d=""></em></button></div><div class="secB">
+      <div id="styleBox">
+        <p class="markNote" data-m="c" hidden></p>
+        <div class="opts opts3" id="styleBtns">
+          <button data-st="slow"><b>Slow edit</b><small>Ağır çekim · bulanık geçiş</small></button>
+          <button data-st="velocity"><b>Velocity</b><small>Hız rampası · zoom vuruşu</small></button>
+          <button data-st="cine"><b>Sinematik</b><small>Yavaş biter · ışık sızması</small></button>
+        </div>
+        <p class="hint">Tüm kliplere hız, geçiş ve renk uygular. Beğenmezsen ↶ ile geri al.</p>
+      </div>
+      </div></div>
+      <div class="sec" data-sec="ofx"><div class="secHd"><button class="secH" aria-expanded="false"><b>Video efektleri</b><em data-d="Yok"></em></button></div><div class="secB">
       <div class="opts opts3" id="ofxBtns">
         <button data-o="grain"><b>Film greni</b><small>Analog doku</small></button>
         <button data-o="vhs"><b>VHS</b><small>Eski kaset</small></button>
@@ -949,66 +1081,18 @@ label.chk input{width:16px;flex:0 0 auto}
       </div>
       <div id="ofxAmt"></div>
       <p class="hint">İstediğin kadarını aç. Önizlemede ve dışa aktarılan videoda görünür.</p>
-      <h3 style="margin-top:12px" id="efxHead">Görüntü efektleri</h3>
-      <p class="hint" style="margin-top:0">Yukarıdaki seçime göre seçili klibe ya da tüm kliplere uygulanır. Aynı anda birden fazlası açılabilir.</p>
-      <div id="efxBox"></div>
-      <div id="efxOpt"></div>
-      <button id="efxReset" style="margin-top:10px;width:100%">Efektleri kaldır</button>
-      <h3 style="margin-top:12px">Güvenli alan</h3>
-      <select id="safeZone">
+
+      </div></div>
+      <div class="sec" data-sec="safe"><div class="secHd"><button class="secH" aria-expanded="false"><b>Güvenli alan</b><em data-d="Kapalı"></em></button></div><div class="secB">
+      <select id="safeZone" aria-label="Güvenli alan">
         <option value="">Kapalı</option>
         <option value="tiktok">TikTok</option>
         <option value="reels">Instagram Reels</option>
         <option value="shorts">YouTube Shorts</option>
       </select>
       <p class="hint">Uygulamanın butonları ve açıklaması yazının üstüne gelmesin diye kapalı alanları gösterir. Sadece önizlemede görünür, videoya girmez. Değerler yaklaşıktır.</p>
-      <div id="adjBlock">
-      <h3 style="margin-top:14px" id="adjHead">Düzeltme</h3>
-      <div class="row"><button id="adjAuto" class="primary" style="flex:1">✨ Otomatik</button><button id="adjCmp" style="flex:1" title="Basılı tut: düzeltmesiz hali göster">Öncesi</button></div>
-      <div id="adjBox"></div>
-      <label>Yön</label>
-      <div class="row" id="geoBtns" style="flex-wrap:wrap;gap:4px">
-        <button data-g="l" title="Sola döndür">↺ 90°</button><button data-g="r" title="Sağa döndür">↻ 90°</button><button data-g="fx" title="Yatay çevir">⇆ Çevir</button><button data-g="fy" title="Dikey çevir">⇅ Çevir</button>
-      </div>
-      <label>Ufuk düzeltme <span id="tiltV">0°</span></label><input type="range" id="tilt" min="-200" max="200" value="0" aria-label="Ufuk düzeltme">
-      <button id="adjReset" style="margin-top:10px;width:100%">Düzeltmeyi sıfırla</button>
-      </div><span id="adjHome" hidden></span>
-      <h3 style="margin-top:14px">Filtre</h3>
-      <div class="opts opts3" id="fxPreset">
-        <button data-f="none" class="on"><b>Yok</b><small>Orijinal</small></button>
-        <button data-f="cine"><b>Sinematik</b><small>Turkuaz-turuncu</small></button>
-        <button data-f="vintage"><b>Vintage</b><small>Soluk, sıcak</small></button>
-        <button data-f="bw"><b>Siyah-beyaz</b><small>Kontrastlı</small></button>
-        <button data-f="warm"><b>Sıcak</b><small>Gün batımı</small></button>
-        <button data-f="cool"><b>Soğuk</b><small>Mavi tonlar</small></button>
-        <button data-f="vivid"><b>Canlı</b><small>Doygun renkler</small></button>
-        <button data-f="drama"><b>Dramatik</b><small>Koyu, sert</small></button>
-        <button data-f="fade"><b>Mat</b><small>Yumuşak, soluk</small></button>
-        <button data-f="teal"><b>Teal-Orange</b><small>Sinema rengi</small></button>
-        <button data-f="film"><b>Analog film</b><small>Yumuşak, mat</small></button>
-        <button data-f="golden"><b>Altın saat</b><small>Gün batımı ışığı</small></button>
-        <button data-f="neon"><b>Neon gece</b><small>Mor, doygun</small></button>
-        <button data-f="pastel"><b>Pastel</b><small>Açık, yumuşak</small></button>
-        <button data-f="noir"><b>Noir</b><small>Sert siyah-beyaz</small></button>
-        <button data-f="dream"><b>Rüya</b><small>Pembe, hafif</small></button>
-        <button data-f="nineties"><b>Retro 90'lar</b><small>Solmuş baskı</small></button>
-        <button data-f="polaroid"><b>Polaroid</b><small>Anlık fotoğraf</small></button>
-        <button data-f="moody"><b>Moody</b><small>Koyu, soluk</small></button>
-        <button data-f="clean"><b>Temiz ürün</b><small>Aydınlık, net</small></button>
-        <button data-f="summer"><b>Yaz</b><small>Sıcak, canlı</small></button>
-      </div>
-      <label>Filtre gücü <span id="fxAmtV">100%</span></label>
-      <input type="range" id="fxAmt" min="0" max="100" value="100">
-      <label>Vinyet (kenar karartma) <span id="vigV">0%</span></label>
-      <input type="range" id="vig" min="0" max="100" value="0">
-      <h3 style="margin-top:14px">Renk</h3>
-      <label>Parlaklık <span id="brightV">100%</span></label>
-      <input type="range" id="bright" min="30" max="200" value="100">
-      <label>Kontrast <span id="contrastV">100%</span></label>
-      <input type="range" id="contrast" min="30" max="200" value="100">
-      <label>Doygunluk <span id="satV">100%</span></label>
-      <input type="range" id="sat" min="0" max="200" value="100">
-      <button id="lookReset" style="margin-top:10px;width:100%">Renkleri sıfırla</button>
+
+      </div></div>
     </div>
   </section>
 </main>
@@ -1428,7 +1512,6 @@ $('phFit').onclick = e => { const b = e.target.closest('button'); if (!b) return
   if (off != null){ S.vo.offset = off; refresh(); captureNow(); } };
 // kamera hareketi
 $('ciMove').onclick = e => { const b = e.target.closest('button'); if (!b) return; withMany(l => { for (const c of l){ c.move = b.dataset.m; if (c.el.isPhoto && c.move === 'none') c.kb = false; } }); draw(); };
-$('ciMoveAll').onclick = () => withSel(() => { const c = editClip(); const m = c.move || 'none'; S.clips.forEach(o => { o.move = m; if (m === 'none' && o.el.isPhoto) o.kb = c.el.isPhoto ? c.kb : false; }); toast(`Hareket ${S.clips.length} klibe uygulandı`); });
 // sessiz yerleri kes: ses seviyesini 20 ms'lik pencerelerle ölç, uzun sessizlikleri çıkar
 async function cutSilence(c){
   if (c.el.isPhoto) return;
@@ -2764,7 +2847,7 @@ function refresh(){
     const d = document.createElement('div'); d.className = 'item' + (c.id === S.sel ? ' sel' : '');
     d.innerHTML = `<span class="grip" title="Sürükleyerek sırasını değiştir" aria-hidden="true">⠿</span><span class="mono">${i+1}</span><span class="nm"></span><span class="mono">${len(c).toFixed(2)}s</span><button class="ghost x" title="Klibi sil" aria-label="Klibi sil">✕</button>`;
     d.querySelector('.nm').textContent = c.name; d.prepend(markBox(marks, c.id, `${i + 1}. ${c.name}`));
-    d.onclick = e => { if (e.target.closest('.mark')) return; S.sel = c.id; S.focus = 'clip'; if (e.target.closest('.x')){ deleteClip(c); return; } seek(off[i] + 0.001); refresh(); };
+    d.onclick = e => { if (e.target.closest('.mark')) return; S.sel = c.id; S.focus = 'clip'; if (!e.target.closest('.x')) showClip(); if (e.target.closest('.x')){ deleteClip(c); return; } seek(off[i] + 0.001); refresh(); };
     // listede sürükle-bırak: üst/alt yarıya göre araya yerleştir
     d.draggable = S.clips.length > 1;
     d.ondragstart = e => { listDrag = i; listGap = null; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-clip', String(c.id)); d.classList.add('dragSrc'); };
@@ -2778,11 +2861,12 @@ function refresh(){
   });
   // klip denetçisi: ad ve baş/son seçili klibin; diğer ayarlar işaretlilerin (işaret yoksa yine seçili klibin)
   const sc = selClip(), E = editClip(), tg = targets(), pick = f => f(E) ? E : tg.find(f), c = sc;
-  $('clipInsp').style.display = sc ? 'block' : 'none';
+  $('clipInsp').style.display = sc ? 'block' : 'none'; $('lookInsp').style.display = cropClip() ? 'block' : 'none'; $('ciFix').hidden = !sc;
+  for (const p of ['pClip', 'pLook']){ const k = p === 'pClip' ? sc : cropClip(); $(p).querySelector('.clipNone').hidden = !!k; $(p).querySelector('.paneTop').hidden = !k; if (k && p === 'pLook') $(p).querySelector('.clipNm').textContent = k.name; }
   if (sc){
-    $('ciName').textContent = sc.el.isPhoto ? `${sc.name} · fotoğraf` : `${sc.name} · kaynak ${sc.dur.toFixed(2)} sn`;
+    $('ciName').textContent = sc.el.isPhoto ? `${sc.name} · fotoğraf` : `${sc.name} · ${sc.dur.toFixed(1)} sn`; $('ciName').title = sc.name;
     const v = pick(o => !o.el.isPhoto), p = pick(o => o.el.isPhoto), t = pick(o => S.clips.indexOf(o) > 0);
-    $('ciSpeedBox').style.display = v ? 'block' : 'none'; $('ciPhoto').style.display = p ? 'block' : 'none'; $('ciAudio').style.display = $('ciHoldBox').style.display = v ? 'block' : 'none';
+    $('ciSpeedBox').style.display = v ? 'block' : 'none'; $('ciPhoto').style.display = $('ciKBBox').style.display = $('ciFrameBox').style.display = p ? 'block' : 'none'; $('ciAudio').style.display = $('ciHoldBox').style.display = v ? 'block' : 'none';
     $('ciTransBox').style.display = t ? 'block' : 'none'; $('ciTrans').value = t && t.trans || 'auto';
     $('ciMove').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === (E.move || 'none')));
     if (v){
@@ -2797,7 +2881,7 @@ function refresh(){
       $('ciVol').value = Math.round(v.vol*100); $('ciVolV').textContent = Math.round(v.vol*100) + '%';
       $('ciMute').classList.toggle('on', v.muted); $('ciMute').textContent = v.muted ? 'Sessiz ✓' : 'Sessiz';
     }
-    if (p){ setRange('ciPDur', Math.round(len(p)*10), len(p).toFixed(1) + ' sn'); $('ciKB').checked = p.kb !== false; }
+    if (p){ $('ciFrame').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.f === (p.frame || 'none'))); setRange('ciPDur', Math.round(len(p)*10), len(p).toFixed(1) + ' sn'); $('ciKB').checked = p.kb !== false; }
     if (document.activeElement !== $('ciIn')) $('ciIn').value = sc.in.toFixed(2);
     if (document.activeElement !== $('ciOut')) $('ciOut').value = sc.out.toFixed(2);
     $('ciIn').max = $('ciOut').max = sc.dur.toFixed(2);
@@ -2816,7 +2900,7 @@ function refresh(){
     d.innerHTML = `<span class="nm"></span><span class="mono">${x.start.toFixed(1)}–${x.end==null?'son':x.end.toFixed(1)}</span><button class="ghost x" title="Sil" aria-label="Sil">✕</button>`;
     d.querySelector('.nm').textContent = x.kind === 'img' ? '🖼 ' + x.name : (stripMarks(x.text.replace(/\n/g,' ')) || '(boş)');
     d.prepend(markBox(marksT, x.id, d.querySelector('.nm').textContent));
-    d.onclick = e => { if (e.target.closest('.mark')) return; S.selText = x.id; S.focus = 'text'; if (e.target.closest('.x')){ deleteText(x); return; } refresh(); };
+    d.onclick = e => { if (e.target.closest('.mark')) return; S.selText = x.id; S.focus = 'text'; switchTab('R', 'pText'); if (e.target.closest('.x')){ deleteText(x); return; } refresh(); };
     $('textList').appendChild(d);
   });
   const sx = selTxt(), x = sx && editTxt(sx), isImg = x && x.kind === 'img'; // metin ve zaman sx'in, stil x'in
@@ -2855,7 +2939,7 @@ function refresh(){
   refreshVO(); refreshMusic(); refreshSubs();
   // sıralama
   $('rankOn').textContent = S.rank.on ? 'Açık' : 'Kapalı'; $('rankOn').classList.toggle('on', S.rank.on);
-  refreshMarks(); if (fixOn) syncFix();
+  syncSecs(); refreshMarks(); if (fixOn) syncFix();
   if (fk && fb && !fb.contains(document.activeElement)) [...fb.querySelectorAll('[data-k]')].find(o => o.dataset.k === fk)?.focus({preventScroll: true}); // liste yeniden kuruldu: odağı koru
   drawTimeline(); updTime(); draw();
 }
@@ -2942,6 +3026,7 @@ let tdrag = null, tMoved = false;
 const EDGE = 9;
 function blkEdge(b, x){ const r = b.getBoundingClientRect(); return x - r.left < EDGE ? 'L' : r.right - x < EDGE ? 'R' : 'M'; }
 $('trClips').addEventListener('pointerdown', e => {
+  if (e.target.closest('.blk') && !S.exporting) showClip();
   const b = e.target.closest('.blk'); if (!b || S.exporting) return;
   const c = S.clips.find(o => o.id === +b.dataset.id); if (!c) return;
   stop(); $('trClips').setPointerCapture(e.pointerId);
@@ -3074,7 +3159,42 @@ $('tlScroll').addEventListener('wheel', e => {
 }, {passive: false});
 
 // ---------- sekmeler ----------
+let chgNow = [];
+let clipTab = 'pClip'; // klibe tıklanınca dönülecek sekme
+const showClip = () => { if (!fixOn) switchTab('R', clipTab); };
+// açılır bölümler: panelde aynı anda biri açık; hangisinin açık kaldığı hatırlanır
+let secOpen = {}; try { secOpen = JSON.parse(localStorage.getItem('kurgu-bolum') || '{}') || {}; } catch(e){}
+const secPane = e => e.closest('.pane').id;
+function openSec(e, on){
+  const p = secPane(e); document.querySelectorAll(`#${p} .sec`).forEach(o => { const a = on && o === e; o.classList.toggle('open', a); o.querySelector('.secH').setAttribute('aria-expanded', a); });
+  secOpen[p] = on ? e.dataset.sec : ''; try { localStorage.setItem('kurgu-bolum', JSON.stringify(secOpen)); } catch(x){}
+}
+function showSec(e){ const p = e.closest('.pane'), t = p.querySelector('.paneTop:not([hidden])'), a = e.getBoundingClientRect(), b = p.getBoundingClientRect(), top = b.top + (t ? t.offsetHeight : 0) + 6;
+  if (p.scrollHeight > p.clientHeight && (a.bottom > b.bottom || a.top < top)) p.scrollTop += a.top - top; }
+for (const b of document.querySelectorAll('.sec .opts button')){ const t = b.querySelector('small'); if (t && !b.title) b.title = t.textContent; }
+for (const e of document.querySelectorAll('.sec')){
+  const h = e.querySelector('.secH'); h.onclick = () => { const on = !e.classList.contains('open'); openSec(e, on); if (on) showSec(e); };
+  h.addEventListener('keydown', k => { if (k.code === 'Space' || k.code === 'Enter') k.stopPropagation(); });
+  // uzun açıklamalar "?" arkasında
+  const hs = [...e.querySelectorAll('.secB p.hint')].filter(p => !p.id); if (!hs.length) continue;
+  const q = document.createElement('button'); q.className = 'ghost q'; q.textContent = '?'; q.title = 'Açıklama'; q.setAttribute('aria-label', h.textContent.trim() + ': açıklama'); q.setAttribute('aria-expanded', 'false');
+  hs.forEach(p => p.classList.add('help')); q.onclick = () => { const on = e.classList.toggle('showHelp'); q.setAttribute('aria-expanded', on); if (on) openSec(e, true); };
+  q.addEventListener('keydown', k => { if (k.code === 'Space' || k.code === 'Enter') k.stopPropagation(); }); e.querySelector('.secHd').append(q);
+}
+{ const first = {pClip: 'time', pLook: 'filter', pText: 't', pProj: 'fmt', pMedia: ''};
+  for (const p in first){ const e = document.querySelector(`#${p} .sec[data-sec="${secOpen[p] ?? first[p]}"]`); if (e) openSec(e, true); } }
+// seçili klipte karşılığı olmayan bölüm gizlenir (ör. fotoğrafta ses)
+function syncSecs(){ document.querySelectorAll('.sec[data-box]').forEach(e => e.hidden = $(e.dataset.box).style.display === 'none');
+  const E = editClip(); secDef('move', E && E.el.isPhoto && E.kb !== false ? 'Yavaş yakınlaşma' : 'Yok'); secDef('safe', $('safeZone').selectedOptions[0].textContent); secVals(); }
+function secDef(k, t){ document.querySelector(`.sec[data-sec="${k}"] em`).dataset.d = t; }
+// kapalı bölümde o anki değer: değişiklik çubuğundaki etiketler; yoksa varsayılan
+function secVals(){
+  const m = new Map(); for (const o of chgNow){ const e = $(o.el)?.closest('.sec'); if (e) m.set(e, [...(m.get(e) || []), o.t]); }
+  for (const e of document.querySelectorAll('.sec')){ const v = m.get(e), em = e.querySelector('em'), t = v ? v[0].replace(/^(Boşluk|Geçiş|Giriş geçişi|Kamera|Çerçeve|Hız eğrisi|Kırpma): |^Format |^Fotoğraf gibi akma |^Klip sesi /, '') + (v.length > 1 ? ` +${v.length - 1}` : '') : em.dataset.d;
+    if (em.textContent !== t) em.textContent = t; e.classList.toggle('chgd', !!v); }
+}
 function switchTab(group, id){
+  if (id === 'pClip' || id === 'pLook') clipTab = id;
   const tabs = document.querySelector(`.tabs[data-group="${group}"]`);
   tabs.querySelectorAll('button').forEach(b => { const on = b.dataset.tab === id; b.classList.toggle('active', on); $(b.dataset.tab).classList.toggle('active', on); });
 }
@@ -3155,7 +3275,6 @@ function refreshMarks(){
   note('p', m.length ? (ph ? `${ph} fotoğraf birlikte değişiyor` : 'İşaretlilerde fotoğraf yok') : '');
   const n = x ? sameKind(x).length : 0, w = x && x.kind === 'img' ? 'görsel' : 'yazı', tn = t.length ? (n ? `${n} ${w} birlikte değişiyor` : `İşaretlilerde ${w} yok`) : '';
   note('t', tn); note('i', tn);
-  $('lookScope').style.display = m.length ? 'none' : '';
 }
 function withSel(fn){ const c = selClip(); if (!c) return toast('Önce klip seç'); captureNow(); fn(c, S.clips.indexOf(c)); refresh(); captureNow(); }
 $('bSplit').onclick = () => {
@@ -3292,9 +3411,6 @@ $('ciTargetGo').onclick = () => { const T = +$('ciTarget').value; if (!(T > 0)) 
   $('ciTarget').value = ''; };
 $('ciTarget').onkeydown = e => { if (e.key === 'Enter') $('ciTargetGo').click(); };
 $('ciRamp').onclick = e => { const b = e.target.closest('button'); if (b) speedSel(c => c.ramp = b.dataset.r); };
-$('ciSpeedAll').onclick = () => { const c = targets().find(o => !o.el.isPhoto && (o === editClip() || !editClip() || editClip().el.isPhoto)); if (!c || c.el.isPhoto) return toast('Önce bir video klip seç');
-  captureNow(); let n = 0; retime(() => { for (const o of S.clips) if (!o.el.isPhoto && o !== c){ changeSpeed(o, o2 => { o2.speed = c.speed || 1; o2.ramp = c.ramp || 'none'; }); n++; } });
-  seek(Math.min(S.t, total())); refresh(); captureNow(); toast(n ? `${n} klibe uygulandı` : 'Başka video klip yok'); };
 $('ciPDur').oninput = e => withMany(l => { retime(() => { for (const c of l) c.out = c.in + e.target.value/10; }); seek(S.t); }, c => c.el.isPhoto);
 // değer değişince duran önizleme yeni adımın ilk karesine gitsin
 const setHold = v => { withMany(l => { for (const c of l) c.hold = v; }, c => !c.el.isPhoto); seek(S.t); };
@@ -3413,20 +3529,17 @@ for (const K of 'TBLR'){
   el.addEventListener('change', () => { captureNow(); refresh(); });
 }
 $('cropReset').onclick = () => { const c = cropClip(); if (!c) return; captureNow(); for (const o of marked().length ? marked() : [c]) o.crop = {t:0,b:0,l:0,r:0}; refresh(); draw(); captureNow(); toast('Kırpma sıfırlandı'); };
-$('cropAll').onclick = () => { const c = cropClip(); if (!c) return; captureNow(); const k = cropOf(c);
-  S.clips.forEach(o => o.crop = {...k}); refresh(); draw(); captureNow(); toast(`Kırpma ${S.clips.length} klibe uygulandı`); };
 $('toShort').onclick = () => { captureNow(); S.fmt = '9:16'; S.fit = 'fill';
   $('fmtBtns').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.fmt === '9:16'));
   $('fitBtns').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.fit === 'fill'));
   refresh(); draw(); captureNow(); toast('9:16 tam ekran: önizlemede videoyu sürükleyip görünen kısmı seç'); };
 $('panReset').onclick = () => { const c = S.clips[S.cur]; if (!c) return; c.panX = c.panY = 0; draw(); toast('Video ortalandı'); };
 $('bgColor').oninput = e => { S.bg = e.target.value; draw(); };
-// görünüm ayarı: kapsam "Seçili klip" ise yalnızca o klibe, "Tüm klipler" ise hepsine yazılır
-var lookScope = 'clip';
+// görünüm ayarı: işaretli kliplere, işaret yoksa seçili klibe yazılır
 function setLook(vals){
   const c = cropClip(), m = marked();
   if (m.length) for (const o of m) o.look = {...(o.look || {}), ...vals};
-  else if (lookScope === 'all' || !c){ Object.assign(S, vals); for (const o of S.clips) if (o.look) o.look = {...o.look, ...vals}; }
+  else if (!c) Object.assign(S, vals);
   else c.look = {...(c.look || {}), ...vals};
   draw();
 }
@@ -3445,10 +3558,7 @@ function syncLook(){
   sr('fxAmt', Math.round(L.filterAmt*100), Math.round(L.filterAmt*100)+'%');
   sr('vig', Math.round(L.vig*100), Math.round(L.vig*100)+'%');
   for (const k of ['bright','contrast','sat']) sr(k, L[k], L[k]+'%');
-  const c = cropClip(); $('lookScopeName').textContent = c && lookScope === 'clip' ? c.name : 'Sadece bu klip değişir';
 }
-$('lookScope').onclick = e => { const b = e.target.closest('button'); if (!b) return; lookScope = b.dataset.sc;
-  $('lookScope').querySelectorAll('button').forEach(o => o.classList.toggle('on', o === b)); syncLook(); };
 function slider(id, key, scale){ $(id).oninput = e => { setLook({[key]: +e.target.value * (scale||1)}); $(id+'V').textContent = e.target.value + '%'; }; }
 slider('bright','bright'); slider('contrast','contrast'); slider('sat','sat'); slider('zoom','zoom',0.01);
 $('zoom').addEventListener('change', () => refresh());
@@ -3456,10 +3566,10 @@ $('fxPreset').onclick = e => { const b = e.target.closest('button'); if (!b) ret
   $('fxPreset').querySelectorAll('button').forEach(o => o.classList.toggle('on', o === b)); draw(); };
 $('fxAmt').oninput = e => { setLook({filterAmt: e.target.value/100}); $('fxAmtV').textContent = e.target.value + '%'; };
 $('vig').oninput = e => { setLook({vig: e.target.value/100}); $('vigV').textContent = e.target.value + '%'; };
-$('lookReset').onclick = () => { setLook({adj:null, filter:'none', filterAmt:1, vig:0, bright:100, contrast:100, sat:100, zoom:1}); syncLook(); refresh(); toast(marked().length ? 'İşaretli kliplerin renkleri sıfırlandı' : lookScope === 'all' ? 'Tüm kliplerin renkleri sıfırlandı' : 'Bu klibin renkleri sıfırlandı'); };
+$('lookReset').onclick = () => { setLook({adj:null, filter:'none', filterAmt:1, vig:0, bright:100, contrast:100, sat:100, zoom:1}); syncLook(); refresh(); toast(marked().length ? 'İşaretli kliplerin renkleri sıfırlandı' : 'Bu klibin renkleri sıfırlandı'); };
 
 // ---------- düzeltme paneli ----------
-$('adjBox').innerHTML = ADJ.map(([k, n, lo]) => `<label>${n} <span id="adj_${k}V">0</span></label><input type="range" id="adj_${k}" min="${lo}" max="100" value="0" aria-label="${n}">`).join('');
+$('adjBox').className = 'pair'; $('adjBox').innerHTML = ADJ.map(([k, n, lo]) => `<div><label>${n} <span id="adj_${k}V">0</span></label><input type="range" id="adj_${k}" min="${lo}" max="100" value="0" aria-label="${n}"></div>`).join('');
 for (const [k] of ADJ){
   $('adj_' + k).oninput = e => { setSub('adj', {[k]: +e.target.value}); $('adj_' + k + 'V').textContent = e.target.value; };
   $('adj_' + k).ondblclick = () => { setSub('adj', {[k]: 0}); syncAdj(true); };
@@ -3469,7 +3579,7 @@ function syncAdj(force){
   for (const [k] of ADJ) if (act !== $('adj_' + k)) setRange('adj_' + k, a[k] || 0, String(a[k] || 0));
   if (act !== $('tilt')) setRange('tilt', Math.round((c && c.tilt || 0)*10), (c && c.tilt || 0).toFixed(1) + '°');
 }
-const geoTargets = () => marked().length ? marked() : lookScope === 'all' ? S.clips : [cropClip()].filter(Boolean);
+const geoTargets = () => marked().length ? marked() : [cropClip()].filter(Boolean);
 $('geoBtns').onclick = e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; captureNow();
   const flip = !cropClip()?.[g]; // karışık yöndeki klipler aynı yöne gelsin
   for (const c of geoTargets()){
@@ -4039,8 +4149,8 @@ function setFix(on){
   marks.clear(); // iki listenin işaretleri karışmasın
   fixOn = on; $('app').classList.toggle('fixOn', on); $('fixView').hidden = !on;
   $('viewTabs').querySelectorAll('button').forEach(b => { const a = (b.dataset.v === 'fix') === on; b.classList.toggle('active', a); b.setAttribute('aria-pressed', a); });
-  for (const n of ['crop', 'adj', 'vol']) on ? $('fixTools').append($(n + 'Block')) : $(n + 'Home').before($(n + 'Block'));
-  if (on){ lookScope = 'clip'; $('lookScope').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.sc === 'clip')); fx.id = null; }
+  for (const n of ['crop', 'geo', 'adj', 'vol']) on ? $('fixTools').append($(n + 'Block')) : $(n + 'Home').before($(n + 'Block'));
+  if (on) fx.id = null;
   else { $('volBlock').hidden = false; fx.id = null; }
   refresh(); if (!on) seek(S.t);
 }
@@ -4113,6 +4223,7 @@ function pullClips(l, pool){
   return {out, last};
 }
 $('fixPull').onclick = () => { captureNow(); const n = S.clips.length, {out, last} = pullClips(fx.home.clips, S.clips); S.clips = out; if (last && !selClip()) S.sel = last.id; refresh(); captureNow(); toast(out.length > n ? `${out.length - n} klip Düzelt'e alındı` : 'Kurgudaki klipler zaten burada'); };
+$('ciFrame').onclick = e => { const b = e.target.closest('button'); if (b) withMany(l => { for (const c of l) c.frame = b.dataset.f; }, c => c.el.isPhoto); };
 $('ciFix').onclick = () => { const l = targets(); if (!l.length) return; captureNow(); const {out, last} = pullClips(l, S.pool); S.pool = out; if (last) fx.last = last.id; setFix(true); captureNow(); };
 const fixGo = n => { const i = S.clips.indexOf(fixClip()) + n; if (S.clips[i]){ S.sel = S.clips[i].id; S.focus = 'clip'; refresh(); } };
 $('fixPrev').onclick = () => fixGo(-1); $('fixNext').onclick = () => fixGo(1);
@@ -4277,7 +4388,7 @@ function changes(c = cropClip()){
     if (S.clips.indexOf(c) > 0 && (c.trans || 'auto') !== 'auto') add('clip', 'trans', 'Giriş geçişi: ' + ($('ciTrans').querySelector(`[value="${c.trans}"]`)?.textContent || c.trans), 'pMedia', 'ciTrans', () => c.trans = 'auto');
     if ((c.move || 'none') !== 'none') add('clip', 'move', 'Kamera: ' + chgBtn('ciMove', 'm', c.move), 'pMedia', 'ciMove', () => c.move = 'none');
     else if (ph && c.kb === false) add('clip', 'kb', 'Ken Burns kapalı', 'pMedia', 'ciKB', () => c.kb = true);
-    if (ph && (c.frame || 'none') !== 'none') add('clip', 'frame', 'Çerçeve: ' + chgBtn('phFrame', 'f', c.frame), 'pMedia', 'phFrame', () => c.frame = 'none');
+    if (ph && (c.frame || 'none') !== 'none') add('clip', 'frame', 'Çerçeve: ' + chgBtn('phFrame', 'f', c.frame), 'pClip', 'ciFrame', () => c.frame = 'none');
     if (!ph){
       if (c.muted) add('clip', 'muted', 'Klip sessiz', 'pMedia', 'ciMute', () => c.muted = false);
       if (Math.round(c.vol*100) !== 100) add('clip', 'vol', 'Klip sesi ' + chgPct(c.vol), 'pMedia', 'ciVol', () => c.vol = 1);
@@ -4316,13 +4427,13 @@ function allChanges(){
   return [...out.filter(o => o.g === 'clip'), ...add, ...out.filter(o => o.g !== 'clip')];
 }
 const CHG_G = [['clip', 'Klip'], ['all', 'Video'], ['text', 'Yazı'], ['snd', 'Ses']];
-let chgSel = '', chgKey = '', chgHold = false, chgNow = [];
+let chgSel = '', chgKey = '', chgHold = false;
 function updChg(){
   if (chgHold || rangeHold || S.exporting) return; // sürüklerken çubuk belirip görüntüyü kaydırmasın
   chgNow = allChanges();
   if (chgSel && !chgNow.some(o => o.g === chgSel)) chgSel = '';
   const ci = S.clips.indexOf(cropClip()) + 1, mn = marked().length, key = JSON.stringify([chgSel, ci, mn, chgNow]);
-  if (key === chgKey) return; chgKey = key;
+  if (key === chgKey) return; chgKey = key; secVals();
   $('chg').hidden = !chgNow.length; $('app').classList.toggle('chgOn', !!chgNow.length);
   const act = document.activeElement, fk = $('chg').contains(act) ? act.dataset.k : null, sl = $('chgList').scrollLeft;
   const mk = (tag, txt, cls) => { const e = document.createElement(tag); e.textContent = txt; if (cls) e.className = cls; return e; };
@@ -4355,7 +4466,7 @@ $('chg').onclick = e => {
   }
   if (o.g === 'clip'){ const c = cropClip(); if (c){ S.sel = c.id; S.focus = 'clip'; refresh(); } }
   if (fixOn && !$('fixView').contains($(o.el))){ if (o.g === 'clip') o = {...o, el: 'fixStrip', p: ''}; else setFix(false); }
-  if (o.p) switchTab(o.p === 'pMedia' || o.p === 'pAudio' ? 'L' : 'R', o.p);
+  { const e = $(o.el), p = e.closest('.pane'), c = e.closest('.sec'); if (p) switchTab(['pMedia', 'pAudio'].includes(p.id) ? 'L' : 'R', p.id); if (c) openSec(c, true); }
   const t = $(o.el); t.scrollIntoView({block: 'center'}); t.classList.remove('chgHit'); void t.offsetWidth; t.classList.add('chgHit');
   t.addEventListener('animationend', () => t.classList.remove('chgHit'), {once: true});
 };
@@ -4375,7 +4486,7 @@ $('btnReset').onclick = () => {
   if (S.music) S.music.el.pause();
   S.subs.items = []; marks.clear(); marksT.clear();
   Object.assign(S, JSON.parse(DEFAULTS)); for (const id of FX) $(id).checked = true;
-  lookScope = 'clip'; $('lookScope').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.sc === 'clip')); lost.music = lost.vo = null;
+  lost.music = lost.vo = null;
   Object.assign(S, {clips:[], pool:[], texts:[], vo:null, music:null, sel:null, selText:null, t:0, cur:0});
   if (S.music) S.music.el.pause(); S.music = null;
   for (const o of [MEDIA, CLIPS, VOS, MUS, IMGS]) for (const k in o) delete o[k];
