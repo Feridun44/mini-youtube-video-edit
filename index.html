@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kurgu Masası</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Anton&family=Bebas+Neue&family=Montserrat:wght@500;800&family=Poppins:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Anton&family=Bebas+Neue&family=Montserrat:wght@500;800&family=Poppins:wght@700&family=Archivo+Black&family=Oswald:wght@700&family=Bangers&family=Caveat:wght@700&family=Playfair+Display:wght@800&family=Pacifico&display=swap">
 <style>
 /* Kurgu Masası — açık, sade arayüz.
    Renk: soğuk sis zemin, beyaz yüzey, kobalt ana eylem, kehribar oynatma çizgisi, kayıt kırmızısı. */
@@ -179,6 +179,8 @@ footer{border-top:1px solid var(--line);background:var(--panel)}
 .opts button small{font-size:11px;color:var(--muted);line-height:1.3;font-weight:500}
 .opts button.on{background:var(--accSoft);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 .opts button.on b{color:var(--acc2)}
+.sw{display:flex;flex-wrap:wrap;gap:6px}
+.sw button{width:26px;height:26px;min-height:0;padding:0;border-radius:50%;border:1px solid var(--line2)}
 .opts3{grid-template-columns:1fr 1fr 1fr}
 .opts3 button{padding:7px 8px}
 .opts3 button small{font-size:10.5px}
@@ -566,6 +568,12 @@ label.chk input{width:16px;flex:0 0 auto}
               <option value="Bebas Neue">Bebas Neue</option>
               <option value="Montserrat">Montserrat</option>
               <option value="Poppins">Poppins</option>
+              <option value="Archivo Black">Archivo Black</option>
+              <option value="Oswald">Oswald</option>
+              <option value="Bangers">Bangers (çizgi roman)</option>
+              <option value="Caveat">Caveat (el yazısı)</option>
+              <option value="Pacifico">Pacifico (el yazısı)</option>
+              <option value="Playfair Display">Playfair Display (zarif)</option>
               <option value="Arial">Arial</option>
               <option value="Georgia">Georgia</option>
             </select></div>
@@ -576,6 +584,48 @@ label.chk input{width:16px;flex:0 0 auto}
           <div><label>Kenarlık</label><input type="color" id="txStroke"></div>
           <div><label>Kalınlık</label><input type="number" id="txStrokeW" min="0" max="30"></div>
         </div>
+        <h3 style="margin-top:12px">Yazı stili</h3>
+        <div id="txFx">
+          <label>Saydam</label>
+          <div class="opts opts3">
+            <button data-x="solid"><b>Düz</b><small>Tek renk</small></button>
+            <button data-x="ghost"><b>Yarı saydam</b><small>Video görünür</small></button>
+            <button data-x="glass"><b>Buzlu cam</b><small>Arkası bulanık</small></button>
+            <button data-x="hollow"><b>İçi boş</b><small>Sadece kenar</small></button>
+            <button data-x="invert"><b>Ters renk</b><small>Arkayı tersler</small></button>
+            <button data-x="overlay"><b>Karışım</b><small>Videoya işler</small></button>
+            <button data-x="knock"><b>Oyma</b><small>Kutuda delik</small></button>
+            <button data-x="fadeout"><b>Eriyen</b><small>Alta doğru silinir</small></button>
+            <button data-x="echo"><b>Yankı</b><small>Tekrarlı kenar</small></button>
+          </div>
+          <label>Renkli</label>
+          <div class="opts opts3">
+            <button data-x="grad"><b>Degrade</b><small>İki renk geçişi</small></button>
+            <button data-x="split"><b>İki renk</b><small>Üst ve alt</small></button>
+            <button data-x="gold"><b>Altın</b><small>Parlak metal</small></button>
+            <button data-x="chrome"><b>Krom</b><small>Gümüş metal</small></button>
+            <button data-x="holo"><b>Hologram</b><small>Hareketli renk</small></button>
+            <button data-x="sunset"><b>Gün batımı</b><small>Retro 80'ler</small></button>
+          </div>
+          <label>Efektli</label>
+          <div class="opts opts3">
+            <button data-x="neon"><b>Neon</b><small>Işıklı tabela</small></button>
+            <button data-x="shine"><b>Işıltı</b><small>Parıltı geçer</small></button>
+            <button data-x="glitch"><b>Glitch</b><small>Renk kayması</small></button>
+            <button data-x="d3"><b>3 boyutlu</b><small>Kalın derinlik</small></button>
+            <button data-x="comic"><b>Çizgi roman</b><small>Sert gölge</small></button>
+            <button data-x="sticker"><b>Çıkartma</b><small>Kalın beyaz kenar</small></button>
+          </div>
+        </div>
+        <label>Hazır renkler</label>
+        <div class="sw" id="txSw"><button data-c="#ffffff" style="background:#ffffff" title="#ffffff" aria-label="Renk #ffffff"></button><button data-c="#111111" style="background:#111111" title="#111111" aria-label="Renk #111111"></button><button data-c="#ffd400" style="background:#ffd400" title="#ffd400" aria-label="Renk #ffd400"></button><button data-c="#ff2d55" style="background:#ff2d55" title="#ff2d55" aria-label="Renk #ff2d55"></button><button data-c="#ff7a00" style="background:#ff7a00" title="#ff7a00" aria-label="Renk #ff7a00"></button><button data-c="#2ee6a6" style="background:#2ee6a6" title="#2ee6a6" aria-label="Renk #2ee6a6"></button><button data-c="#00e5ff" style="background:#00e5ff" title="#00e5ff" aria-label="Renk #00e5ff"></button><button data-c="#2f6bff" style="background:#2f6bff" title="#2f6bff" aria-label="Renk #2f6bff"></button><button data-c="#8b5cf6" style="background:#8b5cf6" title="#8b5cf6" aria-label="Renk #8b5cf6"></button><button data-c="#ff5fd2" style="background:#ff5fd2" title="#ff5fd2" aria-label="Renk #ff5fd2"></button><button data-c="#c6ff3d" style="background:#c6ff3d" title="#c6ff3d" aria-label="Renk #c6ff3d"></button><button data-c="#f5e6d3" style="background:#f5e6d3" title="#f5e6d3" aria-label="Renk #f5e6d3"></button></div>
+        <div id="txPairBox"><label>Hazır geçişler</label>
+        <div class="sw" id="txPairs"><button data-c="#ff5fd2" data-d="#7c3aed" style="background:linear-gradient(#ff5fd2,#7c3aed)" aria-label="Geçiş #ff5fd2 #7c3aed"></button><button data-c="#ffd400" data-d="#ff2d55" style="background:linear-gradient(#ffd400,#ff2d55)" aria-label="Geçiş #ffd400 #ff2d55"></button><button data-c="#00e5ff" data-d="#2f6bff" style="background:linear-gradient(#00e5ff,#2f6bff)" aria-label="Geçiş #00e5ff #2f6bff"></button><button data-c="#c6ff3d" data-d="#00b37a" style="background:linear-gradient(#c6ff3d,#00b37a)" aria-label="Geçiş #c6ff3d #00b37a"></button><button data-c="#ffffff" data-d="#9aa4b2" style="background:linear-gradient(#ffffff,#9aa4b2)" aria-label="Geçiş #ffffff #9aa4b2"></button><button data-c="#ff7a00" data-d="#ff2d88" style="background:linear-gradient(#ff7a00,#ff2d88)" aria-label="Geçiş #ff7a00 #ff2d88"></button></div></div>
+        <div class="row" style="align-items:flex-end">
+          <div style="flex:0 0 auto" id="txC2Box"><label>2. renk</label><input type="color" id="txColor2"></div>
+          <div><label>Yazı opaklığı <span id="txOpV"></span></label><input type="range" id="txOp" min="5" max="100"></div>
+        </div>
+        <button id="txFxAll" style="width:100%;margin-top:6px">Bu stili tüm yazılara uygula</button>
         <label>Giriş animasyonu</label>
         <div class="opts opts3" id="txAnimIn">
           <button data-a="none" class="on"><b>Yok</b><small>Direkt görünür</small></button>
@@ -1861,50 +1911,141 @@ function layout(text, maxW, hl){
   }
   return {lines: out, sp};
 }
+// ---------- yazı stilleri ----------
+const FONTW = {Montserrat:'800 ', Poppins:'700 ', Oswald:'700 ', Caveat:'700 ', 'Playfair Display':'800 '};
+// stil seçilince gelen başlangıç değerleri; hepsi sonradan değiştirilebilir
+const TEXTFX = {
+  solid:{op:1}, ghost:{color:'#ffffff', op:0.45, strokeW:0}, glass:{color:'#ffffff', op:1, strokeW:0}, hollow:{color:'#ffffff', op:1, strokeW:4},
+  invert:{color:'#ffffff', op:1, strokeW:0}, overlay:{color:'#ffffff', op:1, strokeW:0}, knock:{color2:'#ffffff', op:0.92, strokeW:0}, fadeout:{color:'#ffffff', op:1, strokeW:0},
+  echo:{color:'#ffffff', op:1, strokeW:3}, grad:{color:'#ff5fd2', color2:'#7c3aed', op:1, strokeW:0}, split:{color:'#ffffff', color2:'#ffd400', op:1, strokeW:6, stroke:'#000000'},
+  gold:{op:1, strokeW:3, stroke:'#3b2200'}, chrome:{op:1, strokeW:3, stroke:'#15181f'}, holo:{op:1, strokeW:0}, sunset:{op:1, strokeW:4, stroke:'#2b0a4a'},
+  neon:{color:'#ff2d88', op:1, strokeW:0}, shine:{color:'#ffd400', op:1, strokeW:6, stroke:'#000000'}, glitch:{color:'#ffffff', op:1, strokeW:0},
+  d3:{color:'#ffd400', color2:'#b3261e', op:1, strokeW:0}, comic:{color:'#ffffff', color2:'#ff2d55', op:1, strokeW:6, stroke:'#000000'}, sticker:{color:'#111111', color2:'#ffffff', op:1, strokeW:0},
+};
+const FX2 = ['knock','grad','split','d3','comic','sticker'], FXPAIR = ['grad','split'];
+const METAL = {
+  gold: [[0,'#fff6c8'],[0.3,'#f5c542'],[0.5,'#a86b12'],[0.53,'#ffe48a'],[0.8,'#e0a526'],[1,'#8a5208']],
+  chrome: [[0,'#ffffff'],[0.35,'#b9c4d3'],[0.5,'#4b5566'],[0.53,'#f4f8ff'],[0.8,'#aab6c8'],[1,'#667184']],
+  sunset: [[0,'#ffe45c'],[0.4,'#ff8a3d'],[0.65,'#ff2d88'],[1,'#7c3aed']],
+};
+// ara katmanlar: yalnızca yazının kapladığı alan kadar, ekran pikseliyle aynı ızgarada
+const txCv = [0, 1].map(() => { const c = document.createElement('canvas'); return {c, g: c.getContext('2d')}; });
+function drawTextFx(x, fx, paint, bb, lines, y0, lh, CX, A){
+  const M = ctx.getTransform(), k = M.a, sz = x.size, m = sz*(fx === 'echo' ? 1.5 : 0.9);
+  const p0 = M.transformPoint({x: bb.x - m, y: bb.y - m}), p1 = M.transformPoint({x: bb.x + bb.w + m, y: bb.y + bb.h + m});
+  const rx = clamp(Math.floor(p0.x), 0, cv.width), ry = clamp(Math.floor(p0.y), 0, cv.height), rw = clamp(Math.ceil(p1.x), 0, cv.width) - rx, rh = clamp(Math.ceil(p1.y), 0, cv.height) - ry;
+  if (rw < 1 || rh < 1) return;
+  const layer = i => { const {c, g} = txCv[i]; if (c.width < rw) c.width = rw; if (c.height < rh) c.height = rh;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.filter = 'none'; g.shadowBlur = 0; g.shadowColor = 'transparent';
+    g.clearRect(0, 0, c.width, c.height); g.setTransform(M.a, M.b, M.c, M.d, M.e - rx, M.f - ry);
+    g.font = ctx.font; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.miterLimit = 2; return g; };
+  const blitL = (i, a = 1, comp = 'source-over', sh = null) => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = A.a * a; ctx.globalCompositeOperation = comp;
+    if (sh){ ctx.shadowColor = sh[0]; ctx.shadowBlur = sh[1]*k; ctx.shadowOffsetY = sh[2]*k; } ctx.drawImage(txCv[i].c, 0, 0, rw, rh, rx, ry, rw, rh); ctx.restore(); };
+  const op = x.op ?? 1, c2 = x.color2 || '#7c3aed', X = bb.x - m, Y = bb.y - m, BW = bb.w + 2*m, BH = bb.h + 2*m;
+  const atop = (g, style) => { g.globalAlpha = 1; g.globalCompositeOperation = 'source-atop'; g.fillStyle = style; g.fillRect(X, Y, BW, BH); g.globalCompositeOperation = 'source-over'; };
+  const lineGrad = (g, stops) => { g.globalAlpha = 1; g.globalCompositeOperation = 'source-atop'; lines.forEach((l, n) => { const yc = y0 + n*lh, gr = g.createLinearGradient(0, yc - sz*0.45, 0, yc + sz*0.42);
+    stops.forEach(q => gr.addColorStop(q[0], q[1])); g.fillStyle = gr; g.fillRect(X, n ? yc - lh/2 : Y, BW, n === lines.length - 1 ? BH : (n ? lh : yc + lh/2 - Y)); }); g.globalCompositeOperation = 'source-over'; };
+  // dışta kalan kenar: harfin içi boş bırakılır (saydam dolgunun altından görünmesin)
+  const rim = (g, w, col, dy = 0) => { paint(g, 'stroke', {color: col, lw: w*2, dy}); g.globalCompositeOperation = 'destination-out'; paint(g, 'fill', {color: '#000', dy}); g.globalCompositeOperation = 'source-over'; };
+  const outline = () => { if (x.strokeW > 0){ rim(layer(0), x.strokeW, x.stroke); blitL(0); } };
+  const words = g => paint(g, 'fill', {only: true}); // ayrı renklendirilen kelimeler kendi rengini korur
+  if (fx === 'solid' || fx === 'ghost'){ outline(); paint(layer(0), 'fill', {}); blitL(0, op); }
+  else if (fx === 'hollow'){ rim(layer(0), Math.max(2, x.strokeW), null); blitL(0, op); }
+  else if (fx === 'echo'){ const w = Math.max(2, x.strokeW);
+    for (const n of [3, 2, 1]) for (const d of [-1, 1]){ rim(layer(0), w, null, d*n*sz*0.38); blitL(0, op*(0.55 - n*0.13)); }
+    const g = layer(0); paint(g, 'fill', {}); blitL(0, op); }
+  else if (fx === 'glass'){
+    paint(layer(1), 'fill', {color: '#000'}); const g = layer(0);
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.filter = `blur(${(sz*0.11*k).toFixed(1)}px) brightness(125%) saturate(140%)`; g.drawImage(cv, rx, ry, rw, rh, 0, 0, rw, rh); g.filter = 'none';
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(txCv[1].c, 0, 0, rw, rh, 0, 0, rw, rh); g.restore();
+    atop(g, rgba(x.color, 0.22)); g.globalCompositeOperation = 'source-atop';
+    paint(g, 'stroke', {color: 'rgba(255,255,255,.75)', lw: Math.max(2, sz*0.03)}); g.globalCompositeOperation = 'source-over'; words(g);
+    const g1 = layer(1); paint(g1, 'stroke', {color: 'rgba(0,0,0,.35)', lw: sz*0.05, dy: sz*0.015}); g1.globalCompositeOperation = 'destination-out'; paint(g1, 'fill', {color: '#000'}); blitL(1);
+    outline2(); blitL(0, op);
+  }
+  else if (fx === 'invert'){ outline(); paint(layer(0), 'fill', {color: '#ffffff'}); blitL(0, op, 'difference'); words(layer(0)); blitL(0); }
+  else if (fx === 'overlay'){ outline(); paint(layer(0), 'fill', {}); blitL(0, op*0.22); blitL(0, op, 'overlay'); blitL(0, op*0.6, 'overlay'); }
+  else if (fx === 'knock'){ const g = layer(0); g.fillStyle = c2; g.beginPath(); g.roundRect(bb.x, bb.y, bb.w, bb.h, sz*0.18); g.fill();
+    g.globalCompositeOperation = 'destination-out'; paint(g, 'fill', {color: '#000'}); blitL(0, op); }
+  else if (fx === 'neon'){ const g = layer(0); // ışıma: aynı harf birkaç kez, artan bulanıklıkla
+    for (const b of [0.55, 0.3, 0.14]){ g.shadowBlur = sz*b*k; g.shadowColor = x.color; paint(g, 'stroke', {color: null, lw: sz*0.05}); }
+    g.shadowBlur = 0; g.shadowColor = 'transparent'; paint(g, 'fill', {color: '#ffffff'});
+    g.globalCompositeOperation = 'source-atop'; paint(g, 'fill', {alpha: 0.18}); blitL(0, op); }
+  else if (fx === 'glitch'){ const n = Math.floor(S.t*14), r = q => { const v = Math.sin((n + q)*127.1)*43758.5453; return v - Math.floor(v); }, o = sz*(0.02 + 0.05*r(1)*(r(2) > 0.55 ? 1 : 0.3));
+    outline(); paint(layer(0), 'fill', {color: '#ff0050', dx: -o}); blitL(0, op*0.85); paint(layer(0), 'fill', {color: '#00e5ff', dx: o, dy: sz*0.01}); blitL(0, op*0.85);
+    paint(layer(0), 'fill', {}); blitL(0, op); }
+  else if (fx === 'd3' || fx === 'comic'){ const g = layer(0), d = sz*(fx === 'd3' ? 0.13 : 0.08), n = fx === 'd3' ? 12 : 1;
+    for (let q = n; q >= 1; q--){ const o = {color: c2, dx: d*q/n*(fx === 'd3' ? 0.5 : 1), dy: d*q/n, lw: x.strokeW*2}; if (x.strokeW > 0) paint(g, 'stroke', o); paint(g, 'fill', o); }
+    if (x.strokeW > 0) paint(g, 'stroke', {color: x.stroke, lw: x.strokeW*2}); paint(g, 'fill', {}); blitL(0, op); }
+  else if (fx === 'sticker'){ const g = layer(0); paint(g, 'stroke', {color: c2, lw: sz*0.26}); if (x.strokeW > 0) paint(g, 'stroke', {color: x.stroke, lw: x.strokeW*2}); paint(g, 'fill', {}); blitL(0, op, 'source-over', ['rgba(0,0,0,.45)', sz*0.12, sz*0.05]); }
+  else { // dolgu rengi değişen stiller
+    outline(); const g = layer(0); paint(g, 'fill', {color: fx === 'shine' ? x.color : '#fff'});
+    if (METAL[fx]) lineGrad(g, METAL[fx]);
+    else if (fx === 'grad') lineGrad(g, [[0, x.color], [1, c2]]);
+    else if (fx === 'split') lineGrad(g, [[0, x.color], [0.5, x.color], [0.5, c2], [1, c2]]);
+    else if (fx === 'fadeout') { atop(g, x.color); words(g); g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; // son satırda biter
+      const yb = y0 + (lines.length - 1)*lh, gr = g.createLinearGradient(0, y0 - sz*0.45, 0, yb + sz*0.42); gr.addColorStop(0, '#000'); gr.addColorStop(0.35, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,.04)'); g.fillStyle = gr; g.fillRect(X, Y, BW, BH); g.globalCompositeOperation = 'source-over'; }
+    else if (fx === 'holo'){ const gr = g.createLinearGradient(bb.x, bb.y, bb.x + bb.w, bb.y + bb.h*0.6); for (let q = 0; q <= 6; q++) gr.addColorStop(q/6, `hsl(${(170 + q*60 + S.t*70) % 360} 95% 76%)`); atop(g, gr); }
+    else if (fx === 'shine'){ const u = (S.t % 2.2)/1.1, c = bb.x - sz + (bb.w + 2*sz)*Math.min(1, u), gr = g.createLinearGradient(c - sz*0.5, bb.y, c + sz*0.5, bb.y + sz*0.5);
+      words(g); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); atop(g, gr); }
+    if (fx !== 'shine' && fx !== 'fadeout') words(g);
+    blitL(0, op);
+  }
+  function outline2(){ if (x.strokeW > 0){ rim(layer(1), x.strokeW, x.stroke); blitL(1); } }
+}
 function drawText(x, W, H){
-  const weight = (x.font === 'Montserrat') ? '800 ' : (x.font === 'Poppins' ? '700 ' : '');
-  ctx.font = `${weight}${x.size}px "${x.font}", Impact, sans-serif`;
+  ctx.font = `${FONTW[x.font] || ''}${x.size}px "${x.font}", Impact, sans-serif`;
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   const {lines, sp} = layout(x.text, W*0.88, x.hl), lh = x.size * 1.12;
   const y0 = H * x.y - (lines.length-1) * lh / 2;
   const CX = W * (x.x == null ? 0.5 : x.x);
   const mw = Math.max(0, ...lines.map(l => l.w)), pad = x.size*0.3;
   x._bb = {x: CX - mw/2 - pad, y: y0 - lh/2 - pad*0.5, w: mw + pad*2, h: lh*lines.length + pad};
-  const bg = x.bg || (x.box ? 'box' : 'none');
+  const bg = x.bg || (x.box ? 'box' : 'none'), fx = x.fx && TEXTFX[x.fx] ? x.fx : 'solid';
   const A = textAnim(x, lines);
   if (A.a <= 0.001) return;
   ctx.save();
   ctx.translate(CX, H*x.y + A.dy); ctx.scale(A.s, A.s); ctx.translate(-CX, -H*x.y);
   ctx.globalAlpha = A.a;
-  if (bg !== 'none' && bg !== 'glow') drawTextBg(x, bg, lines, sp, y0, lh, CX, W);
+  if (bg !== 'none' && bg !== 'glow' && fx !== 'knock') drawTextBg(x, bg, lines, sp, y0, lh, CX, W);
   ctx.lineJoin = 'round'; ctx.miterLimit = 2;
-  // önce tüm kenarlıklar, sonra dolgu: harfler birbirinin kenarlığını örtmesin
-  if (!S.exporting && !S.fullRes && x.id === S.selText){
-    ctx.save(); ctx.setLineDash([W*0.012, W*0.008]); ctx.lineWidth = W*0.003; ctx.strokeStyle = 'rgba(255,255,255,.85)';
-    ctx.strokeRect(x._bb.x, x._bb.y, x._bb.w, x._bb.h); ctx.restore();
-  }
-  for (const pass of ['stroke','fill']){
-    if (pass === 'stroke' && !(x.strokeW > 0)) continue;
+  // harfleri g'ye çizer; o: {color (yoksa kelimenin/yazının rengi), lw, dx, dy, alpha, only: yalnız renklendirilmiş kelimeler}
+  const base = {v: 1};
+  const paint = (g, pass, o) => {
     let gw = 0, left = A.chars;
     lines.forEach((l, k) => {
       const y0k = y0 + k*lh; let cx = CX - l.w/2;
       l.words.forEach((w, wi) => {
         if (wi) cx += sp;
         const wp = A.word ? A.word(gw++) : 1;
-        ctx.globalAlpha = A.a * wp; const y = y0k + (1 - wp) * x.size * 0.35;
+        g.globalAlpha = base.v * wp * (o.alpha ?? 1); const y = y0k + (1 - wp) * x.size * 0.35;
         for (const p0 of w){
           let p = p0;
           if (left !== Infinity){ if (left <= 0){ cx += ctx.measureText(p0.t).width; continue; } const ch = Array.from(p0.t); if (ch.length > left) p = {...p0, t: ch.slice(0, left).join('')}; left -= ch.length; }
-          if (pass === 'stroke'){ ctx.lineWidth = x.strokeW*2; ctx.strokeStyle = x.stroke; ctx.strokeText(p.t, cx, y); }
-          else {
-            ctx.fillStyle = p.col || x.color;
-            if (bg === 'glow'){ ctx.shadowColor = rgba(x.bgColor || '#000000', x.bgOp ?? 0.6); ctx.shadowBlur = x.size*(0.2 + (x.bgPad ?? 0.3)); }
-            ctx.fillText(p.t, cx, y); ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+          if (!o.only || p.col){
+            const X = cx + (o.dx || 0), Y = y + (o.dy || 0);
+            if (pass === 'stroke'){ g.lineWidth = o.lw; g.strokeStyle = o.color || p.col || x.color; g.strokeText(p.t, X, Y); }
+            else {
+              g.fillStyle = o.color || p.col || x.color;
+              if (o.glow){ g.shadowColor = rgba(x.bgColor || '#000000', x.bgOp ?? 0.6); g.shadowBlur = x.size*(0.2 + (x.bgPad ?? 0.3)); }
+              g.fillText(p.t, X, Y); if (o.glow){ g.shadowBlur = 0; g.shadowColor = 'transparent'; }
+            }
           }
           cx += ctx.measureText(p0.t).width;
         }
       });
     });
+    g.globalAlpha = 1;
+  };
+  if (fx === 'solid' && (x.op ?? 1) >= 1){
+    base.v = A.a; // önce tüm kenarlıklar, sonra dolgu: harfler birbirinin kenarlığını örtmesin
+    if (x.strokeW > 0) paint(ctx, 'stroke', {color: x.stroke, lw: x.strokeW*2});
+    paint(ctx, 'fill', {glow: bg === 'glow'});
+  } else drawTextFx(x, fx, paint, x._bb, lines, y0, lh, CX, A);
+  ctx.globalAlpha = A.a;
+  if (!S.exporting && !S.fullRes && x.id === S.selText){
+    ctx.setLineDash([W*0.012, W*0.008]); ctx.lineWidth = W*0.003; ctx.strokeStyle = 'rgba(255,255,255,.85)';
+    ctx.strokeRect(x._bb.x, x._bb.y, x._bb.w, x._bb.h);
   }
   ctx.restore();
 }
@@ -2102,7 +2243,7 @@ function refresh(){
   if (x && !isImg){
     if (document.activeElement !== $('txText')) $('txText').value = x.text;
     $('txFont').value = x.font; $('txSize').value = x.size; $('txSizeV').textContent = x.size + 'px';
-    $('txColor').value = x.color; $('txHl').value = x.hl || '#ffd400'; $('txStroke').value = x.stroke; $('txStrokeW').value = x.strokeW;
+    syncTxFx(x); $('txColor').value = x.color; $('txHl').value = x.hl || '#ffd400'; $('txStroke').value = x.stroke; $('txStrokeW').value = x.strokeW;
     $('txY').value = Math.round(x.y*100); $('txYV').textContent = Math.round(x.y*100) + '%';
     $('txAnimIn').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.a === (x.animIn || 'none')));
     $('txAnimOut').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.a === (x.animOut || 'none')));
@@ -2427,7 +2568,7 @@ function addText(preset){
 }
 $('txAdd').onclick = () => addText();
 $('txHook').onclick = () => addText({text:'BAŞLIĞI BURAYA YAZ', y:0.12, start:0, end:null, size:110});
-function loadFont(f){ if (document.fonts && document.fonts.load) document.fonts.load(`800 60px "${f}"`).then(draw).catch(()=>{}); }
+function loadFont(f){ if (document.fonts && document.fonts.load) document.fonts.load(`${FONTW[f] || ''}60px "${f}"`, 'AaĞğŞşİı').then(draw).catch(()=>{}); }
 // Hız/eğri değişince oynatma çubuğu aynı kareye denk gelsin
 function changeSpeed(c, fn){ fn(c); c.speed = clamp(+(c.speed || 1).toFixed(3), 0.1, 5); }
 // Klip süresi değişince (hız, kırpma, fotoğraf süresi) sonraki klipler kayar.
@@ -2545,6 +2686,22 @@ $('txHlBtn').onclick = () => {
   toast(same ? 'Renk kaldırıldı' : 'Renk uygulandı');
 };
 $('txHlClear').onclick = () => { const x = selTxt(); if (!x) return; x.text = stripMarks(x.text); $('txText').value = x.text; refresh(); toast('Tüm kelime renkleri temizlendi'); };
+function syncTxFx(x){
+  const fx = x.fx || 'solid';
+  $('txFx').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.x === fx));
+  $('txColor2').value = x.color2 || '#7c3aed'; $('txC2Box').style.display = FX2.includes(fx) ? 'block' : 'none'; $('txPairBox').style.display = FXPAIR.includes(fx) ? 'block' : 'none';
+  setRange('txOp', Math.round((x.op ?? 1)*100), Math.round((x.op ?? 1)*100) + '%');
+}
+$('txFx').onclick = tx((x,e) => { const b = e.target.closest('button'); if (!b) return; x.fx = b.dataset.x; Object.assign(x, TEXTFX[x.fx]); });
+$('txSw').onclick = tx((x,e) => { const b = e.target.closest('button'); if (!b) return;
+  if ((x.fx || 'solid') === 'knock') x.color2 = b.dataset.c; // oyma stilinde görünen renk kutunun rengi
+  else { if (['gold','chrome','holo','sunset','invert'].includes(x.fx)){ x.fx = 'solid'; toast('Bu stilin rengi sabit; düz renge geçildi'); } x.color = b.dataset.c; } });
+$('txPairs').onclick = tx((x,e) => { const b = e.target.closest('button'); if (b){ x.color = b.dataset.c; x.color2 = b.dataset.d; } });
+$('txColor2').oninput = tx((x,e) => x.color2 = e.target.value);
+$('txOp').oninput = tx((x,e) => x.op = e.target.value/100);
+$('txFxAll').onclick = () => { const x = selTxt(); if (!x || x.kind === 'img') return; captureNow(); const ts = S.texts.filter(o => o.kind !== 'img');
+  for (const o of ts) for (const k of ['fx','op','color','color2','stroke','strokeW','font','hl','bg','bgColor','bgOp','bgPad','bgRad']) if (k in x) o[k] = x[k]; else delete o[k];
+  refresh(); captureNow(); toast(`Stil ${ts.length} yazıya uygulandı`); };
 $('txStroke').oninput = tx((x,e) => x.stroke = e.target.value);
 $('txStrokeW').oninput = tx((x,e) => x.strokeW = clamp(+e.target.value||0, 0, 30));
 $('txY').oninput = tx((x,e) => x.y = e.target.value/100);
