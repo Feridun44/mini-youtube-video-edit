@@ -53,6 +53,7 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 - **Değişiklik çubuğu:** en üstte seçili klibe ve videoya yapılan her değişiklik etiket olarak görünür; gruplara göre süzülür, tıklayınca ayarı açar, × ile tek tek kaldırılır
 - **Fotoğraf geçişi:** fotoğrafların geçişi tek yerden seçilir; "Geçişi ve hareketi kaldır" kaymayı ve yakınlaşmayı tek tıkla kapatır
 - **Toplu düzenleme:** klip, fotoğraf ve yazıların yanındaki kutucukları işaretle; ayarlar yalnız işaretlilere birlikte uygulanır, tek ↶ ile geri alınır
+- **Fotoğraf gibi akma:** video akıcı oynamak yerine art arda fotoğraflar gibi kare kare atlar; karenin ekranda kalma süresi 0,05–2 sn arası seçilir, ses normal akar
 - **Geri al / yinele:** Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z ya da üst çubuktaki ↶ ↷
 
 ## Notlar
