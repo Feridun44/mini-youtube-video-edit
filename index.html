@@ -4564,7 +4564,15 @@ class DirectRec {
       process(i){ const q = i[0]; if (!this.n) this.t = currentTime; for (let c = 0; c < 2; c++){ const s = q && (q[c] || q[0]); if (s) this.b[c].set(s, this.n); else this.b[c].fill(0, this.n, this.n + 128); }
         this.n += 128; if (this.n >= 1024){ const b = this.b; this.port.postMessage({t: this.t, b}, [b[0].buffer, b[1].buffer]); this.b = [new Float32Array(1024), new Float32Array(1024)]; this.n = 0; } return true; } });`], {type: 'text/javascript'}));
       await AC.audioWorklet.addModule(u); URL.revokeObjectURL(u); AC._cap = true; }
-    const R = new DirectRec(); await R.init(); return R;
+    await DirectRec.warm(); const R = new DirectRec(); await R.init(); return R;
+  }
+  // Donanım kodlayıcısı tarayıcı açıldıktan sonra ilk kullanımda birkaç kareden sonra ~5 sn durabiliyor (videonun başındaki donmanın nedeni).
+  // Kayıttan önce deneme kareleri kodlatıp hepsinin çıkmasını bekle.
+  static async warm(){
+    const out = new MB.Output({format: new MB.Mp4OutputFormat({fastStart: 'in-memory'}), target: new MB.BufferTarget()}), vs = new MB.CanvasSource(cv, {codec: 'avc', bitrate: 12e6, keyFrameInterval: 2, latencyMode: 'realtime'});
+    out.addVideoTrack(vs, {frameRate: 30}); await out.start(); const end = Promise.resolve().then(async () => {
+      const ps = []; for (let i = 0; i < 12; i++){ ps.push(vs.add(i/30, 1/30)); ps[i].catch(() => {}); await new Promise(r => setTimeout(r, 33)); } await Promise.all(ps); vs.close(); await out.finalize(); });
+    end.catch(() => {}); try { await Promise.race([end, new Promise((_, no) => setTimeout(() => no(new Error('kodlayıcı 20 sn içinde hazır olmadı')), 20000))]); } catch(e){ out.cancel().catch(() => {}); throw e; }
   }
   async init(){
     this.state = 'inactive'; this.segs = []; this.last = -1; this.pend = 0; this.drop = 0; this.apos = 0; this.sr = AC.sampleRate; this.q = Promise.resolve();
@@ -4609,11 +4617,13 @@ $('btnExport').onclick = async () => {
   exPrep = true; for (let k = 0; k < 30 && AC.state !== 'running'; k++){ AC.resume().catch(() => {}); await new Promise(r => setTimeout(r, 50)); }
   // tuval dışa aktarma boyuna gelsin, kodlayıcı o boyla kurulsun
   let rec = null, direct = false; const [EW, EH] = FORMATS[S.fmt]; cv.width = EW; cv.height = EH;
+  $('exMsg').textContent = 'Video kodlayıcı hazırlanıyor… Tarayıcı yeni açıldıysa birkaç saniye sürebilir.'; $('exDl').style.display = 'none'; $('exCancel').textContent = 'İptal'; $('exBar').style.width = '0'; exBox(true);
   S.fullRes = true; draw(); if (!/[?&]eskikayit/.test(location.search)) try { rec = await DirectRec.make(); direct = !!rec; } catch(e){ console.warn('Doğrudan kayıt kurulamadı:', e); }
   S.fullRes = false; exPrep = false;
+  if (!$('exportBox').classList.contains('show')){ if (rec){ rec.start(); rec.stop(); } draw(); return; } // hazırlanırken iptal edildi
   const chunks = [];
   if (!rec){ // eski yol: kodlayıcısı olmayan tarayıcı ya da internet yok
-    if (!mm) return toast('Bu tarayıcı video kaydını desteklemiyor');
+    if (!mm){ exBox(false); return toast('Bu tarayıcı video kaydını desteklemiyor'); }
     const stream = cv.captureStream(30); recDest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
     rec = new MediaRecorder(stream, {mimeType: mm.m, videoBitsPerSecond: S.fmt === '16:9' ? 20_000_000 : 16_000_000});
     rec.ondataavailable = e => e.data.size && chunks.push(e.data);
