@@ -22,7 +22,7 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 
 - **Video:** birden çok videoyu ekleyip birleştirme, zaman çizelgesinde sürükleyerek sıralama, kenardan sürükleyerek kesme, bölme, klip başına ses
 - **Fotoğraf:** fotoğrafı klip olarak ekleme (süre ayarı, yavaş yakınlaşma) ya da videonun üstüne görsel katmanı (logo, çıkartma; boyut, saydamlık, köşe, gölge, giriş/çıkış animasyonu)
-- **Fotoğraflardan video:** 6 hazır stil, toplu süre (15/30/60 sn, seslendirmeye ya da müziğin ritmine), karışık kamera hareketi, çerçeve (beyaz, polaroid, yuvarlak), sıralama (ad, tarih, ters, karışık), fotoğraf başına yazı, başta/sonda karartma
+- **Fotoğraflardan video:** 6 hazır stil, fotoğraf başına ayrı süre, toplu süre (15/30/60 sn, seslendirmeye ya da müziğin ritmine), karışık kamera hareketi, çerçeve (beyaz, polaroid, yuvarlak), sıralama (ad, tarih, ters, karışık), fotoğraf başına yazı, başta/sonda karartma
 - **Klip sıralama:** zaman çizelgesinde sürükle (klip yerinde soluk kalır, bırakılacak yer çizgiyle gösterilir, Esc iptal eder), klip listesinde ⠿ tutamağıyla sürükle-bırak, ← Sola / Sağa → ya da Alt/Option + ← →
 - **Zaman çizelgesi:** yazı ve görsel bloklarını sürükleyerek kaydırma, kenarlarından uzatma/kısaltma; klip sınırlarına ve oynatma çizgisine yapışma; cetvelde sürükleyerek sarma; saliseli cetvel, klip süresi ve oynatma çizgisi; yakınlaştırma (Cmd/Ctrl + tekerlek, − +, Sığdır)
 - **Geçişler:** yumuşak, kararma, flaş, kaydırma, yakınlaşma, bulanık, ışık sızması, whip pan, zoom vuruşu, dönme, glitch, sarsıntı (süre ayarlı; kaydırma ve whip pan için 4 yön: ← → ↑ ↓; yakınlaşma ve zoom vuruşu için içeri/dışarı; her klibe ayrı geçiş seçilebilir)
@@ -34,11 +34,13 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 - **Boşluk doldurma:** bulanık arka plan, kırp ve doldur (sürükleyerek konum seç), yansıma, düz renk bant
 - **Güvenli alan kılavuzu:** TikTok, Reels ve Shorts arayüzünün kapladığı yerleri önizlemede gösterir
 - **Yazı:** font, boyut, renk, kenarlık, önizlemede sürükleyerek taşıma, yazı arka planı (kutu, satır, hap, kelime, bant, parıltı, çerçeve, eğik; renk/saydamlık/köşe ayarlı), her kelimeye ayrı renk (kelimeyi seç → renk seç → "Seçili kelimeyi renklendir")
+- **Yazı stilleri:** saydam (yarı saydam, buzlu cam, içi boş, ters renk, karışım, oyma, eriyen, yankı), renkli (degrade, iki renk, altın, krom, hologram, gün batımı), efektli (neon, ışıltı, glitch, 3 boyutlu, çizgi roman, çıkartma); hazır renkler, opaklık, tüm yazılara uygulama
 - **Altyazı:** tarayıcıda otomatik altyazı (Whisper, ses dışarı gönderilmez), SRT/VTT içe/dışa aktarma, elle satır ekleme ve düzenleme; kelime vurgulu / klasik / kutulu / minimal stiller; önizlemede sürükleyerek konumlama
 - **Hız:** klip başına 0.1x – 5x (hazır butonlar, serbest kaydırıcı, zaman çizelgesinde hız menüsü); hedef süreye sığdırma; hız eğrileri (yavaş başla, yavaş bitir, ortası ağır, ortası hızlı); tüm kliplere uygulama. Süre hıza göre kısalır/uzar, ses perdesi korunur
 - **Kırpma:** klip başına üst/alt/sol/sağ kenarları kes (ör. alttaki bozuk kısım), tüm kliplere uygula; tek tıkla Shorts'a çevir (9:16 tam ekran, görünen kısmı sürükleyerek seç)
 - **Klip başına görünüm:** kırpma, yakınlaştırma, filtre ve renk seçili klibe ya da tüm kliplere uygulanır (Görüntü sekmesindeki seçim)
-- **Görüntü:** hazır filtreler (sinematik, vintage, siyah-beyaz, sıcak, soğuk, canlı, dramatik, mat) + güç ayarı, vinyet, parlaklık, kontrast, doygunluk, yakınlaştırma
+- **Düzeltme:** tek tuşla otomatik düzeltme, pozlama, parlak alanlar, gölgeler, beyazlar, siyahlar, sıcaklık, renk tonu, canlılık, netlik, berraklık, pus giderme, gürültü azaltma, döndürme, çevirme, ufuk düzeltme, önce/sonra karşılaştırma (WebGL2; Safari'de de çalışır)
+- **Görüntü:** 20 hazır filtre (sinematik, teal-orange, analog film, altın saat, neon gece, pastel, noir, rüya, Polaroid, moody…) + güç ayarı, vinyet, parlaklık, kontrast, doygunluk, yakınlaştırma
 - **Seslendirme:** geri sayımlı mikrofon kaydı, seviye göstergesi, dalga görünümü, kırpma, kaydırma, açılış/kapanış geçişi
 - **Ses iyileştirme:** uğultu temizleme, gürültü kapısı, EQ, kompresör, normalize, önce/sonra dinleme
 - **Arka plan müziği:** seviye, şarkıda başlangıç noktası, döngü, açılış/kapanış geçişi, konuşurken otomatik kısma
