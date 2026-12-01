@@ -808,6 +808,15 @@ label.chk input{width:16px;flex:0 0 auto}
         <option value="shorts">YouTube Shorts</option>
       </select>
       <p class="hint">Uygulamanın butonları ve açıklaması yazının üstüne gelmesin diye kapalı alanları gösterir. Sadece önizlemede görünür, videoya girmez. Değerler yaklaşıktır.</p>
+      <h3 style="margin-top:14px" id="adjHead">Düzeltme</h3>
+      <div class="row"><button id="adjAuto" class="primary" style="flex:1">✨ Otomatik</button><button id="adjCmp" style="flex:1" title="Basılı tut: düzeltmesiz hali göster">Öncesi</button></div>
+      <div id="adjBox"></div>
+      <label>Yön</label>
+      <div class="row" id="geoBtns" style="flex-wrap:wrap;gap:4px">
+        <button data-g="l" title="Sola döndür">↺ 90°</button><button data-g="r" title="Sağa döndür">↻ 90°</button><button data-g="fx" title="Yatay çevir">⇆ Çevir</button><button data-g="fy" title="Dikey çevir">⇅ Çevir</button>
+      </div>
+      <label>Ufuk düzeltme <span id="tiltV">0°</span></label><input type="range" id="tilt" min="-200" max="200" value="0" aria-label="Ufuk düzeltme">
+      <button id="adjReset" style="margin-top:10px;width:100%">Düzeltmeyi sıfırla</button>
       <h3 style="margin-top:14px">Filtre</h3>
       <div class="opts opts3" id="fxPreset">
         <button data-f="none" class="on"><b>Yok</b><small>Orijinal</small></button>
@@ -819,6 +828,18 @@ label.chk input{width:16px;flex:0 0 auto}
         <button data-f="vivid"><b>Canlı</b><small>Doygun renkler</small></button>
         <button data-f="drama"><b>Dramatik</b><small>Koyu, sert</small></button>
         <button data-f="fade"><b>Mat</b><small>Yumuşak, soluk</small></button>
+        <button data-f="teal"><b>Teal-Orange</b><small>Sinema rengi</small></button>
+        <button data-f="film"><b>Analog film</b><small>Yumuşak, mat</small></button>
+        <button data-f="golden"><b>Altın saat</b><small>Gün batımı ışığı</small></button>
+        <button data-f="neon"><b>Neon gece</b><small>Mor, doygun</small></button>
+        <button data-f="pastel"><b>Pastel</b><small>Açık, yumuşak</small></button>
+        <button data-f="noir"><b>Noir</b><small>Sert siyah-beyaz</small></button>
+        <button data-f="dream"><b>Rüya</b><small>Pembe, hafif</small></button>
+        <button data-f="nineties"><b>Retro 90'lar</b><small>Solmuş baskı</small></button>
+        <button data-f="polaroid"><b>Polaroid</b><small>Anlık fotoğraf</small></button>
+        <button data-f="moody"><b>Moody</b><small>Koyu, soluk</small></button>
+        <button data-f="clean"><b>Temiz ürün</b><small>Aydınlık, net</small></button>
+        <button data-f="summer"><b>Yaz</b><small>Sıcak, canlı</small></button>
       </div>
       <label>Filtre gücü <span id="fxAmtV">100%</span></label>
       <input type="range" id="fxAmt" min="0" max="100" value="100">
@@ -895,7 +916,7 @@ const FORMATS = {'9:16':[1080,1920],'4:5':[1080,1350],'1:1':[1080,1080],'16:9':[
 
 const S = {
   clips: [], texts: [], vo: null,
-  transType:'none', transDur:1, transDir:'l', transZoom:'in',
+  adj: null, transType:'none', transDur:1, transDir:'l', transZoom:'in',
   ofx:{grain:false, vhs:false, rgb:false, bars:false, prog:false, progPos:'top', progColor:'#ff2d55'}, music:null, filter:'none', filterAmt:1, vig:0,
   subs:{items:[], style:{preset:'karaoke', font:'Montserrat', size:76, color:'#ffffff', hl:'#ffd400', upper:true, words:4, x:0.5, y:0.72}},
   fmt:'9:16', fit:'blur', blurAmt:0.6, bgDim:0.2, safe:'', bg:'#000000', zoom:1, bright:100, contrast:100, sat:100, master:1, voVol:1,
@@ -1559,8 +1580,8 @@ const TRANS = {
     ctx.globalAlpha = 1 - p; drawZoomed(prevCv, out ? 1 - 0.4*p : 1 + 0.35*p, 0, W, H); },
   blur(p, q, ks){ const {W, H} = this, cur = curFrame(), b = Math.sin(Math.PI*q) * 22 * ks;
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-    ctx.filter = `blur(${b.toFixed(1)}px)`; ctx.drawImage(cur, 0, 0, W, H);
-    ctx.globalAlpha = 1 - p; ctx.drawImage(prevCv, 0, 0, W, H); },
+    ctx.drawImage(blurred(cur, b), 0, 0, W, H);
+    ctx.globalAlpha = 1 - p; ctx.drawImage(blurred(prevCv, b), 0, 0, W, H); },
   leak(p, q){ const {W, H} = this, t = Math.sin(Math.PI*q);
     ctx.globalAlpha = 1 - p; ctx.drawImage(prevCv, 0, 0, W, H); ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'screen';
@@ -1569,17 +1590,15 @@ const TRANS = {
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); },
   whip(p, q, ks, dir){ const {W, H} = this, cur = curFrame(), b = Math.sin(Math.PI*q) * W * 0.025 * ks, [vx, vy] = DIRV[dir] || DIRV.l;
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-    ctx.filter = b > 0.5 ? `blur(${b.toFixed(1)}px)` : 'none';
-    ctx.drawImage(prevCv, vx*W*p, vy*H*p, W, H); ctx.drawImage(cur, vx*W*(p-1), vy*H*(p-1), W, H); },
+    ctx.drawImage(blurred(prevCv, b), vx*W*p, vy*H*p, W, H); ctx.drawImage(blurred(cur, b), vx*W*(p-1), vy*H*(p-1), W, H); },
   punch(p, q, ks, dir){ const {W, H} = this, cur = curFrame(), first = q < 0.5, t = first ? q*2 : 2 - q*2; // 0→1→0
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-    ctx.filter = `blur(${(t*16*ks).toFixed(1)}px)`; const img = first ? prevCv : cur;
+    const img = blurred(first ? prevCv : cur, t*16*ks);
     if (dir === 'out'){ drawZoomed(img, 1.3, 0, W, H); drawZoomed(img, 1 - 0.45*ease(t), 0, W, H); } // boşalan kenarı aynı kare doldurur
     else drawZoomed(img, 1 + 0.7*ease(t), 0, W, H); },
   spin(p, q, ks){ const {W, H} = this, cur = curFrame(), first = q < 0.5, t = first ? q*2 : 2 - q*2;
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-    ctx.filter = `blur(${(t*12*ks).toFixed(1)}px)`;
-    drawZoomed(first ? prevCv : cur, 1 + 1.4*ease(t), (first ? 1 : -1) * ease(t) * Math.PI/2, W, H); },
+    drawZoomed(blurred(first ? prevCv : cur, t*12*ks), 1 + 1.4*ease(t), (first ? 1 : -1) * ease(t) * Math.PI/2, W, H); },
   glitch(p, q, ks){ const {W, H} = this, cur = curFrame(), img = q < 0.5 ? prevCv : cur, t = Math.sin(Math.PI*q);
     ctx.drawImage(img, 0, 0, W, H);
     for (let j = 0; j < 9; j++){ if (Math.random() < 0.35) continue;
@@ -1627,7 +1646,8 @@ function lookOf(c){ const L = {}; for (const k of LK) L[k] = c && c.look && k in
 const cropOf = c => { const k = c.crop || {}; return {t:k.t||0, b:k.b||0, l:k.l||0, r:k.r||0}; };
 const hasCrop = c => { const k = cropOf(c); return k.t + k.b + k.l + k.r > 0; };
 function srcRect(c){
-  const vw = c.el.videoWidth || 16, vh = c.el.videoHeight || 9, k = cropOf(c);
+  let vw = c.el.videoWidth || 16, vh = c.el.videoHeight || 9; const k = cropOf(c);
+  if ((c.rot || 0) % 2 && GFX.ok()) [vw, vh] = [vh, vw];
   return {sx: vw*k.l, sy: vh*k.t, sw: Math.max(1, vw*(1-k.l-k.r)), sh: Math.max(1, vh*(1-k.t-k.b))};
 }
 const blit = (g, src, s, x, y, w, h) => g.drawImage(src, s.sx, s.sy, s.sw, s.sh, x, y, w, h);
@@ -1669,11 +1689,13 @@ function drawOutgoingPhoto(W, H){
   ctx.fillStyle = S.bg; ctx.fillRect(0, 0, W, H);
 }
 function drawVideo(c, W, H){
-  const LKc = lookOf(c), look = `brightness(${LKc.bright}%) contrast(${LKc.contrast}%) saturate(${LKc.sat}%)` + filterCss(LKc);
+  const LKc = cmp ? {...lookOf(c), ...PLAIN} : lookOf(c), look = `brightness(${LKc.bright}%) contrast(${LKc.contrast}%) saturate(${LKc.sat}%)` + filterCss(LKc);
   let r = videoRect(c, W, H); const frame = c.el.isPhoto && c.frame && c.frame !== 'none' ? c.frame : '';
   if (frame){ const s1 = srcRect(c), k = Math.min(W*0.7/s1.sw, H*0.64/s1.sh); r = {x: (W - s1.sw*k)/2, y: (H - s1.sh*k)/2, w: s1.sw*k, h: s1.sh*k}; }
   const gaps = !!frame || r.x > 0.5 || r.y > 0.5 || r.x + r.w < W - 0.5 || r.y + r.h < H - 0.5;
-  const src = c.el.img || c.el, s = srcRect(c);
+  let src = c.el.img || c.el, s = srcRect(c), gl = false;
+  const src0 = src, s0 = s, geo = geoOf(c), still = !!c.el.isPhoto, px = cv.width / W, vw0 = c.el.videoWidth, vh0 = c.el.videoHeight, r0 = r;
+  const useGl = (!plainLook(LKc) || geo.rot || geo.fx || geo.fy || geo.tilt) && GFX.ok();
   const mv = c.move || 'none';
   if (mv !== 'none'){ // kamera hareketi: klip ilerledikçe yakınlaş / kay / salla
     const ct = photoT ?? c.el.currentTime, u = moveU(c, ct), ease = c.el.isPhoto ? v => v : easeIO, sec = Math.max(0, ct - c.in) / spd(c);
@@ -1696,13 +1718,20 @@ function drawVideo(c, W, H){
     const div = 6 + Math.round(S.blurAmt * 26), bw = Math.max(8, Math.round(W/div)), bh = Math.max(8, Math.round(H/div));
     if (bgCv.width !== bw || bgCv.height !== bh){ bgCv.width = bw; bgCv.height = bh; }
     const vw = s.sw, vh = s.sh, cs = Math.max(bw/vw, bh/vh) * 1.1;
-    bgCtx.filter = `blur(${(1 + S.blurAmt*2).toFixed(1)}px) ${look} brightness(${Math.round(100 - S.bgDim*100)}%)`;
+    const bgGl = (useGl || !HAS_FILTER) && GFX.look(src0, still, vw0, vh0, s0, geo, LKc, bw, bh, {soft: Math.max(0.1, Math.log2(Math.max(1, Math.min(s0.sw/bw, s0.sh/bh)))) + 0.6 + S.blurAmt, dim: 1 - S.bgDim});
+    if (bgGl){ const cs2 = Math.max(bw/s0.sw, bh/s0.sh)*1.1; bgCtx.drawImage(bgGl, (bw - s0.sw*cs2)/2, (bh - s0.sh*cs2)/2, s0.sw*cs2, s0.sh*cs2); }
+    else { bgCtx.filter = `blur(${(1 + S.blurAmt*2).toFixed(1)}px) ${look} brightness(${Math.round(100 - S.bgDim*100)}%)`;
     blit(bgCtx, src, s, (bw - vw*cs)/2, (bh - vh*cs)/2, vw*cs, vh*cs);
-    bgCtx.filter = 'none';
+    bgCtx.filter = 'none'; }
     ctx.drawImage(bgCv, 0, 0, W, H);
   }
+  if (useGl){ // işlenmiş kare: hareket sırasında boyu değişmesin diye hareketsiz boya göre
+    const k = Math.min(1, r0.w*px*1.15/s0.sw), out = GFX.look(src0, still, vw0, vh0, s0, geo, LKc, s0.sw*k, s0.sh*k);
+    if (out){ src = out; s = {sx: 0, sy: 0, sw: out.width, sh: out.height}; gl = true; }
+  }
+  const lookF = gl ? 'none' : look;
   if (gaps && !frame && S.fit === 'mirror'){
-    ctx.save(); ctx.filter = look + ' brightness(80%)';
+    ctx.save(); if (HAS_FILTER) ctx.filter = (gl ? '' : look) + ' brightness(80%)'; else ctx.globalAlpha = 0.8;
     if (r.y > 0.5){ // üst/alt boşluk: dikey ayna
       ctx.save(); ctx.translate(0, r.y); ctx.scale(1, -1); blit(ctx, src, s, r.x, 0, r.w, r.h); ctx.restore();
       ctx.save(); ctx.translate(0, r.y + r.h*2); ctx.scale(1, -1); blit(ctx, src, s, r.x, 0, r.w, r.h); ctx.restore();
@@ -1713,8 +1742,8 @@ function drawVideo(c, W, H){
     }
     ctx.restore();
   }
-  if (frame) drawFramed(frame, src, s, r, look);
-  else { ctx.filter = look; blit(ctx, src, s, r.x, r.y, r.w, r.h); }
+  if (frame) drawFramed(frame, src, s, r, lookF);
+  else { ctx.filter = lookF; blit(ctx, src, s, r.x, r.y, r.w, r.h); }
   ctx.filter = 'none';
   filterOverlay(W, H, LKc);
   drawOfx(W, H);
@@ -1724,6 +1753,158 @@ function drawVideo(c, W, H){
     ctx.strokeRect(r.x, r.y, r.w, r.h); ctx.restore();
   }
 }
+// ---------- WebGL2 görüntü motoru ----------
+// Safari'de canvas 'filter' yok; renk, düzeltme ve filtreler bu yüzden gölgelendiriciyle işlenir.
+// WebGL2 yoksa GFX.run null döner ve çağıran ctx.filter yoluna düşer.
+const HAS_FILTER = 'filter' in CanvasRenderingContext2D.prototype;
+const ADJ = [ // anahtar, ad, alt sınır
+  ['exp','Pozlama',-100], ['hi','Parlak alanlar',-100], ['sh','Gölgeler',-100], ['wh','Beyazlar',-100], ['bl','Siyahlar',-100],
+  ['temp','Sıcaklık',-100], ['tint','Renk tonu (yeşil – pembe)',-100], ['vib','Canlılık',-100],
+  ['sharp','Netlik',0], ['clar','Berraklık',-100], ['dehaze','Pus giderme',-100], ['dn','Gürültü azaltma',0]];
+const GFX = (() => {
+  const VS = `#version 300 es
+in vec2 p; out vec2 uv; void main(){ uv = vec2(p.x*.5+.5, .5-p.y*.5); gl_Position = vec4(p, 0., 1.); }`;
+  const FS = `#version 300 es
+precision highp float; in vec2 uv; out vec4 o; uniform sampler2D t;
+uniform vec4 crop; uniform vec2 rsz; uniform float tilt, tz; uniform int rot; uniform vec2 flip; uniform vec2 ssz; uniform float lod, soft;
+uniform float exp_, hi, sh, wh, bl, temp, tint, vib, sharp, clar, dehaze, dn, bri, con, sat;
+uniform float fk, fcon, fsat, fbri, fsep, fgray, fhue, flift; uniform vec3 fsh, fhi; uniform float dim;
+const vec3 LW = vec3(.2126, .7152, .0722);
+vec2 src(vec2 q){
+  vec2 d = (q - .5) * rsz; float c = cos(tilt), s = sin(tilt); d = mat2(c, -s, s, c) * d / tz; q = d / rsz + .5;
+  vec2 u = crop.xy + q * crop.zw; u = mix(u, 1. - u, flip);
+  return rot == 1 ? vec2(u.y, 1. - u.x) : rot == 2 ? 1. - u : rot == 3 ? vec2(1. - u.y, u.x) : u;
+}
+vec4 at(vec2 u, float l){ vec4 c = textureLod(t, clamp(u, .5/ssz, 1. - .5/ssz), l); return vec4(c.a > 0. ? c.rgb / c.a : c.rgb, c.a); }
+vec3 wide(vec2 u, float l){
+  vec2 e = exp2(l) / ssz; vec3 a = at(u, l).rgb * 4.;
+  a += (at(u+vec2(e.x,0.),l).rgb + at(u-vec2(e.x,0.),l).rgb + at(u+vec2(0.,e.y),l).rgb + at(u-vec2(0.,e.y),l).rgb) * 2.;
+  a += at(u+e,l).rgb + at(u-e,l).rgb + at(u+vec2(e.x,-e.y),l).rgb + at(u+vec2(-e.x,e.y),l).rgb;
+  return a / 16.;
+}
+vec3 hue(vec3 c, float a){ float s = sin(a), k = cos(a); vec3 w = vec3(.213, .715, .072);
+  return vec3(dot(c, vec3(w.x+k*(1.-w.x)-s*w.x, w.y-k*w.y-s*w.y, w.z-k*w.z+s*(1.-w.z))),
+    dot(c, vec3(w.x-k*w.x+s*.143, w.y+k*(1.-w.y)+s*.14, w.z-k*w.z-s*.283)),
+    dot(c, vec3(w.x-k*w.x-s*(1.-w.x), w.y-k*w.y+s*w.y, w.z+k*(1.-w.z)+s*w.z))); }
+void main(){
+  vec2 u = src(uv); vec4 q = at(u, lod); vec3 c = q.rgb;
+  if (soft > 0.) c = wide(u, soft);
+  vec2 e = exp2(max(lod, 0.)) / ssz;
+  if (dn > 0.){
+    vec3 a = c; float w = 1., k = mix(400., 40., dn);
+    for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++){ if (x == 0 && y == 0) continue;
+      vec3 n = at(u + e*vec2(float(x), float(y)), lod).rgb; vec3 d = n - c; float g = exp(-dot(d, d)*k - float(x*x + y*y)*.12); a += n*g; w += g; }
+    c = mix(c, a / w, min(1., dn*1.5));
+  }
+  if (sharp > 0.){
+    vec3 b = (at(u+vec2(e.x,0.),lod).rgb + at(u-vec2(e.x,0.),lod).rgb + at(u+vec2(0.,e.y),lod).rgb + at(u-vec2(0.,e.y),lod).rgb) * .25;
+    float d = dot(q.rgb - b, LW); d = sign(d) * max(0., abs(d) - .012*dn); c += clamp(d * sharp * 2., -.25, .25);
+  }
+  float lm = dot(c, LW), lb = lm; vec3 B = c;
+  if (clar != 0. || dehaze != 0. || hi != 0. || sh != 0.){ B = wide(u, max(0., log2(max(ssz.x, ssz.y) / 70.))); lb = dot(B, LW); }
+  if (clar != 0.) c += (lm - lb) * clar * .8 * (1. - pow(abs(2.*clamp(lm,0.,1.) - 1.), 2.));
+  if (dehaze > 0.){ float h = dehaze * .55 * min(B.r, min(B.g, B.b)); c = (c - h) / (1. - h); c = mix(vec3(dot(c, LW)), c, 1. + dehaze*.2); }
+  else if (dehaze < 0.) c = mix(c, vec3(.78), -dehaze * .45);
+  float b0 = -bl*.2, w0 = 1. - wh*.25; c = (c - b0) / (w0 - b0);
+  if (exp_ != 0.) c = pow(pow(max(c, 0.), vec3(2.2)) * exp2(exp_*2.), vec3(1./2.2));
+  c *= vec3(1. + temp*.22, 1. - tint*.16, 1. - temp*.22);
+  float m = clamp(mix(dot(c, LW), lb, .6), 0., 1.);
+  if (sh != 0.) c = pow(max(c, 0.), vec3(1. - sh*.5*(1. - smoothstep(0., .65, m))));
+  if (hi != 0.) c *= 1. + hi*.4*smoothstep(.35, 1., m);
+  float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
+  if (vib != 0.) c = mix(vec3(dot(c, LW)), c, 1. + vib*(vib > 0. ? 1. - clamp(mx - mn, 0., 1.) : .8));
+  c = clamp(c * bri, 0., 1.); c = clamp((c - .5)*con + .5, 0., 1.); c = clamp(mix(vec3(dot(c, LW)), c, sat), 0., 1.);
+  if (fk > 0.){
+    c = clamp((c - .5)*fcon + .5, 0., 1.); c = clamp(mix(vec3(dot(c, LW)), c, fsat), 0., 1.); c = clamp(c * fbri, 0., 1.);
+    if (fsep > 0.) c = mix(c, vec3(dot(c, vec3(.393,.769,.189)), dot(c, vec3(.349,.686,.168)), dot(c, vec3(.272,.534,.131))), fsep);
+    c = mix(c, vec3(dot(c, LW)), fgray);
+    if (fhue != 0.) c = hue(c, fhue);
+    float l = clamp(dot(c, LW), 0., 1.); c += fsh*(1. - l)*(1. - l) + fhi*l*l;
+    c = flift + c*(1. - flift);
+  }
+  c = clamp(c*dim, 0., 1.); o = vec4(c * q.a, q.a);
+}`;
+  let cv = null, gl = null, progs = {}, vid = null, dead = false, tick = 0; const pics = new Map();
+  function init(){
+    if (gl) return true; if (dead) return false;
+    cv = document.createElement('canvas'); gl = cv.getContext('webgl2', {alpha: true, premultipliedAlpha: true, antialias: false, depth: false});
+    if (!gl){ dead = true; return false; }
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; progs = {}; vid = null; pics.clear(); });
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    return true;
+  }
+  function prog(name, fs){
+    if (progs[name]) return progs[name];
+    const pr = gl.createProgram();
+    for (const [ty, code] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]){ const sh = gl.createShader(ty); gl.shaderSource(sh, code); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(name + ': ' + gl.getShaderInfoLog(sh)); gl.attachShader(pr, sh); }
+    gl.bindAttribLocation(pr, 0, 'p'); gl.linkProgram(pr);
+    return progs[name] = {pr, u: {}};
+  }
+  const loc = (P, n) => n in P.u ? P.u[n] : (P.u[n] = gl.getUniformLocation(P.pr, n));
+  function upload(src, still, mips){
+    let T = still ? pics.get(src) : vid;
+    if (!T){ T = {tex: gl.createTexture()}; gl.bindTexture(gl.TEXTURE_2D, T.tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      if (still){ pics.set(src, T); if (pics.size > 4){ let old = null; for (const [k, v] of pics) if (k !== src && (!old || v.used < old[1].used)) old = [k, v]; gl.deleteTexture(old[1].tex); pics.delete(old[0]); } }
+      else vid = T; T.fresh = true;
+    } else gl.bindTexture(gl.TEXTURE_2D, T.tex);
+    T.used = ++tick;
+    if (T.fresh || !still){ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); T.mips = false; T.fresh = false; }
+    if (mips && !T.mips){ gl.generateMipmap(gl.TEXTURE_2D); T.mips = true; }
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, T.mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+  }
+  // src: video/görsel/tuval, w/h: çıktı boyu, U: uniform'lar. Sonuç aynı görev içinde çizilmelidir.
+  function pass(name, fs, src, still, mips, w, h, U){
+    try {
+      if (!init() || gl.isContextLost()) return null;
+      const P = prog(name, fs); upload(src, still, mips);
+      if (cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
+      gl.viewport(0, 0, w, h); gl.useProgram(P.pr);
+      for (const k in U){ const v = U[k], l = loc(P, k); if (l === null) continue;
+        if (!Array.isArray(v)) k === 'rot' ? gl.uniform1i(l, v) : gl.uniform1f(l, v);
+        else if (v.length === 2) gl.uniform2f(l, ...v); else if (v.length === 3) gl.uniform3f(l, ...v); else gl.uniform4f(l, ...v); }
+      gl.drawArrays(gl.TRIANGLES, 0, 3); return cv;
+    } catch(e){ if (!dead){ dead = true; console.warn('WebGL:', e); } return null; }
+  }
+  return {pass, ok: () => init(),
+    look(src, still, vw, vh, s, g, L, w, h, o = {}){ // s: yönlü kaynakta kırpım, g: döndürme/çevirme/eğim
+      const a = L.adj || {}, f = FILTERS[L.filter] || {}, k = L.filter === 'none' ? 0 : L.filterAmt, odd = g.rot % 2, ow = odd ? vh : vw, oh = odd ? vw : vh;
+      w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h));
+      const lod = Math.max(0, Math.log2(Math.max(s.sw / w, s.sh / h))), v = n => (a[n] || 0) / 100;
+      const ti = (g.tilt || 0) * Math.PI/180, ar = Math.max(s.sw/s.sh, s.sh/s.sw);
+      return pass('look', FS, src, still, lod > 0.25 || !!o.soft || !!(v('clar') || v('dehaze') || v('hi') || v('sh')), w, h, {
+        crop: [s.sx/ow, s.sy/oh, s.sw/ow, s.sh/oh], rsz: [s.sw, s.sh], tilt: -ti, tz: Math.cos(Math.abs(ti)) + Math.sin(Math.abs(ti))*ar, rot: g.rot, flip: [g.fx ? 1 : 0, g.fy ? 1 : 0], ssz: [vw, vh], lod: lod > 0.25 ? lod : 0, soft: o.soft || 0,
+        exp_: v('exp'), hi: v('hi'), sh: v('sh'), wh: v('wh'), bl: v('bl'), temp: v('temp') + (f.temp || 0)*k, tint: v('tint'), vib: v('vib') + (f.vib || 0)*k, sharp: v('sharp'), clar: v('clar') , dehaze: v('dehaze'), dn: v('dn'),
+        bri: L.bright/100, con: L.contrast/100, sat: L.sat/100, fk: k, fcon: lerp(1, f.con ?? 1, k), fsat: lerp(1, f.sat ?? 1, k), fbri: lerp(1, f.bri ?? 1, k),
+        fsep: (f.sepia || 0)*k, fgray: (f.gray || 0)*k, fhue: (f.hue || 0)*k*Math.PI/180, flift: (f.lift || 0)*k, fsh: (f.ssh || [0,0,0]).map(x => x*k), fhi: (f.shi || [0,0,0]).map(x => x*k), dim: o.dim ?? 1});
+    }};
+})();
+const geoOf = c => ({rot: c.rot || 0, fx: !!c.fx, fy: !!c.fy, tilt: c.tilt || 0});
+const hasAdj = L => !!L.adj && Object.values(L.adj).some(v => v);
+const plainLook = L => !hasAdj(L) && L.bright === 100 && L.contrast === 100 && L.sat === 100 && (L.filter === 'none' || !L.filterAmt);
+const PLAIN = {filter: 'none', filterAmt: 1, vig: 0, bright: 100, contrast: 100, sat: 100, adj: null};
+let cmp = false; // "önce" görünümü: düzeltme ve filtre kapalı
+// ctx.filter olmayan tarayıcıda (Safari) bulanık çizim: küçültüp yumuşatarak büyüt
+const glassCv = document.createElement('canvas');
+const sbCv = [0, 1].map(() => document.createElement('canvas'));
+function softImg(img, px){
+  if (px < 0.6) return img;
+  let w = img.width, h = img.height, src = img, i = 0;
+  const f = Math.max(1, px*1.1), tw = Math.max(4, Math.round(w/f)), th = Math.max(4, Math.round(h/f));
+  while (w > tw || h > th){ w = Math.max(tw, Math.ceil(w/2)); h = Math.max(th, Math.ceil(h/2)); const c = sbCv[i & 1]; c.width = w; c.height = h;
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, w, h); src = c; i++; }
+  const c = sbCv[i & 1], g = (c.width = w, c.height = h, c.getContext('2d')); // 3x3 yumuşatma: küçük karede kutu izini siler
+  let n = 0; for (const [dx, dy] of [[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){ g.globalAlpha = 1/++n; g.drawImage(src, dx, dy, w, h); }
+  return c;
+}
+const blurred = (img, px) => { if (HAS_FILTER){ ctx.filter = px > 0.5 ? `blur(${px.toFixed(1)}px)` : 'none'; return img; } const c = softImg(img, px); if (c === img) return img;
+  const k = blurred.pool[blurred.i ^= 1]; k.width = c.width; k.height = c.height; k.getContext('2d').drawImage(c, 0, 0); return k; };
+blurred.pool = [0, 1].map(() => document.createElement('canvas')); blurred.i = 0;
+
 // ---------- hazır filtreler ----------
 // Her filtre: CSS filtre değerleri + yumuşak ışık renk katmanı + vinyet; "güç" ile orijinale doğru karıştırılır
 const FILTERS = {
@@ -1736,6 +1917,18 @@ const FILTERS = {
   vivid:   {con:1.12, sat:1.4,  bri:1.02},
   drama:   {con:1.35, sat:0.8,  bri:0.9, vig:0.45},
   fade:    {con:0.82, sat:0.85, bri:1.08, tint:['#e8e0d0', 0.12]},
+  teal:    {con:1.12, sat:1.05, ssh:[-0.07,0.02,0.08], shi:[0.09,0.02,-0.07]},
+  film:    {con:0.94, sat:0.88, lift:0.05, ssh:[0,0.02,0.03], shi:[0.04,0.02,-0.04], vig:0.18},
+  golden:  {con:1.02, sat:1.12, bri:1.04, temp:0.5, shi:[0.06,0.03,-0.05]},
+  neon:    {con:1.2, sat:1.35, bri:0.95, ssh:[0.05,-0.04,0.14], shi:[0.05,-0.03,0.06], vig:0.25},
+  pastel:  {con:0.8, sat:0.82, bri:1.12, lift:0.07, shi:[0.02,0,0.03]},
+  noir:    {con:1.5, gray:1, bri:0.92, vig:0.5},
+  dream:   {con:0.85, sat:1.08, bri:1.1, lift:0.05, ssh:[0.06,0,0.07], shi:[0.03,0,0.02]},
+  nineties:{con:0.95, sat:0.9, lift:0.06, temp:0.15, ssh:[0.05,-0.01,0.05], shi:[0.03,0.03,-0.06], vig:0.15},
+  polaroid:{con:0.9, sat:0.85, bri:1.06, lift:0.06, temp:0.2, ssh:[-0.01,0.03,0.04], shi:[0.04,0.02,-0.03]},
+  moody:   {con:1.1, sat:0.72, bri:0.9, lift:0.03, ssh:[-0.02,0.02,0.03], shi:[0.03,0.01,-0.02], vig:0.35},
+  clean:   {con:1.06, sat:1.06, bri:1.06, vib:0.15},
+  summer:  {con:1.06, sat:1.18, bri:1.05, temp:0.22, vib:0.25, ssh:[-0.02,0.02,0.04]},
 };
 function filterCss(L){
   const f = FILTERS[L.filter] || {}, k = L.filterAmt; if (!k || L.filter === 'none') return '';
@@ -1993,7 +2186,9 @@ function drawTextFx(x, fx, paint, bb, lines, y0, lh, CX, A){
     const g = layer(0); paint(g, 'fill', {}); blitL(0, op); }
   else if (fx === 'glass'){
     paint(layer(1), 'fill', {color: '#000'}); const g = layer(0);
-    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.filter = `blur(${(sz*0.11*k).toFixed(1)}px) brightness(125%) saturate(140%)`; g.drawImage(cv, rx, ry, rw, rh, 0, 0, rw, rh); g.filter = 'none';
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.filter = `blur(${(sz*0.11*k).toFixed(1)}px) brightness(125%) saturate(140%)`; if (HAS_FILTER) g.drawImage(cv, rx, ry, rw, rh, 0, 0, rw, rh);
+    else { glassCv.width = Math.max(1, rw); glassCv.height = Math.max(1, rh); glassCv.getContext('2d').drawImage(cv, rx, ry, rw, rh, 0, 0, rw, rh); const b = softImg(glassCv, sz*0.11*k); g.drawImage(b, 0, 0, b.width, b.height, 0, 0, rw, rh); }
+    g.filter = 'none';
     g.globalCompositeOperation = 'destination-in'; g.drawImage(txCv[1].c, 0, 0, rw, rh, 0, 0, rw, rh); g.restore();
     atop(g, rgba(x.color, 0.22)); g.globalCompositeOperation = 'source-atop';
     paint(g, 'stroke', {color: 'rgba(255,255,255,.75)', lw: Math.max(2, sz*0.03)}); g.globalCompositeOperation = 'source-over'; words(g);
@@ -2799,6 +2994,7 @@ function setLook(vals){
   draw();
 }
 function syncLook(){
+  syncAdj();
   const L = lookOf(cropClip()), act = document.activeElement;
   const sr = (id, v, txt) => { if (act !== $(id)) setRange(id, v, txt); };
   sr('zoom', Math.round(L.zoom*100), Math.round(L.zoom*100)+'%');
@@ -2817,7 +3013,59 @@ $('fxPreset').onclick = e => { const b = e.target.closest('button'); if (!b) ret
   $('fxPreset').querySelectorAll('button').forEach(o => o.classList.toggle('on', o === b)); draw(); };
 $('fxAmt').oninput = e => { setLook({filterAmt: e.target.value/100}); $('fxAmtV').textContent = e.target.value + '%'; };
 $('vig').oninput = e => { setLook({vig: e.target.value/100}); $('vigV').textContent = e.target.value + '%'; };
-$('lookReset').onclick = () => { setLook({filter:'none', filterAmt:1, vig:0, bright:100, contrast:100, sat:100, zoom:1}); syncLook(); refresh(); toast(lookScope === 'all' ? 'Tüm kliplerin renkleri sıfırlandı' : 'Bu klibin renkleri sıfırlandı'); };
+$('lookReset').onclick = () => { setLook({adj:null, filter:'none', filterAmt:1, vig:0, bright:100, contrast:100, sat:100, zoom:1}); syncLook(); refresh(); toast(lookScope === 'all' ? 'Tüm kliplerin renkleri sıfırlandı' : 'Bu klibin renkleri sıfırlandı'); };
+
+// ---------- düzeltme paneli ----------
+$('adjBox').innerHTML = ADJ.map(([k, n, lo]) => `<label>${n} <span id="adj_${k}V">0</span></label><input type="range" id="adj_${k}" min="${lo}" max="100" value="0" aria-label="${n}">`).join('');
+const adjNow = () => ({...(lookOf(cropClip()).adj || {})});
+for (const [k] of ADJ){
+  $('adj_' + k).oninput = e => { setLook({adj: {...adjNow(), [k]: +e.target.value}}); $('adj_' + k + 'V').textContent = e.target.value; };
+  $('adj_' + k).ondblclick = () => { setLook({adj: {...adjNow(), [k]: 0}}); syncAdj(true); };
+}
+function syncAdj(force){
+  const c = cropClip(), a = lookOf(c).adj || {}, act = force ? null : document.activeElement;
+  for (const [k] of ADJ) if (act !== $('adj_' + k)) setRange('adj_' + k, a[k] || 0, String(a[k] || 0));
+  if (act !== $('tilt')) setRange('tilt', Math.round((c && c.tilt || 0)*10), (c && c.tilt || 0).toFixed(1) + '°');
+}
+const geoTargets = () => lookScope === 'all' ? S.clips : [cropClip()].filter(Boolean);
+$('geoBtns').onclick = e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; captureNow();
+  for (const c of geoTargets()){
+    if (g === 'l' || g === 'r'){ c.rot = ((c.rot || 0) + (g === 'l' ? 3 : 1)) % 4; } else c[g] = !c[g];
+  } refresh(); draw(); captureNow(); };
+$('tilt').oninput = e => { for (const c of geoTargets()) c.tilt = e.target.value/10; $('tiltV').textContent = (e.target.value/10).toFixed(1) + '°'; draw(); };
+$('tilt').ondblclick = () => { for (const c of geoTargets()) c.tilt = 0; syncAdj(true); draw(); };
+$('adjReset').onclick = () => { captureNow(); setLook({adj: null}); for (const c of geoTargets()){ c.rot = 0; c.fx = c.fy = false; c.tilt = 0; } syncAdj(true); refresh(); draw(); captureNow(); toast('Düzeltme sıfırlandı'); };
+{ const on = v => { cmp = v; draw(); }, b = $('adjCmp');
+  b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); on(true); });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) b.addEventListener(n, () => on(false));
+  b.addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Enter'){ e.preventDefault(); e.stopPropagation(); on(true); } }); b.addEventListener('keyup', () => on(false)); }
+// Karenin ışık ve renk dağılımından düzeltme değerleri
+function autoAdj(c){
+  const w = 96, h = 96, t = document.createElement('canvas'); t.width = w; t.height = h; const g = t.getContext('2d', {willReadFrequently: true});
+  const s = srcRect(c), src = c.el.img || c.el, odd = (c.rot || 0) % 2, vw = c.el.videoWidth, vh = c.el.videoHeight;
+  if (odd || c.rot || c.fx || c.fy) g.drawImage(src, 0, 0, w, h); else blit(g, src, s, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, hist = new Uint32Array(256); let R = 0, G = 0, B = 0, n = 0, chroma = 0, N = 0;
+  for (let i = 0; i < d.length; i += 4){ if (d[i+3] < 128) continue; const r = d[i], a = d[i+1], b = d[i+2], l = 0.2126*r + 0.7152*a + 0.0722*b;
+    hist[Math.round(l)]++; N++; const mx = Math.max(r, a, b), mn = Math.min(r, a, b); chroma += mx - mn;
+    if (mx - mn < 70 && l > 30 && l < 235){ R += r; G += a; B += b; n++; } }
+  if (!N) return null;
+  const pct = q => { let k = 0; for (let i = 0; i < 256; i++){ k += hist[i]; if (k >= q*N) return i/255; } return 1; };
+  const lo = pct(0.005), hi = pct(0.995), mid = pct(0.5), b0 = Math.min(lo*0.85, 0.16), w0 = Math.max(Math.min(1, hi + 0.02), 0.78), m2 = clamp((mid - b0)/(w0 - b0), 0.02, 0.98);
+  const a = {}; a.bl = Math.round(-b0/0.2*100); a.wh = Math.round((1 - w0)/0.25*100);
+  const stops = clamp(Math.log2(0.44/m2)*2.2*0.45, -0.7, 0.9), room = hi > 0.97 ? 0.45 : 1; // zaten parlak alanı olan karede patlatma
+  a.exp = Math.round((stops > 0 ? stops*room : stops)/2*100);
+  const sw = pct(0.25); if (sw < 0.16 && mid < 0.45) a.sh = Math.round(clamp((0.16 - sw)/0.16, 0, 1)*38);
+  if (hi > 0.97 && pct(0.9) > 0.85) a.hi = -25;
+  if (n > N*0.08){ R /= n; G /= n; B /= n; const avg = (R + G + B)/3; a.temp = Math.round(clamp((B - R)/(2*avg)/0.22*0.5*100, -35, 35)); a.tint = Math.round(clamp((G - (R + B)/2)/avg/0.16*0.5*100, -25, 25)); }
+  a.vib = Math.round(clamp((75 - chroma/N)/75, 0, 1)*28); a.clar = 12; a.sharp = 15;
+  return a;
+}
+$('adjAuto').onclick = () => {
+  const list = geoTargets(); if (!list.length) return toast('Önce video ya da fotoğraf ekle');
+  captureNow(); let ok = 0;
+  for (const c of list){ if (c.el.readyState < 2) continue; let a = null; try { a = autoAdj(c); } catch(e){ console.warn(e); } if (a){ c.look = {...(c.look || {}), adj: a}; ok++; } }
+  syncAdj(true); refresh(); draw(); captureNow(); toast(ok ? (ok > 1 ? ok + ' klip düzeltildi' : 'Klip otomatik düzeltildi') : 'Görüntü henüz hazır değil');
+};
 
 // ---------- altyazı paneli ----------
 const fmtSrt = t => { t = Math.max(0, t); const h = Math.floor(t/3600), m = Math.floor(t%3600/60), s = Math.floor(t%60), ms = Math.round((t%1)*1000);
@@ -3368,13 +3616,13 @@ const store = (() => {
 })();
 
 // ---------- proje durumu: kaydet / geri yükle / geri al ----------
-const LK = ['filter','filterAmt','vig','bright','contrast','sat','zoom'];
-const LOOK = ['ofx','filter','filterAmt','vig','transType','transDur','transDir','transZoom','fmt','fit','blurAmt','bgDim','safe','bg','zoom','bright','contrast','sat','master','voVol'];
+const LK = ['adj','filter','filterAmt','vig','bright','contrast','sat','zoom'];
+const LOOK = ['ofx','adj','filter','filterAmt','vig','transType','transDur','transDir','transZoom','fmt','fit','blurAmt','bgDim','safe','bg','zoom','bright','contrast','sat','master','voVol'];
 function snapshot(){
   const o = {v:1};
   for (const k of LOOK) o[k] = S[k];
   o.duck = {...S.duck};
-  o.clips = S.clips.map(c => { CLIPS[c.id] = c; return {id:c.id, mid:c.mid, in:c.in, out:c.out, vol:c.vol, muted:c.muted, label:c.label, panX:c.panX||0, panY:c.panY||0, kb:c.kb !== false, speed:c.speed || 1, ramp:c.ramp || 'none', crop:cropOf(c), trans:c.trans || 'auto', move:c.move || 'none', frame:c.frame || 'none', look:c.look ? {...c.look} : null}; });
+  o.clips = S.clips.map(c => { CLIPS[c.id] = c; return {id:c.id, mid:c.mid, in:c.in, out:c.out, vol:c.vol, muted:c.muted, label:c.label, panX:c.panX||0, panY:c.panY||0, kb:c.kb !== false, speed:c.speed || 1, ramp:c.ramp || 'none', crop:cropOf(c), ...geoOf(c), trans:c.trans || 'auto', move:c.move || 'none', frame:c.frame || 'none', look:c.look ? {...c.look} : null}; });
   o.texts = S.texts.map(({_bb, ...x}) => x);
   o.music = S.music ? {aid:S.music.aid, name:S.music.name, vol:S.music.vol, start:S.music.start, loop:S.music.loop, fadeIn:S.music.fadeIn, fadeOut:S.music.fadeOut, duck:S.music.duck} : null;
   o.vo = S.vo ? {vid:S.vo.vid, name:S.vo.name, in:S.vo.in, out:S.vo.out, offset:S.vo.offset, fadeIn:S.vo.fadeIn, fadeOut:S.vo.fadeOut} : null;

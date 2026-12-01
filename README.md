@@ -39,7 +39,8 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 - **Hız:** klip başına 0.1x – 5x (hazır butonlar, serbest kaydırıcı, zaman çizelgesinde hız menüsü); hedef süreye sığdırma; hız eğrileri (yavaş başla, yavaş bitir, ortası ağır, ortası hızlı); tüm kliplere uygulama. Süre hıza göre kısalır/uzar, ses perdesi korunur
 - **Kırpma:** klip başına üst/alt/sol/sağ kenarları kes (ör. alttaki bozuk kısım), tüm kliplere uygula; tek tıkla Shorts'a çevir (9:16 tam ekran, görünen kısmı sürükleyerek seç)
 - **Klip başına görünüm:** kırpma, yakınlaştırma, filtre ve renk seçili klibe ya da tüm kliplere uygulanır (Görüntü sekmesindeki seçim)
-- **Görüntü:** hazır filtreler (sinematik, vintage, siyah-beyaz, sıcak, soğuk, canlı, dramatik, mat) + güç ayarı, vinyet, parlaklık, kontrast, doygunluk, yakınlaştırma
+- **Düzeltme:** tek tuşla otomatik düzeltme, pozlama, parlak alanlar, gölgeler, beyazlar, siyahlar, sıcaklık, renk tonu, canlılık, netlik, berraklık, pus giderme, gürültü azaltma, döndürme, çevirme, ufuk düzeltme, önce/sonra karşılaştırma (WebGL2; Safari'de de çalışır)
+- **Görüntü:** 20 hazır filtre (sinematik, teal-orange, analog film, altın saat, neon gece, pastel, noir, rüya, Polaroid, moody…) + güç ayarı, vinyet, parlaklık, kontrast, doygunluk, yakınlaştırma
 - **Seslendirme:** geri sayımlı mikrofon kaydı, seviye göstergesi, dalga görünümü, kırpma, kaydırma, açılış/kapanış geçişi
 - **Ses iyileştirme:** uğultu temizleme, gürültü kapısı, EQ, kompresör, normalize, önce/sonra dinleme
 - **Arka plan müziği:** seviye, şarkıda başlangıç noktası, döngü, açılış/kapanış geçişi, konuşurken otomatik kısma
