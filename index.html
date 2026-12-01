@@ -282,6 +282,11 @@ label.chk input{width:16px;flex:0 0 auto}
 #countdown{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font:800 104px "Plus Jakarta Sans",system-ui;color:#fff;text-shadow:0 6px 24px rgba(0,0,0,.5);pointer-events:none;z-index:4}
 #recDot{position:absolute;top:24px;left:50%;transform:translateX(-50%);display:none;background:var(--danger);color:#fff;font-weight:700;font-size:12px;padding:5px 12px;border-radius:20px;z-index:4}
 
+#vu{position:absolute;right:4px;top:16px;bottom:16px;width:11px;padding:0;border:0;background:none;box-shadow:none;min-height:0;display:flex;gap:1px;cursor:pointer}
+#vu i{flex:1;position:relative;border-radius:2px;background:linear-gradient(0deg,#2fb67a 0%,#2fb67a 70%,#ffb020 90%,var(--danger) 100%);overflow:hidden}
+#vu i b{position:absolute;left:0;right:0;top:0;height:100%;background:var(--panel2)}
+#vu.clip{outline:2px solid var(--danger);outline-offset:1px;border-radius:3px}
+#outDlg label{margin-top:12px} #outDlg .opts3 button:disabled{opacity:.45}
 #exportBox{position:fixed;inset:0;background:rgba(23,26,33,.45);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;z-index:50}
 #exportBox.show{display:flex}
 #exportBox .card{width:min(440px,92vw);padding:20px;background:var(--panel);box-shadow:0 20px 50px rgba(23,26,33,.25)}
@@ -576,6 +581,7 @@ label.chk input{width:16px;flex:0 0 auto}
   <section class="panel" id="stage">
     <div id="canvasWrap">
       <canvas id="cv" width="1080" height="1920"></canvas>
+      <button id="vu" title="Ses seviyesi (sol · sağ). Kırmızı çerçeve: ses 0 dB'yi aştı. Tıklayınca sıfırlanır." aria-label="Ses seviyesi"><i><b></b></i><i><b></b></i></button>
       <div id="countdown"></div><div id="recDot">● KAYIT</div>
       <div id="empty">Video yükle, zaman çizelgesine eklensin.<br>Sonra yazı, filtre ve ses ekle.</div>
     </div>
@@ -1228,6 +1234,12 @@ label.chk input{width:16px;flex:0 0 auto}
 </div>
 <dialog id="keysDlg" aria-label="Klavye kısayolları"><h3>Klavye kısayolları</h3><dl><dt>Boşluk</dt><dd>Oynat / durdur</dd><dt>J · K · L</dt><dd>Geri sar · dur · oynat (yeniden basınca 2x, 4x; sarma sessizdir)</dd><dt>I · O</dt><dd>Klibin başını · sonunu buraya kes</dd><dt>S</dt><dd>Klibi böl</dd><dt>F</dt><dd>Kareyi dondur</dd><dt>M</dt><dd>İşaretçi koy / kaldır</dd><dt>← →</dt><dd>Bir kare (Shift ile 1 sn)</dd><dt>↑ ↓</dt><dd>Önceki / sonraki kesim ya da işaretçi</dd><dt>Alt + ← →</dt><dd>Klibi öne / arkaya al</dd><dt>Delete</dt><dd>Seçili öğeyi sil</dd><dt>Cmd/Ctrl + C · V</dt><dd>Klip ayarlarını kopyala · yapıştır</dd><dt>Cmd/Ctrl + Z</dt><dd>Geri al (Shift ile yinele)</dd><dt>Cmd/Ctrl + tekerlek</dt><dd>Çizelgeyi yakınlaştır</dd><dt>?</dt><dd>Bu liste</dd></dl><p class="hint">Düzelt sekmesinde Boşluk, S ve ← → çalışır.</p><button data-close>Kapat</button></dialog>
 <dialog id="pasteDlg" aria-label="Ayarları yapıştır"><h3>Ayarları yapıştır</h3><p class="hint" id="pasteInfo"></p><div id="pasteList"></div><div class="row"><button data-close>Vazgeç</button><button id="pasteGo" class="primary">Yapıştır</button></div></dialog>
+<dialog id="outDlg" aria-label="Dışa aktarma ayarları"><h3>Dışa aktar</h3>
+  <label>Çözünürlük</label><div class="opts opts3" data-o="res"><button data-k="1"><b>1080p</b></button><button data-k="2"><b>4K</b></button></div>
+  <label>Kare hızı</label><div class="opts opts3" data-o="fps"><button data-k="30"><b>30 fps</b></button><button data-k="60"><b>60 fps</b></button></div>
+  <label>Kalite</label><div class="opts opts3" data-o="q"><button data-k="s"><b>Küçük dosya</b></button><button data-k="n"><b>Normal</b></button><button data-k="h"><b>Yüksek</b></button></div>
+  <label>Ses düzeyi</label><div class="opts opts3" data-o="loud"><button data-k="yt"><b>YouTube (−14 LUFS)</b></button><button data-k="raw"><b>Olduğu gibi</b></button></div>
+  <p class="hint" id="outInfo"></p><div class="row"><button data-close>Vazgeç</button><button id="outGo" class="primary">Başlat</button></div></dialog>
 <div id="toast"></div>
 <div id="hiddenMedia"></div>
 
@@ -1235,6 +1247,7 @@ label.chk input{width:16px;flex:0 0 auto}
 (() => {
 const $ = id => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d');
+let exK = 1; // dışa aktarma ölçeği: 4K'da 2
 const FORMATS = {'9:16':[1080,1920],'4:5':[1080,1350],'1:1':[1080,1080],'16:9':[1920,1080]};
 
 const S = {
@@ -1242,7 +1255,7 @@ const S = {
   adj: null, efx: null, grade: null, transType:'none', transDur:1, transDir:'l', transZoom:'in',
   ofx:{grain:false, vhs:false, rgb:false, bars:false, prog:false, progPos:'top', progColor:'#ff2d55'}, music:null, filter:'none', filterAmt:1, vig:0,
   subs:{items:[], style:{preset:'karaoke', font:'Montserrat', size:76, color:'#ffffff', hl:'#ffd400', upper:true, words:4, x:0.5, y:0.72}},
-  fmt:'9:16', fit:'blur', blurAmt:0.6, bgDim:0.2, safe:'', bg:'#000000', zoom:1, bright:100, contrast:100, sat:100, master:1, voVol:1,
+  fmt:'9:16', fit:'blur', blurAmt:0.6, bgDim:0.2, safe:'', bg:'#000000', zoom:1, bright:100, contrast:100, sat:100, master:1, voVol:1, loud:'yt',
   duck:{on:true, lvl:0.25}, flags:[], beat:null,
   rank:{on:false, dir:'down', pos:'tl', color:'#2ee6a6', text:'#04140e'},
   sel:null, selText:null, t:0, playing:false, cur:0, exporting:null, pps:60
@@ -1348,12 +1361,21 @@ function tfOf(c, t){ if (!hasTf(c)) return null; const T = {}; for (const p of [
 
 // ---------- ses grafiği ----------
 let AC = null, masterGain, recDest, voGain;
+// Seviye göstergesi: ana çıkışın sol/sağ tepe değeri (-48..0 dB)
+let vuA = null; const vuB = new Float32Array(2048), vuV = [-99, -99];
+function vuInit(){ const sp = AC.createChannelSplitter(2), up = AC.createGain(); up.channelCount = 2; up.channelCountMode = 'explicit'; masterGain.connect(up); up.connect(sp);
+  vuA = [0, 1].map(c => { const a = AC.createAnalyser(); a.fftSize = 2048; sp.connect(a, c); return a; }); }
+function vuTick(){ if (!vuA) return; let clip = false;
+  vuA.forEach((a, c) => { a.getFloatTimeDomainData(vuB); let p = 0; for (let i = 0; i < vuB.length; i++){ const v = Math.abs(vuB[i]); if (v > p) p = v; } if (p > 1) clip = true;
+    const db = p > 0 ? 20*Math.log10(p) : -99, v = Math.max(db, vuV[c] - 1.2); if (Math.abs(v - vuV[c]) < 0.05 && v > -98) return; vuV[c] = Math.max(-99, v); $('vu').children[c].firstChild.style.height = clamp(-vuV[c]/48*100, 0, 100) + '%'; });
+  if (clip && S.playing) $('vu').classList.add('clip'); }
+$('vu').onclick = () => $('vu').classList.remove('clip');
 function ensureAudio(){
   if (!AC){
     AC = new (window.AudioContext || window.webkitAudioContext)();
     masterGain = AC.createGain(); masterGain.gain.value = S.master;
     recDest = AC.createMediaStreamDestination();
-    masterGain.connect(AC.destination); masterGain.connect(recDest);
+    masterGain.connect(AC.destination); masterGain.connect(recDest); vuInit();
     voGain = AC.createGain(); voGain.gain.value = S.voVol; voGain.connect(masterGain);
   }
   for (const c of S.clips) wireEl(c.el);
@@ -1425,15 +1447,15 @@ function makeThumb(m){
   }, {once:true});
 }
 // 12+ MP telefon fotoğrafları oynatmayı kastırmasın: uzun kenarı en çok 2560 piksel (dikey ve yatay 1080p için yeterli)
-function shrink(img){
-  const w = img.naturalWidth, h = img.naturalHeight, k = 2560/Math.max(w, h); if (k >= 1) return img;
+function shrink(img, max = 2560){
+  const w = img.naturalWidth, h = img.naturalHeight, k = max/Math.max(w, h); if (k >= 1) return img;
   const c = document.createElement('canvas'); c.width = Math.round(w*k); c.height = Math.round(h*k);
   const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height); return c;
 }
 async function loadMedia(blob, name, mid){
   if ((blob.type || '').startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i.test(name)){
     const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode().catch(() => { throw new Error('Dosya okunamadı'); });
-    const el = new PhotoEl(shrink(img)); el.addEventListener('seeked', draw);
+    const el = new PhotoEl(shrink(img)); if (el.img !== img) el.raw = img; el.addEventListener('seeked', draw);
     const tc = document.createElement('canvas'); tc.height = 54; tc.width = Math.max(1, Math.round(54 * img.naturalWidth / img.naturalHeight));
     tc.getContext('2d').drawImage(img, 0, 0, tc.width, tc.height);
     mid = mid || uid++;
@@ -1985,7 +2007,9 @@ function tick(){
   if (shut && !S.playing && !fixOn) shutTick();
   layTick();
   if (!recording && !fixOn) prepNext(); // Düzelt'te klibin konumunu değiştirmesin
-  draw(); if (S.exporting && S.exporting.direct) S.exporting.rec.frame(); scopeTick();
+  const xr = S.exporting && S.exporting.direct && S.exporting.rec;
+  if (!(xr && xr.state === 'inactive')) draw(); // kayıt bitti, dosya yazılıyor: boşuna çizip kodlayıcıyı yavaşlatma
+  if (xr) xr.frame(); scopeTick(); vuTick();
   requestAnimationFrame(tick);
 }
 
@@ -2066,7 +2090,7 @@ function draw(){
   if (fixOn && !S.exporting && !S.fullRes) return drawFix(); // kurgu önizlemesi gizli
   const [W,H] = FORMATS[S.fmt];
   // Önizleme: ekranda görünen piksel kadar çiz (küçültme bozulması olmasın). Dışa aktarma / PNG: tam çözünürlük.
-  let k = 1;
+  let k = exK;
   if (!S.exporting && !S.fullRes){
     const dispH = cv.clientHeight || H;
     k = Math.min(1, (dispH * (window.devicePixelRatio || 1)) / H);
@@ -2074,7 +2098,7 @@ function draw(){
   const pw = Math.round(W*k), ph = Math.round(H*k);
   if (cv.width !== pw || cv.height !== ph){ cv.width = pw; cv.height = ph; }
   ctx.setTransform(pw/W, 0, 0, ph/H, 0, 0);
-  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = k > 1 ? 'low' : 'high'; // 4K'da 'high' kare hızını düşürüyor
   ctx.filter = 'none';
   ctx.fillStyle = S.bg; ctx.fillRect(0,0,W,H);
   const c = S.clips[S.cur];
@@ -4554,11 +4578,72 @@ function pickMime(){
 // Doğrudan kodlayıcı: her kare tuvalden alınıp kodlanır, ses AudioWorklet ile toplanır. Arada captureStream ve MediaRecorder yok;
 // Chrome'da captureStream fotoğraf sırasında kare vermeyi kesebiliyor, videoda o bölüm donuk çıkıyordu.
 // MediaRecorder ile aynı düğmeler: state, start, pause, resume, stop, onstop, onerror.
+// ---------- çıktı ayarları ----------
+const OUT = {res: 1, fps: 30, q: 'n'}, OUT0 = {...OUT};
+const canOut = () => !startLagIsSafari() && !!window.VideoEncoder && !!window.AudioEncoder && !/[?&]eskikayit/.test(location.search);
+try { const o = JSON.parse(localStorage.getItem('kurgu-cikti') || '{}'); if (o.res === 1 || o.res === 2) OUT.res = o.res; if (o.fps === 30 || o.fps === 60) OUT.fps = o.fps; if (['s','n','h'].includes(o.q)) OUT.q = o.q; } catch(e){}
+if (!canOut()) Object.assign(OUT, OUT0);
+if (OUT.res === 2) OUT.fps = 30; // 4K 60 fps gerçek zamanda yetişmiyor (M2'de kareler tekrarlanıyor)
+const outV = () => Math.round((S.fmt === '16:9' ? 14e6 : 12e6)*({s: 0.5, n: 1, h: 1.7})[OUT.q]*(OUT.res === 2 ? 3 : 1)*(OUT.fps === 60 ? 1.4 : 1));
+const outA = () => OUT.q === 'h' ? 192000 : 160000;
+function outSync(){
+  const ok = canOut(), T = total(), [w, h] = FORMATS[S.fmt];
+  for (const g of $('outDlg').querySelectorAll('[data-o]')) for (const b of g.children){ const o = g.dataset.o, v = o === 'loud' ? S.loud : String(OUT[o]), on = v === b.dataset.k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.disabled = o !== 'loud' && !ok || b.dataset.k === '60' && OUT.res === 2; b.title = b.dataset.k === '60' && OUT.res === 2 ? '60 fps yalnız 1080p\'de' : ''; }
+  const mb = ok ? (outV() + outA())*T/8/1048576 : 0;
+  $('outInfo').textContent = `${w*OUT.res}×${h*OUT.res} · ${fmtT(T)}` + (ok ? ` · en çok yaklaşık ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB` : '') + (ok ? '' : ' · 4K, 60 fps ve kalite seçimi için Chrome\'da aç')
+    + (OUT.res === 2 ? ' · 4K, 1080p videoyu netleştirmez; yazı ve fotoğrafı keskinleştirir' : '') + (OUT.fps === 60 ? ' · 30 fps çekilmiş video 60 fps\'te daha akıcı olmaz' : '');
+}
+for (const g of $('outDlg').querySelectorAll('[data-o]')) for (const b of g.children) b.onclick = () => {
+  const o = g.dataset.o; if (o === 'loud'){ S.loud = b.dataset.k; captureNow(); } else { OUT[o] = o === 'q' ? b.dataset.k : +b.dataset.k; if (OUT.res === 2) OUT.fps = 30; try { localStorage.setItem('kurgu-cikti', JSON.stringify(OUT)); } catch(e){} } outSync(); };
+$('outGo').onclick = () => { $('outDlg').close(); startExport(); };
+// 4K: projedeki fotoğraflar dışa aktarma boyunca daha büyük kullanılır (bellek için en çok 24 tanesi), sonra geri alınır
+let bigP = [];
+function photosBig(){ const els = [...new Set([...editClips().map(c => c.el), ...S.texts.filter(x => x.kind === 'vid' && MEDIA[x.mid]).map(x => MEDIA[x.mid].el)])].filter(e => e.raw).slice(0, 24);
+  for (const el of els){ const im = shrink(el.raw, 3840); bigP.push({el, img: el.img, w: el.videoWidth, h: el.videoHeight}); el.img = im; el.videoWidth = im.naturalWidth || im.width; el.videoHeight = im.naturalHeight || im.height; } wpLast = []; }
+function exEnd(){ exK = 1; for (const p of bigP){ p.el.img = p.img; p.el.videoWidth = p.w; p.el.videoHeight = p.h; } if (bigP.length) wpLast = []; bigP = []; }
+// ---------- ses düzeyi: ITU-R BS.1770 (K ağırlık, kapılı) ölçüm, kazanç ve ileri bakan tepe sınırlayıcı ----------
+function loudWork(){
+  const biq = (x, b0, b1, b2, a1, a2) => { let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < x.length; i++){ const v = x[i], y = b0*v + b1*x1 + b2*x2 - a1*y1 - a2*y2; x2 = x1; x1 = v; y2 = y1; y1 = y; x[i] = y; } };
+  const K = (x, sr) => { const y = new Float64Array(x); let k = Math.tan(Math.PI*1681.974450955533/sr), Q = 0.7071752369554196, Vh = Math.pow(10, 3.999843853973347/20), Vb = Math.pow(Vh, 0.4996667741545416), a0 = 1 + k/Q + k*k;
+    biq(y, (Vh + Vb*k/Q + k*k)/a0, 2*(k*k - Vh)/a0, (Vh - Vb*k/Q + k*k)/a0, 2*(k*k - 1)/a0, (1 - k/Q + k*k)/a0);
+    k = Math.tan(Math.PI*38.13547087602444/sr); Q = 0.5003270373238773; a0 = 1 + k/Q + k*k; biq(y, 1, -2, 1, 2*(k*k - 1)/a0, (1 - k/Q + k*k)/a0); return y; };
+  const lufs = (L, R, sr) => { const h = Math.round(sr/10), n = Math.floor(L.length/h), e = new Float64Array(n); for (const x of [L, R]){ const y = K(x, sr); for (let i = 0; i < n; i++){ let s = 0; for (let j = i*h, z = j + h; j < z; j++) s += y[j]*y[j]; e[i] += s/h; } }
+    const B = []; for (let i = 0; i + 4 <= n; i++) B.push((e[i] + e[i+1] + e[i+2] + e[i+3])/4); const lv = m => -0.691 + 10*Math.log10(m), av = a => a.reduce((s, v) => s + v, 0)/a.length;
+    let a = B.filter(m => m > 0 && lv(m) > -70); if (!a.length) return -Infinity; const g = lv(av(a)) - 10; a = a.filter(m => lv(m) > g); return lv(av(a)); };
+  // örnekler arası tepe için 4 kat ara değer (pencereli sinc)
+  const T = 16, C = [1, 2, 3].map(p => { const c = []; for (let k = 0; k < T; k++){ const t = k - T/2 + 1 - p/4; c.push(Math.sin(Math.PI*t)/(Math.PI*t)*(0.5 + 0.5*Math.cos(Math.PI*t/(T/2 + 0.5)))); } return c; });
+  const peaks = (L, R, th) => { const n = L.length, o = new Float32Array(n); for (const x of [L, R]) for (let i = 0; i < n; i++){ let m = Math.abs(x[i]); if (m > th && i >= T && i < n - T) for (const c of C){ let s = 0; for (let k = 0; k < T; k++) s += c[k]*x[i + k - T/2 + 1]; s = Math.abs(s); if (s > m) m = s; } if (m > o[i]) o[i] = m; } return o; };
+  const limit = (L, R, pk, g, top, sr) => { const n = L.length, w = Math.round(sr*0.004), rel = 1 - Math.exp(-1/(sr*0.12)), q = new Int32Array(n), need = new Float32Array(n); let h = 0, t = 0;
+    for (let i = 0; i < n + w; i++){ if (i < n){ const v = pk[i]*g; while (t > h && pk[q[t-1]]*g <= v) t--; q[t++] = i; } const c = i - w; if (c >= 0){ while (q[h] < c - w) h++; const m = pk[q[h]]*g; need[c] = m > top ? top/m : 1; } }
+    const oL = new Float32Array(n), oR = new Float32Array(n); const W = w + 1, e0 = n ? need[0] : 1, ring = new Float64Array(W).fill(e0); let e = e0, s = e0*W, pos = 0; // en küçük kazanç penceresi + ortalama: tepe gelmeden yumuşak iniş
+    const G = new Float32Array(n); for (let i = 0; i < n; i++){ e = need[i] < e ? need[i] : e + (need[i] - e)*rel; s += e - ring[pos]; ring[pos] = e; pos = (pos + 1) % W; G[i] = s/W; }
+    for (let i = 0; i < n; i++){ const k = g*Math.min(1, G[Math.min(n - 1, i + (w >> 1))]); oL[i] = L[i]*k; oR[i] = R[i]*k; } return [oL, oR]; };
+  onmessage = ({data: {L, R, sr}}) => { const a = lufs(L, R, sr), top = Math.pow(10, -1.5/20); if (!(a > -60)) return postMessage({L, R, a: null}, [L.buffer, R.buffer]);
+    let g = Math.pow(10, Math.min(24, -14 - a)/20), o = null, b = a; const pk = peaks(L, R, 0.5*top/g); for (let k = 0; k < 8; k++){ o = limit(L, R, pk, g, top, sr); b = lufs(o[0], o[1], sr); const d = -14 - b; if (Math.abs(d) < 0.1 || g >= 15.8 && d > 0) break; g = Math.min(15.8, g*Math.pow(10, d/20)); }
+    postMessage({L: o[0], R: o[1], a, b}, [o[0].buffer, o[1].buffer]); };
+}
+async function loudFix(L, R, sr){
+  const u = URL.createObjectURL(new Blob(['(' + loudWork + ')()'], {type: 'text/javascript'})), w = new Worker(u), tr = v => v.toFixed(1).replace('.', ',').replace('-', '−');
+  try { const o = await new Promise((ok, no) => { w.onmessage = e => ok(e.data); w.onerror = e => no(new Error(e.message || 'ses işlenemedi')); w.postMessage({L, R, sr}, [L.buffer, R.buffer]); });
+    o.msg = o.a == null ? 'ses yok ya da çok kısık, düzey değiştirilmedi' : `ses ${tr(o.a)} → ${tr(o.b)} LUFS`; return o; } finally { w.terminate(); URL.revokeObjectURL(u); }
+}
+// hazır MP4'ün görüntüsünü kopyalar, sesini ayarlayıp yeniden kodlar (Safari yolu)
+async function loudMp4(blob){
+  const input = new MB.Input({formats: MB.ALL_FORMATS, source: new MB.BlobSource(blob)}), vt = await input.getPrimaryVideoTrack(), at = await input.getPrimaryAudioTrack(); if (!at) return {blob, msg: 'ses yok'};
+  const sr = at.sampleRate, N = Math.ceil(await at.computeDuration()*sr), L = new Float32Array(N), R = new Float32Array(N);
+  for await (const q of new MB.AudioSampleSink(at).samples()){ const p = Math.round(q.timestamp*sr), n = q.numberOfFrames; [L, R].forEach((x, c) => { const b = new Float32Array(n); q.copyTo(b, {planeIndex: Math.min(c, q.numberOfChannels - 1), format: 'f32-planar'}); const s = Math.max(0, -p), z = Math.min(n, N - p); if (z > s) x.set(b.subarray(s, z), p + s); }); q.close(); }
+  const o = await loudFix(L, R, sr); if (o.a == null) return {blob, msg: o.msg};
+  const out = new MB.Output({format: new MB.Mp4OutputFormat({fastStart: 'in-memory'}), target: new MB.BufferTarget()}), vs = new MB.EncodedVideoPacketSource(vt.codec), as = new MB.AudioSampleSource({codec: 'aac', bitrate: 160000});
+  out.addVideoTrack(vs, {frameRate: 30}); out.addAudioTrack(as); await out.start(); const cfg = await vt.getDecoderConfig(); let first = true;
+  const V = (async () => { for await (const k of new MB.EncodedPacketSink(vt).packets()){ await vs.add(k, first ? {decoderConfig: cfg} : undefined); first = false; } vs.close(); })();
+  const A = (async () => { for (let i = 0; i < N; i += 4096){ const n = Math.min(4096, N - i), d = new Float32Array(n*2); d.set(o.L.subarray(i, i + n), 0); d.set(o.R.subarray(i, i + n), n); const q = new MB.AudioSample({data: d, format: 'f32-planar', numberOfChannels: 2, sampleRate: sr, timestamp: i/sr}); try { await as.add(q); } finally { q.close(); } } as.close(); })();
+  await Promise.all([V, A]); await out.finalize(); return {blob: new Blob([out.target.buffer], {type: 'video/mp4'}), msg: o.msg};
+}
 class DirectRec {
   static async make(){
     if (startLagIsSafari()) return null; // Safari'de tuvali her karede kodlayıcıya vermek kare hızını düşürüyor; oradaki eski yol doğru çalışıyor
     if (!window.VideoEncoder || !window.AudioEncoder || !AC.audioWorklet) return null;
-    await loadMB(); if (!(await MB.canEncodeAudio('aac', {numberOfChannels: 2, sampleRate: AC.sampleRate, bitrate: 160000})) || !(await MB.canEncodeVideo('avc', {width: cv.width, height: cv.height, bitrate: 10e6}))) return null;
+    await loadMB(); if (!(await MB.canEncodeAudio('aac', {numberOfChannels: 2, sampleRate: AC.sampleRate, bitrate: outA()})) || !(await MB.canEncodeVideo('avc', {width: cv.width, height: cv.height, bitrate: outV()}))) return null;
     if (!AC._cap){ const u = URL.createObjectURL(new Blob([`registerProcessor('kurgu-kayit', class extends AudioWorkletProcessor {
       constructor(){ super(); this.n = 0; this.b = [new Float32Array(1024), new Float32Array(1024)]; }
       process(i){ const q = i[0]; if (!this.n) this.t = currentTime; for (let c = 0; c < 2; c++){ const s = q && (q[c] || q[0]); if (s) this.b[c].set(s, this.n); else this.b[c].fill(0, this.n, this.n + 128); }
@@ -4569,16 +4654,16 @@ class DirectRec {
   // Donanım kodlayıcısı tarayıcı açıldıktan sonra ilk kullanımda birkaç kareden sonra ~5 sn durabiliyor (videonun başındaki donmanın nedeni).
   // Kayıttan önce deneme kareleri kodlatıp hepsinin çıkmasını bekle.
   static async warm(){
-    const out = new MB.Output({format: new MB.Mp4OutputFormat({fastStart: 'in-memory'}), target: new MB.BufferTarget()}), vs = new MB.CanvasSource(cv, {codec: 'avc', bitrate: 12e6, keyFrameInterval: 2, latencyMode: 'realtime'});
-    out.addVideoTrack(vs, {frameRate: 30}); await out.start(); const end = Promise.resolve().then(async () => {
-      const ps = []; for (let i = 0; i < 12; i++){ ps.push(vs.add(i/30, 1/30)); ps[i].catch(() => {}); await new Promise(r => setTimeout(r, 33)); } await Promise.all(ps); vs.close(); await out.finalize(); });
+    const out = new MB.Output({format: new MB.Mp4OutputFormat({fastStart: 'in-memory'}), target: new MB.BufferTarget()}), vs = new MB.CanvasSource(cv, {codec: 'avc', bitrate: outV(), keyFrameInterval: 2, latencyMode: 'realtime'});
+    out.addVideoTrack(vs, {frameRate: OUT.fps}); await out.start(); const end = Promise.resolve().then(async () => {
+      const ps = []; for (let i = 0; i < 12; i++){ ps.push(vs.add(i/OUT.fps, 1/OUT.fps)); ps[i].catch(() => {}); await new Promise(r => setTimeout(r, 33)); } await Promise.all(ps); vs.close(); await out.finalize(); });
     end.catch(() => {}); try { await Promise.race([end, new Promise((_, no) => setTimeout(() => no(new Error('kodlayıcı 20 sn içinde hazır olmadı')), 20000))]); } catch(e){ out.cancel().catch(() => {}); throw e; }
   }
   async init(){
-    this.state = 'inactive'; this.segs = []; this.last = -1; this.pend = 0; this.drop = 0; this.apos = 0; this.sr = AC.sampleRate; this.q = Promise.resolve();
+    this.state = 'inactive'; this.segs = []; this.last = -1; this.pend = 0; this.drop = 0; this.rep = 0; this.apos = 0; this.sr = AC.sampleRate; this.q = Promise.resolve();
     this.out = new MB.Output({format: new MB.Mp4OutputFormat({fastStart: 'in-memory'}), target: new MB.BufferTarget()});
-    const big = S.fmt === '16:9'; this.vs = new MB.CanvasSource(cv, {codec: 'avc', bitrate: big ? 14e6 : 12e6, keyFrameInterval: 2, latencyMode: 'realtime'});
-    this.as = new MB.AudioSampleSource({codec: 'aac', bitrate: 160000}); this.out.addVideoTrack(this.vs, {frameRate: 30}); this.out.addAudioTrack(this.as); await this.out.start();
+    this.fps = OUT.fps; this.pcm = S.loud === 'yt' ? [] : null; this.vs = new MB.CanvasSource(cv, {codec: 'avc', bitrate: outV(), keyFrameInterval: 2, latencyMode: 'realtime'});
+    this.as = new MB.AudioSampleSource({codec: 'aac', bitrate: outA()}); this.out.addVideoTrack(this.vs, {frameRate: this.fps}); this.out.addAudioTrack(this.as); await this.out.start();
     this.node = new AudioWorkletNode(AC, 'kurgu-kayit', {numberOfInputs: 1, numberOfOutputs: 1, channelCount: 2, channelCountMode: 'explicit'}); this.zero = AC.createGain(); this.zero.gain.value = 0;
     masterGain.connect(this.node); this.node.connect(this.zero); this.zero.connect(AC.destination); this.node.port.onmessage = e => this.audio(e.data);
   }
@@ -4587,9 +4672,10 @@ class DirectRec {
   resume(){ if (this.state !== 'paused') return; this.state = 'recording'; const p = this.segs[this.segs.length - 1]; this.segs.push({a: AC.currentTime, b: Infinity, off: p ? p.off + p.b - p.a : 0}); }
   pause(){ if (this.state !== 'recording') return; this.segs[this.segs.length - 1].b = AC.currentTime; this.state = 'paused'; }
   frame(){ // draw() sonrası çağrılır; kayıt saatinde sırası gelen kare yuvalarını doldurur
-    if (this.state !== 'recording' || this.dead) return; const g = this.segs[this.segs.length - 1], n = Math.floor((g.off + AC.currentTime - g.a)*30 + 1e-6);
-    if (n <= this.last) return; if (this.pend > 24){ this.drop += n - this.last; this.last = n; return; } // kodlayıcı yetişemiyorsa bellek dolmasın
-    const from = Math.max(this.last + 1, n - 8); for (let i = from; i <= n; i++){ this.pend++; this.vs.add(i/30, 1/30).then(() => this.pend--, e => { this.pend--; this.fail(e); }); } this.last = n;
+    if (this.state !== 'recording' || this.dead) return; const F = this.fps, g = this.segs[this.segs.length - 1], x = (g.off + AC.currentTime - g.a)*F, d = x - this.last; let n = Math.floor(x + 1e-6);
+    if (F === 60 && d > 0.4 && d < 1.8) n = this.last + 1; // ekran da 60 Hz: küçük saat oynaması kareyi çiftlemesin ya da atlatmasın
+    if (n <= this.last) return; if (this.pend > (F === 60 ? 48 : 24)){ this.drop += n - this.last; this.last = n; return; } // kodlayıcı yetişemiyorsa bellek dolmasın
+    const from = Math.max(this.last + 1, n - 8); this.rep += n - from; for (let i = from; i <= n; i++){ this.pend++; this.vs.add(i/F, 1/F).then(() => this.pend--, e => { this.pend--; this.fail(e); }); } this.last = n;
   }
   audio({t, b}){
     const d = b[0].length/this.sr; for (const g of this.segs){ const a = Math.max(t, g.a), z = Math.min(t + d, g.b); if (z - a < 1e-6) continue;
@@ -4597,18 +4683,28 @@ class DirectRec {
       if (pos > this.apos){ this.put(new Float32Array((pos - this.apos)*2), pos - this.apos); } else if (pos < this.apos) skip = this.apos - pos;
       if (n <= skip) continue; const m = n - skip, o = new Float32Array(m*2); o.set(b[0].subarray(i0 + skip, i0 + n), 0); o.set(b[1].subarray(i0 + skip, i0 + n), m); this.put(o, m); }
   }
-  put(data, n){ if (this.dead || n < 1) return; const ts = this.apos/this.sr; this.apos += n; this.q = this.q.then(async () => { const q = new MB.AudioSample({data, format: 'f32-planar', numberOfChannels: 2, sampleRate: this.sr, timestamp: ts}); try { await this.as.add(q); } finally { q.close(); } }).catch(e => this.fail(e)); }
+  put(data, n){ if (this.dead || n < 1) return; const ts = this.apos/this.sr; this.apos += n; if (this.pcm){ this.pcm.push({data, n}); return; } this.q = this.q.then(async () => { const q = new MB.AudioSample({data, format: 'f32-planar', numberOfChannels: 2, sampleRate: this.sr, timestamp: ts}); try { await this.as.add(q); } finally { q.close(); } }).catch(e => this.fail(e)); }
+  // kayıt bitti: bütün ses birlikte ölçülür, -14 LUFS'a getirilir, sonra kodlanır
+  async level(){
+    const N = this.apos, L = new Float32Array(N), R = new Float32Array(N); let p = 0; for (const {data, n} of this.pcm){ L.set(data.subarray(0, n), p); R.set(data.subarray(n), p); p += n; } this.pcm = null;
+    $('exMsg').textContent = 'Ses düzeyi ayarlanıyor…'; const o = await loudFix(L, R, this.sr); this.lv = o.msg;
+    for (let i = 0; i < N; i += 4096){ const n = Math.min(4096, N - i), d = new Float32Array(n*2); d.set(o.L.subarray(i, i + n), 0); d.set(o.R.subarray(i, i + n), n); await this.add(d, n, i); }
+  }
+  async add(data, n, at){ const q = new MB.AudioSample({data, format: 'f32-planar', numberOfChannels: 2, sampleRate: this.sr, timestamp: at/this.sr}); try { await this.as.add(q); } catch(e){ this.fail(e); } finally { q.close(); } }
   async stop(){
     if (this.state === 'inactive') return; this.pause(); this.state = 'inactive'; await new Promise(r => setTimeout(r, 120)); // worklet'te kalan ses gelsin
     this.node.port.onmessage = null; try { masterGain.disconnect(this.node); } catch(e){} this.node.disconnect(); this.zero.disconnect();
-    try { const ex = S.exporting; if (this.dead || ex && ex.cancelled || this.last < 0){ await this.out.cancel(); } else { await this.q; for (let k = 0; k < 400 && this.pend; k++) await new Promise(r => setTimeout(r, 25)); this.vs.close(); this.as.close(); await this.out.finalize(); this.blob = new Blob([this.out.target.buffer], {type: 'video/mp4'}); } } catch(e){ this.err = e; console.error(e); }
+    try { const ex = S.exporting; if (this.dead || ex && ex.cancelled || this.last < 0){ await this.out.cancel(); } else { if (this.pcm) await this.level(); await this.q; for (let k = 0; k < 400 && this.pend; k++) await new Promise(r => setTimeout(r, 25)); this.vs.close(); this.as.close(); await this.out.finalize(); this.blob = new Blob([this.out.target.buffer], {type: 'video/mp4'}); } } catch(e){ this.err = e; console.error(e); }
     this.onstop && this.onstop();
   }
 }
 let exPrep = false;
-$('btnExport').onclick = async () => {
+$('btnExport').onclick = () => {
   if (S.exporting || exPrep || !editClips().length) return;
-  setFix(false);
+  setFix(false); stop(); ensureAudio(); outSync(); $('outDlg').showModal(); $('outGo').focus();
+};
+async function startExport(){
+  if (S.exporting || exPrep || !editClips().length) return;
   if (auxList().length){ exPrep = true; stop(); seek(0); toast('Sesler hazırlanıyor…'); try { await auxReady(); } finally { exPrep = false; } }
   if (S.clips.some(c => c.el.missing)) return toast('Okunamayan klip var; önce onu sil ya da sayfayı yenile');
   const mm = pickMime();
@@ -4616,14 +4712,16 @@ $('btnExport').onclick = async () => {
   // ses motoru çalışmadan kayıt başlarsa ilk kare uzar (videonun başı donuk görünür)
   exPrep = true; for (let k = 0; k < 30 && AC.state !== 'running'; k++){ AC.resume().catch(() => {}); await new Promise(r => setTimeout(r, 50)); }
   // tuval dışa aktarma boyuna gelsin, kodlayıcı o boyla kurulsun
-  let rec = null, direct = false; const [EW, EH] = FORMATS[S.fmt]; cv.width = EW; cv.height = EH;
+  let rec = null, direct = false; const [EW, EH] = FORMATS[S.fmt]; exK = OUT.res; cv.width = EW*exK; cv.height = EH*exK; const loud = S.loud === 'yt';
   $('exMsg').textContent = 'Video kodlayıcı hazırlanıyor… Tarayıcı yeni açıldıysa birkaç saniye sürebilir.'; $('exDl').style.display = 'none'; $('exCancel').textContent = 'İptal'; $('exBar').style.width = '0'; exBox(true);
+  await new Promise(r => setTimeout(r, 30)); if (exK > 1) photosBig();
   S.fullRes = true; draw(); if (!/[?&]eskikayit/.test(location.search)) try { rec = await DirectRec.make(); direct = !!rec; } catch(e){ console.warn('Doğrudan kayıt kurulamadı:', e); }
   S.fullRes = false; exPrep = false;
-  if (!$('exportBox').classList.contains('show')){ if (rec){ rec.start(); rec.stop(); } draw(); return; } // hazırlanırken iptal edildi
+  let low = ''; if (!rec && (exK > 1 || OUT.fps > 30)){ low = ' · bu ayar kurulamadı, 1080p 30 fps kaydedildi'; exEnd(); cv.width = EW; cv.height = EH; }
+  if (!$('exportBox').classList.contains('show')){ exEnd(); if (rec){ rec.start(); rec.stop(); } draw(); return; } // hazırlanırken iptal edildi
   const chunks = [];
   if (!rec){ // eski yol: kodlayıcısı olmayan tarayıcı ya da internet yok
-    if (!mm){ exBox(false); return toast('Bu tarayıcı video kaydını desteklemiyor'); }
+    if (!mm){ exEnd(); exBox(false); return toast('Bu tarayıcı video kaydını desteklemiyor'); }
     const stream = cv.captureStream(30); recDest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
     rec = new MediaRecorder(stream, {mimeType: mm.m, videoBitsPerSecond: S.fmt === '16:9' ? 20_000_000 : 16_000_000});
     rec.ondataavailable = e => e.data.size && chunks.push(e.data);
@@ -4631,13 +4729,13 @@ $('btnExport').onclick = async () => {
   S.exporting = {rec, chunks, direct, ext: direct ? 'mp4' : mm.ext, cancelled: false, pre: true, held: true};
   rec.onerror = e => { const x = S.exporting; if (!x) return; x.err = (e.error && e.error.message) || 'kayıt hatası'; stop(); if (rec.state !== 'inactive') rec.stop(); };
   rec.onstop = async () => {
-    const ex = S.exporting; S.exporting = null;
+    const ex = S.exporting; S.exporting = null; exEnd();
     if (ex.cancelled){ exBox(false); return; }
     if (direct && !ex.err && !rec.blob) ex.err = rec.err && rec.err.message || 'tarayıcı görüntü vermedi';
     if (ex.err || !direct && !chunks.length){ $('exMsg').textContent = 'Kayıt yapılamadı: ' + (ex.err || 'tarayıcı görüntü vermedi') + '. Yeniden dene.'; $('exCancel').textContent = 'Kapat'; return; }
     const raw = direct ? rec.blob : new Blob(chunks, {type: mm.m.split(';')[0]});
     const stamp = new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
-    let blob = raw, ext = direct ? 'mp4' : mm.ext, note = direct ? 'WhatsApp / Instagram uyumlu' + (rec.drop > 5 ? ` · bilgisayar yetişemedi, ${rec.drop} kare atlandı` : '') : '';
+    let blob = raw, ext = direct ? 'mp4' : mm.ext, note = direct ? 'WhatsApp / Instagram uyumlu' + (rec.lv ? ' · ' + rec.lv : '') + (rec.drop + rec.rep > 5 + rec.last*0.03 ? ` · bilgisayar yetişemedi: karelerin %${Math.round((rec.drop + rec.rep)/(rec.last + 1)*100)} kadarı tekrarlandı, daha düşük çözünürlük ya da kare hızı dene` : '') : '';
     if (!direct){
     // Tarayıcı kaydı parçalı / değişken kare hızlı olur; WhatsApp, Instagram gibi uygulamalar
     // açamayabilir. Standart MP4'e çevir (H.264 + AAC, 30 fps sabit, moov başta).
@@ -4649,7 +4747,8 @@ $('btnExport').onclick = async () => {
       };
       try { blob = await toStandardMp4(raw, prog); }
       catch(e){ console.warn('MP4 dönüştürme, ikinci deneme:', e); await new Promise(r => setTimeout(r, 800)); blob = await toStandardMp4(raw, prog); } // geçici bellek ya da ağ hatası
-      ext = 'mp4'; note = 'WhatsApp / Instagram uyumlu';
+      ext = 'mp4'; note = 'WhatsApp / Instagram uyumlu' + low;
+      if (loud){ $('exMsg').textContent = 'Ses düzeyi ayarlanıyor…'; try { const l = await loudMp4(blob); blob = l.blob; note += ' · ' + l.msg; } catch(e){ console.warn('Ses düzeyi:', e); note += ' · ses düzeyi ayarlanamadı, olduğu gibi bırakıldı'; } }
     } catch(e){
       console.warn('MP4 dönüştürme başarısız:', e);
       note = 'çevrilemedi (' + String(e && e.message || e).slice(0, 80) + '), ham kayıt: başında kısa donma olabilir, bazı uygulamalar açmayabilir';
@@ -4669,7 +4768,7 @@ $('btnExport').onclick = async () => {
   for (const c of S.clips.filter(c => c.el.isPhoto).slice(0, 5)) warmPhoto(c.el);
   rec.start(250); // ilk yarım saniye ısınmadır (ex.pre); dönüştürürken atılır
   setTimeout(() => { if (S.exporting && S.exporting.rec === rec && !S.exporting.cancelled) play(); }, 700);
-};
+}
 // Mediabunny (MPL-2.0) ile standart MP4: https://mediabunny.dev
 // inert: kutu açıkken arkadaki alanlar klavyeyle de değiştirilemez
 function exBox(on){ $('exportBox').classList.toggle('show', on); $('app').inert = on; if (on) $('exCancel').focus({preventScroll: true}); }
@@ -5457,7 +5556,7 @@ const store = (() => {
 
 // ---------- proje durumu: kaydet / geri yükle / geri al ----------
 const LK = ['efx','adj','grade','filter','filterAmt','vig','bright','contrast','sat','zoom'];
-const LOOK = ['flags','beat','ofx','efx','adj','grade','filter','filterAmt','vig','transType','transDur','transDir','transZoom','fmt','fit','blurAmt','bgDim','safe','bg','zoom','bright','contrast','sat','master','voVol'];
+const LOOK = ['flags','beat','ofx','efx','adj','grade','filter','filterAmt','vig','transType','transDur','transDir','transZoom','fmt','fit','blurAmt','bgDim','safe','bg','zoom','bright','contrast','sat','master','voVol','loud'];
 const lost = {music: null, vo: null}; // geri yüklenemeyen ses: yenisi eklenene kadar kayıtta kalsın
 function snapshot(){
   const o = {v:1};
@@ -5494,6 +5593,7 @@ function applySnap(json){
   applying = true;
   const o = JSON.parse(json);
   for (const k of LOOK) if (k in o) S[k] = o[k];
+  if (!('loud' in o)) S.loud = 'raw'; // eski proje: sesi değişmesin
   if (o.duck) S.duck = {...o.duck};
   stop();
   const load = l => l.map(sc => {
