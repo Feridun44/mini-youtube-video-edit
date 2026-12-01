@@ -50,6 +50,7 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 - **Dışa aktarma:** 1080×1920 standart MP4 (H.264 High + AAC, sabit 30 fps) — WhatsApp ve Instagram'da sorunsuz açılır; tek kare PNG
 
 - **Otomatik kayıt:** videolar, yazılar, ses ve ayarlar tarayıcıda (IndexedDB) saklanır; sayfa yenilense de kaldığın yerden devam edersin. "Sıfırla" hepsini siler.
+- **Değişiklik çubuğu:** en üstte seçili klibe ve videoya yapılan her değişiklik etiket olarak görünür; gruplara göre süzülür, tıklayınca ayarı açar, × ile tek tek kaldırılır
 - **Geri al / yinele:** Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z ya da üst çubuktaki ↶ ↷
 
 ## Notlar

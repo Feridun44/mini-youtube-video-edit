@@ -61,6 +61,29 @@ header{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var
 .logo{font-weight:800;font-size:15px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px;margin-right:auto}
 .logo:before{content:"";width:10px;height:10px;border-radius:50%;background:var(--danger);box-shadow:0 0 0 3px #fde4e5}
 .logo span{color:var(--muted);font-weight:600}
+/* Değişiklik çubuğu: açıkken yerini üst boşluklardan alır, önizleme küçülmez */
+#chg{display:flex;align-items:center;gap:12px;height:32px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+#chgTabs{display:flex;gap:2px;flex:none}
+#chg button{min-height:24px;padding:0 8px;font-size:12px;line-height:1;white-space:nowrap;box-shadow:none}
+#chgTabs button{background:transparent;border-color:transparent;color:var(--muted)}
+#chgTabs button.on{background:var(--accSoft);color:var(--acc2)}
+#chgTabs button span{font-variant-numeric:tabular-nums;font-weight:500}
+#chgList{display:flex;align-items:center;gap:6px;overflow-x:auto;min-width:0;flex:1;height:100%;padding:0 3px;scrollbar-width:none;
+  -webkit-mask:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+#chgList::-webkit-scrollbar{display:none}
+#chgList:after{content:"";flex:0 0 24px}
+#chgList>b{flex:none;font-size:12px;color:var(--muted);font-weight:600}
+#chgList>b:not(:first-child){margin-left:8px}
+.chip{display:inline-flex;flex:none;border:1px solid var(--line2);border-radius:99px;background:var(--panel2);overflow:hidden}
+.chip:focus-within{border-color:var(--acc)}
+#chg .chip button{border:0;border-radius:0;background:transparent;min-height:22px}
+#chg .chip button:hover{background:var(--accSoft)}
+#chg .chip .del{padding:0 8px 0 4px;color:var(--muted)}
+#chg .chip .del:hover{background:#fff4f4;color:var(--danger)}
+#chg .chip button:focus-visible{outline-offset:-2px}
+.chip.own{border-color:var(--acc);background:var(--accSoft)}
+.chgHit{animation:chgHit 1.4s ease-out}
+@keyframes chgHit{0%,40%{box-shadow:0 0 0 3px var(--acc)}100%{box-shadow:0 0 0 3px transparent}}
 #saveState{color:var(--muted);font-size:12px;margin-right:6px}
 #btnUndo,#btnRedo{min-width:36px;font-size:16px;padding:4px 8px}
 #info{flex:1;text-align:center;color:var(--muted);font-size:12px}
@@ -212,6 +235,10 @@ label.chk input{width:16px;flex:0 0 auto}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#171a21;color:#fff;padding:9px 16px;border-radius:999px;font-weight:600;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60;box-shadow:0 6px 20px rgba(23,26,33,.25)}
 #toast.show{opacity:1}
 #hiddenMedia{position:fixed;left:-10px;top:-10px;width:2px;height:2px;overflow:hidden;opacity:0;pointer-events:none}
+@media (min-width:981px){
+  .chgOn header{padding-top:2px;padding-bottom:2px}
+  .chgOn main{padding-top:4px;padding-bottom:4px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
 @media (max-width:980px){
@@ -225,6 +252,11 @@ label.chk input{width:16px;flex:0 0 auto}
   #info{order:3;flex-basis:100%;text-align:left}
   #tlScroll,#tlbar{padding-left:16px;padding-right:16px}
 }
+@media (max-width:980px){
+  #chg{flex-direction:column;align-items:stretch;height:auto;gap:4px;padding:6px 16px}
+  #chgTabs{overflow-x:auto} #chgList{flex:none;height:44px}
+  #chg button,#chg .chip button{min-height:38px;padding:0 12px}
+}
 @media (max-width:520px){
   #transport{grid-template-columns:1fr auto}
   #tTime{grid-column:1/-1;text-align:center}
@@ -235,6 +267,7 @@ label.chk input{width:16px;flex:0 0 auto}
 </head>
 <body>
 <div id="app">
+<div id="topbar">
 <header>
   <div class="logo">Kurgu<span>Masası</span></div>
   <div id="info" hidden>0 klip · 0:00 · 1080×1920</div>
@@ -244,6 +277,11 @@ label.chk input{width:16px;flex:0 0 auto}
   <button id="btnReset" class="ghost" title="Her şeyi temizle">Sıfırla</button>
   <button id="btnExport" class="primary" disabled>⤓ Dışa aktar</button>
 </header>
+<div id="chg" role="region" aria-label="Yapılan değişiklikler" hidden>
+  <div id="chgTabs" role="group" aria-label="Değişiklikleri süz"></div>
+  <div id="chgList"></div>
+</div>
+</div>
 
 <main>
   <!-- SOL PANEL -->
@@ -3714,6 +3752,116 @@ $('exCancel').onclick = () => {
   if (S.exporting){ S.exporting.cancelled = true; stop(); S.exporting.rec.stop(); toast('Dışa aktarma iptal'); }
   else $('exportBox').classList.remove('show');
 };
+
+// ---------- değişiklik çubuğu: varsayılandan farklı her ayar bir etiket ----------
+const chgBtn = (box, attr, v) => $(box).querySelector(`[data-${attr}="${v}"] b`)?.textContent || v;
+const chgSgn = n => (n > 0 ? '+' : '−') + Math.abs(n), chgPct = v => '%' + Math.round(v*100);
+// etiket: g grup, t yazı, p sekme, el hedef alan, x varsayılana döndürür (yoksa × çıkmaz), own klibe özel
+function changes(){
+  const out = [], c = cropClip(); if (!S.clips.length) return out;
+  const add = (g, k, t, p, el, x, own) => out.push({g, k, t, p, el, x, own: !!own});
+  if (c){
+    const L = lookOf(c), ph = !!c.el.isPhoto, set = v => c.look = {...(c.look || {}), ...v};
+    const own = k => !!c.look && k in c.look && JSON.stringify(c.look[k]) !== JSON.stringify(S[k]);
+    const ownIn = (k, i) => !!c.look && k in c.look && (c.look[k]?.[i] || 0) !== (S[k]?.[i] || 0);
+    if (L.filter !== 'none') add('clip', 'filter', chgBtn('fxPreset', 'f', L.filter) + (L.filterAmt < 1 ? ' ' + chgPct(L.filterAmt) : ''), 'pLook', 'fxPreset', () => set({filter: 'none', filterAmt: 1}), own('filter') || own('filterAmt'));
+    for (const [k, n] of ADJ){ const v = L.adj?.[k] || 0; if (v) add('clip', 'adj.' + k, n.replace(/ \(.*/, '') + ' ' + chgSgn(v), 'pLook', 'adj_' + k, () => set({adj: {...L.adj, [k]: 0}}), ownIn('adj', k)); }
+    for (const [k, n] of [['bright', 'Parlaklık'], ['contrast', 'Kontrast'], ['sat', 'Doygunluk']]) if (L[k] !== 100) add('clip', k, n + ' ' + chgSgn(L[k] - 100), 'pLook', k, () => set({[k]: 100}), own(k));
+    if (L.vig > 0) add('clip', 'vig', 'Vinyet ' + chgPct(L.vig), 'pLook', 'vig', () => set({vig: 0}), own('vig'));
+    for (const [, l] of EFX) for (const [k, n] of l) if (L.efx?.[k] > 0) add('clip', 'efx.' + k, n + ' %' + L.efx[k], 'pLook', 'efx_' + k, () => set({efx: {...L.efx, [k]: 0}}), ownIn('efx', k));
+    if (L.zoom !== 1) add('clip', 'zoom', 'Yakınlaştırma ' + chgPct(L.zoom), 'pLook', 'zoom', () => set({zoom: 1}), own('zoom'));
+    if (c.rot) add('clip', 'rot', 'Döndürme ' + c.rot*90 + '°', 'pLook', 'geoBtns', () => c.rot = 0);
+    if (c.fx) add('clip', 'fx', 'Yatay çevirme', 'pLook', 'geoBtns', () => c.fx = false);
+    if (c.fy) add('clip', 'fy', 'Dikey çevirme', 'pLook', 'geoBtns', () => c.fy = false);
+    if (c.tilt) add('clip', 'tilt', 'Ufuk ' + c.tilt.toFixed(1) + '°', 'pLook', 'tilt', () => c.tilt = 0);
+    const k = cropOf(c), kn = [['t', 'üst'], ['b', 'alt'], ['l', 'sol'], ['r', 'sağ']].filter(([a]) => k[a] > 0);
+    if (kn.length) add('clip', 'crop', 'Kırpma: ' + kn.map(([a, n]) => n + ' ' + chgPct(k[a])).join(', '), 'pLook', 'crop' + kn[0][0].toUpperCase(), () => c.crop = {t: 0, b: 0, l: 0, r: 0});
+    if (c.panX || c.panY) add('clip', 'pan', 'Konum kaydırıldı', 'pLook', 'panReset', () => c.panX = c.panY = 0);
+    if (!ph && (c.in > 0.05 || c.out < c.dur - 0.05)) add('clip', 'cut', `Kesildi: ${(c.out - c.in).toFixed(1)}/${c.dur.toFixed(1)} sn`, 'pMedia', 'ciIn');
+    if (spd(c) !== 1) add('clip', 'speed', 'Hız ' + +spd(c).toFixed(2) + 'x', 'pMedia', 'ciSpeed', () => retime(() => c.speed = 1));
+    if (rampOf(c) !== 'none') add('clip', 'ramp', 'Hız eğrisi: ' + chgBtn('ciRamp', 'r', rampOf(c)), 'pMedia', 'ciRamp', () => retime(() => c.ramp = 'none'));
+    if (S.clips.indexOf(c) > 0 && (c.trans || 'auto') !== 'auto') add('clip', 'trans', 'Giriş geçişi: ' + ($('ciTrans').querySelector(`[value="${c.trans}"]`)?.textContent || c.trans), 'pMedia', 'ciTrans', () => c.trans = 'auto');
+    if ((c.move || 'none') !== 'none') add('clip', 'move', 'Kamera: ' + chgBtn('ciMove', 'm', c.move), 'pMedia', 'ciMove', () => c.move = 'none');
+    else if (ph && c.kb === false) add('clip', 'kb', 'Ken Burns kapalı', 'pMedia', 'ciKB', () => c.kb = true);
+    if (ph && (c.frame || 'none') !== 'none') add('clip', 'frame', 'Çerçeve: ' + chgBtn('phFrame', 'f', c.frame), 'pMedia', 'phFrame', () => c.frame = 'none');
+    if (!ph){
+      if (c.muted) add('clip', 'muted', 'Klip sessiz', 'pMedia', 'ciMute', () => c.muted = false);
+      if (Math.round(c.vol*100) !== 100) add('clip', 'vol', 'Klip sesi ' + chgPct(c.vol), 'pMedia', 'ciVol', () => c.vol = 1);
+    }
+  }
+  if (S.fmt !== '9:16') add('all', 'fmt', 'Format ' + S.fmt, 'pLook', 'fmtBtns', () => S.fmt = '9:16');
+  if (S.fit !== 'blur') add('all', 'fit', 'Boşluk: ' + chgBtn('fitBtns', 'fit', S.fit), 'pLook', 'fitBtns', () => { S.fit = 'blur'; S.bg = '#000000'; });
+  else {
+    if (S.blurAmt !== 0.6) add('all', 'blurAmt', 'Arka plan bulanıklığı ' + chgPct(S.blurAmt), 'pLook', 'blurAmt', () => S.blurAmt = 0.6);
+    if (S.bgDim !== 0.2) add('all', 'bgDim', 'Arka plan karartma ' + chgPct(S.bgDim), 'pLook', 'bgDim', () => S.bgDim = 0.2);
+  }
+  if (S.transType !== 'none') add('all', 'transType', `Geçiş: ${chgBtn('transBtns', 'tr', S.transType)} ${S.transDur.toFixed(1)} sn`, 'pMedia', 'transBtns', () => { S.transType = 'none'; S.transDur = 1; S.transDir = 'l'; S.transZoom = 'in'; });
+  for (const k of ['grain', 'vhs', 'rgb', 'bars', 'prog']) if (S.ofx[k]){ const a = S.ofx.amt?.[k] ?? 1;
+    add('all', 'ofx.' + k, chgBtn('ofxBtns', 'o', k) + (a !== 1 ? ' ' + chgPct(a) : ''), 'pLook', 'ofxBtns', () => S.ofx = {...S.ofx, [k]: false, amt: {...(S.ofx.amt || {}), [k]: 1}}); }
+  const im = S.texts.filter(x => x.kind === 'img').length, tx = S.texts.length - im;
+  if (tx) add('text', 'texts', tx + ' yazı', 'pText', 'textList');
+  if (im) add('text', 'imgs', im + ' görsel', 'pText', 'textList');
+  if (S.subs.items.length) add('text', 'subs', S.subs.items.length + ' altyazı satırı', 'pSubs', 'sbCount');
+  if (S.music) add('snd', 'music', 'Müzik ' + chgPct(S.music.vol), 'pAudio', 'muInfo');
+  if (S.vo){
+    add('snd', 'vo', 'Seslendirme', 'pAudio', 'voInfo');
+    const off = FX.filter(id => !$(id).checked);
+    if (off.length) add('snd', 'voFx', `Ses iyileştirme ${FX.length - off.length}/${FX.length}`, 'pAudio', 'fxClean', () => { for (const id of off) $(id).checked = true; rerender(); });
+    if (S.voVol !== 1) add('snd', 'voVol', 'Seslendirme sesi ' + chgPct(S.voVol), 'pAudio', 'voVol', () => S.voVol = 1);
+  }
+  if (S.master !== 1) add('snd', 'master', 'Ana ses ' + chgPct(S.master), 'pAudio', 'master', () => S.master = 1);
+  if (!S.duck.on) add('snd', 'duck', 'Konuşurken kısma kapalı', 'pAudio', 'duckOn', () => S.duck.on = true);
+  else if (S.duck.lvl !== 0.25) add('snd', 'duck', 'Konuşurken video sesi ' + chgPct(S.duck.lvl), 'pAudio', 'duckLvl', () => S.duck.lvl = 0.25);
+  return out;
+}
+const CHG_G = [['clip', 'Klip'], ['all', 'Video'], ['text', 'Yazı'], ['snd', 'Ses']];
+let chgSel = '', chgKey = '', chgHold = false, chgNow = [];
+function updChg(){
+  if (chgHold || S.exporting) return;
+  chgNow = changes();
+  if (chgSel && !chgNow.some(o => o.g === chgSel)) chgSel = '';
+  const ci = S.clips.indexOf(cropClip()) + 1, key = JSON.stringify([chgSel, ci, chgNow]);
+  if (key === chgKey) return; chgKey = key;
+  $('chg').hidden = !chgNow.length; $('app').classList.toggle('chgOn', !!chgNow.length);
+  const act = document.activeElement, fk = $('chg').contains(act) ? act.dataset.k : null, sl = $('chgList').scrollLeft;
+  const mk = (tag, txt, cls) => { const e = document.createElement(tag); e.textContent = txt; if (cls) e.className = cls; return e; };
+  $('chgTabs').replaceChildren(...[['', 'Tümü'], ...CHG_G].flatMap(([g, n]) => {
+    const q = g ? chgNow.filter(o => o.g === g).length : chgNow.length; if (!q) return [];
+    const b = mk('button', n + ' ', g === chgSel ? 'on' : ''); b.append(mk('span', q)); b.dataset.g = g; b.dataset.k = 'g.' + g; b.setAttribute('aria-pressed', g === chgSel); return [b]; }));
+  const els = [];
+  for (const [g, n] of CHG_G){
+    if (chgSel && g !== chgSel) continue;
+    const l = chgNow.filter(o => o.g === g); if (!l.length) continue;
+    els.push(mk('b', g === 'clip' ? `Klip ${ci}` : n));
+    for (const o of l){
+      const s = mk('span', '', 'chip' + (o.own ? ' own' : '')), b = mk('button', o.t); b.dataset.k = 'c.' + g + '.' + o.k;
+      b.title = (o.own ? 'Yalnız bu klipte farklı. ' : '') + 'Ayarını aç'; s.append(b);
+      if (o.x){ const d = mk('button', '×', 'del'); d.dataset.k = 'x.' + g + '.' + o.k; d.title = 'Bu değişikliği kaldır'; d.setAttribute('aria-label', o.t + ': değişikliği kaldır'); s.append(d); }
+      els.push(s);
+    }
+  }
+  $('chgList').replaceChildren(...els); $('chgList').scrollLeft = sl;
+  if (fk) ([...$('chg').querySelectorAll('button')].find(b => b.dataset.k === fk) || $('chgList').querySelector('button'))?.focus({preventScroll: true});
+}
+$('chg').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; chgHold = false;
+  if ('g' in b.dataset){ chgSel = b.dataset.g; $('chgList').scrollLeft = 0; return updChg(); }
+  updChg(); // etiketler az önceki duruma ait olabilir
+  const o = chgNow.find(o => b.dataset.k.slice(2) === o.g + '.' + o.k); if (!o) return;
+  if (b.dataset.k[0] === 'x'){
+    captureNow(); stop(); o.x(); syncControls(); seek(Math.min(S.t, total())); refresh(); draw(); captureNow(); updUndo(); updChg(); return toast(`${o.t} kaldırıldı`);
+  }
+  if (o.g === 'clip'){ const c = cropClip(); if (c){ S.sel = c.id; S.focus = 'clip'; refresh(); } }
+  switchTab(o.p === 'pMedia' || o.p === 'pAudio' ? 'L' : 'R', o.p);
+  const t = $(o.el); t.scrollIntoView({block: 'center'}); t.classList.remove('chgHit'); void t.offsetWidth; t.classList.add('chgHit');
+  t.addEventListener('animationend', () => t.classList.remove('chgHit'), {once: true});
+};
+// basılıyken yeniden çizilirse tıklama kaybolur
+$('chg').addEventListener('pointerdown', () => { chgHold = true; });
+for (const n of ['pointerup', 'pointercancel']) window.addEventListener(n, () => setTimeout(() => { chgHold = false; }));
+$('chg').addEventListener('keydown', e => { if (['Space', 'Enter', 'Delete', 'Backspace'].includes(e.code)) e.stopPropagation(); }); // odak etiketteyken Delete klibi silmesin
+$('chgList').addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)){ $('chgList').scrollLeft += e.deltaY; e.preventDefault(); } }, {passive: false});
+setInterval(updChg, 200);
 
 // ---------- sıfırla ----------
 let resetArm = 0;
