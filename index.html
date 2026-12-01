@@ -256,6 +256,9 @@ label.chk input{width:16px;flex:0 0 auto}
 .fixPad{padding:12px 14px 0}
 #fixList{overflow:auto;flex:1;padding:0 14px 14px}
 #fixList .item img{width:30px;height:36px;object-fit:cover;border-radius:4px;flex:none;background:var(--line)}
+#fixSend{padding:10px 14px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px} #fixSend label{margin:0}
+#fixList .x{margin-right:-6px}
+#fixList .st{font-size:11.5px;font-weight:700;color:#1f9d63;white-space:nowrap} #fixList .st.chg{color:#b36b00}
 #fixList .ok{color:#1f9d63;font-weight:800}
 #fixStage{flex:1;min-height:0;position:relative;background:#1b1e26;border-radius:14px 14px 0 0}
 #fixCv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
@@ -331,11 +334,18 @@ label.chk input{width:16px;flex:0 0 auto}
 <section id="fixView" hidden aria-label="Video düzeltme">
   <div class="panel" id="fixLeft">
     <div class="fixPad"><button id="fixAdd" class="primary" style="width:100%">+ Video / foto ekle</button>
+    <button id="fixPull" style="width:100%;margin-top:6px" title="Kurgudaki klipleri buraya kopyalar; kurgu değişmez">Kurgudan al</button>
     <div class="markBar" id="fixBar" hidden></div></div>
     <div class="list" id="fixList"></div>
+    <div id="fixSend">
+      <label for="fixWhere">Kurguda nereye</label>
+      <select id="fixWhere"><option value="end">Sona</option><option value="ph">Oynatma çubuğuna (en yakın kesim yeri)</option><option value="start">Başa</option></select>
+      <button id="fixUpd" style="width:100%" hidden></button>
+      <button id="fixSendBtn" class="primary" style="width:100%"></button>
+    </div>
   </div>
   <div class="panel" id="fixMid">
-    <div id="fixStage"><canvas id="fixCv" aria-label="Kırpma alanı: kenar ve köşelerden çek, içinden tutup taşı"></canvas><p id="fixEmpty" class="hint">Düzeltmek için video ya da fotoğraf ekle.</p></div>
+    <div id="fixStage"><canvas id="fixCv" aria-label="Kırpma alanı: kenar ve köşelerden çek, içinden tutup taşı"></canvas><p id="fixEmpty" class="hint">Düzeltmek için video ekle ya da “Kurgudan al”a bas.</p></div>
     <div id="fixTime">
       <div class="row" id="fixCtl">
         <button id="fixPlay" class="primary auto" aria-label="Oynat">▶</button>
@@ -470,6 +480,7 @@ label.chk input{width:16px;flex:0 0 auto}
         <h3>Seçili klip</h3>
         <p class="markNote" data-m="c" hidden></p>
         <div class="hint" id="ciName"></div>
+        <button id="ciFix" style="width:100%;margin-bottom:4px" title="Klibi Düzelt sekmesine kopyalar">Düzelt'e al</button>
         <div class="row">
           <div><label>Başlangıç (sn)</label><input type="number" id="ciIn" step="0.1" min="0"></div>
           <div><label>Bitiş (sn)</label><input type="number" id="ciOut" step="0.1" min="0"></div>
@@ -1060,7 +1071,7 @@ const cv = $('cv'), ctx = cv.getContext('2d');
 const FORMATS = {'9:16':[1080,1920],'4:5':[1080,1350],'1:1':[1080,1080],'16:9':[1920,1080]};
 
 const S = {
-  clips: [], texts: [], vo: null,
+  clips: [], pool: [], texts: [], vo: null,
   adj: null, efx: null, transType:'none', transDur:1, transDir:'l', transZoom:'in',
   ofx:{grain:false, vhs:false, rgb:false, bars:false, prog:false, progPos:'top', progColor:'#ff2d55'}, music:null, filter:'none', filterAmt:1, vig:0,
   subs:{items:[], style:{preset:'karaoke', font:'Montserrat', size:76, color:'#ffffff', hl:'#ffd400', upper:true, words:4, x:0.5, y:0.72}},
@@ -1070,7 +1081,9 @@ const S = {
   sel:null, selText:null, t:0, playing:false, cur:0, exporting:null, pps:60
 };
 let uid = 1;
-let fixOn = false; const fx = {id: null, t: 0, sent: null, play: false, a: null, b: null, ratio: 0}; // Düzelt sekmesinin durumu
+let fixOn = false; const fx = {id: null, t: 0, sent: null, play: false, a: null, b: null, ratio: 0, home: null, last: null}; // Düzelt sekmesinin durumu
+// Düzelt açıkken S.clips Düzelt listesidir (bütün düzenleme işlevleri onda çalışsın), kurgu fx.home'da bekler
+const editClips = () => fixOn ? fx.home.clips : S.clips, poolClips = () => fixOn ? S.clips : S.pool;
 
 // ---------- yardımcılar ----------
 const fmtT = s => { s = Math.round(Math.max(0, s||0)*100)/100; const m = Math.floor(s/60); const r = s - m*60; return m + ':' + r.toFixed(2).padStart(5,'0'); };
@@ -2743,7 +2756,7 @@ function refresh(){
     $('cropHint').textContent = c ? `Kırpılan klip: ${c.name}. Altta bozuk kısım, yazı ya da logo varsa Alt'ı artır.` : 'Kırpmak için önce video ekle.'; }
   $('safeZone').disabled = S.fmt !== '9:16'; if (S.fmt !== '9:16' && S.safe){ S.safe = ''; $('safeZone').value = ''; }
   $('tlInfo').textContent = `${S.clips.length} klip · ${S.texts.length} yazı`;
-  $('btnExport').disabled = !S.clips.length;
+  $('btnExport').disabled = !editClips().length;
   // klip listesi
   const off = offsets();
   $('clipList').innerHTML = '';
@@ -3226,6 +3239,7 @@ function timeState(){
 }
 // st'deki (değişiklik öncesi) zamanları, aynı kareye denk gelen yeni zamanlara taşı
 function applyTime(st){
+  if (fixOn) return; // Düzelt listesi zaman çizelgesinde değil: yazılar ve sesler kaymasın
   const {old, off} = st, newOff = offsets(), newT = total(), idx = new Map(S.clips.map((c, i) => [c, i]));
   const map = t => {
     if (t == null || !old.length) return t;
@@ -3944,7 +3958,7 @@ function pickMime(){
   return null;
 }
 $('btnExport').onclick = () => {
-  if (!S.clips.length || S.exporting) return;
+  if (S.exporting || !editClips().length) return;
   setFix(false);
   if (S.clips.some(c => c.el.missing)) return toast('Okunamayan klip var; önce onu sil ya da sayfayı yenile');
   const mm = pickMime(); if (!mm) return toast('Bu tarayıcı video kaydını desteklemiyor');
@@ -4018,7 +4032,11 @@ const fixCv = $('fixCv'), fixG = fixCv.getContext('2d');
 function setFix(on){
   if (on === fixOn) return; if (on && (recording || S.exporting)) return toast('Önce kaydı bitir');
   stop(); if (!on && fx.id != null) fixPause();
-  if (on && !selClip()) S.sel = S.clips[S.cur]?.id ?? S.clips[0]?.id ?? null;
+  if (on){ fx.home = {clips: S.clips, sel: S.sel, focus: S.focus, t: S.t, cur: S.cur};
+    S.clips = S.pool; S.sel = S.clips.some(c => c.id === fx.last) ? fx.last : S.clips[0]?.id ?? null; S.focus = 'clip'; S.t = 0; S.cur = 0; }
+  else { fx.last = S.sel; S.pool = S.clips; S.clips = fx.home.clips; S.sel = S.clips.some(c => c.id === fx.home.sel) ? fx.home.sel : S.clips[0]?.id ?? null;
+    S.focus = fx.home.focus; S.t = fx.home.t; S.cur = fx.home.cur; }
+  marks.clear(); // iki listenin işaretleri karışmasın
   fixOn = on; $('app').classList.toggle('fixOn', on); $('fixView').hidden = !on;
   $('viewTabs').querySelectorAll('button').forEach(b => { const a = (b.dataset.v === 'fix') === on; b.classList.toggle('active', a); b.setAttribute('aria-pressed', a); });
   for (const n of ['crop', 'adj', 'vol']) on ? $('fixTools').append($(n + 'Block')) : $(n + 'Home').before($(n + 'Block'));
@@ -4046,11 +4064,56 @@ function syncFix(){
     const im = document.createElement('img'), n = document.createElement('span'); im.alt = ''; const th = MEDIA[o.mid] && MEDIA[o.mid].thumb; if (th) im.src = th;
     n.className = 'nm'; n.textContent = `${k + 1}. ${o.name}`; n.title = o.name; d.append(markBox(marks, o.id, n.textContent), im, n);
     if (fixDone(o)){ const y = document.createElement('span'); y.className = 'ok'; y.textContent = '✓'; y.title = 'Düzeltildi'; d.append(y); }
-    d.onclick = e => { if (e.target.closest('.mark')) return; S.sel = o.id; S.focus = 'clip'; refresh(); };
+    const q = fixState(o); if (q){ const t = document.createElement('span'); t.className = 'st' + (q === 2 ? ' chg' : ''); t.textContent = q === 2 ? '● Değişti' : 'Kurguda'; t.title = q === 2 ? 'Kurgudaki klip henüz güncellenmedi' : 'Kurguya eklendi'; d.append(t); }
+    const x = document.createElement('button'); x.className = 'ghost x'; x.textContent = '✕'; x.title = 'Düzelt listesinden çıkar (kurgu değişmez)'; x.setAttribute('aria-label', x.title); d.append(x);
+    d.onclick = e => { if (e.target.closest('.mark')) return; if (e.target.closest('.x')) return fixRemove(o); S.sel = o.id; S.focus = 'clip'; refresh(); };
     return d;
   })); $('fixList').scrollTop = top;
+  { const t = fixTargets0(), fresh = t.filter(o => !fixState(o)), upd = t.filter(o => fixState(o) === 2), all = t.length && !fresh.length;
+    $('fixSendBtn').disabled = !t.length; $('fixSendBtn').textContent = all ? `Yeni klip olarak ekle (${t.length})` : fresh.length ? `+ Kurguya ekle (${fresh.length})` : '+ Kurguya ekle';
+    $('fixSendBtn').classList.toggle('primary', !upd.length); $('fixUpd').classList.toggle('primary', !!upd.length);
+    $('fixUpd').hidden = !upd.length; $('fixUpd').textContent = `Kurgudakini güncelle (${upd.length})`; $('fixPull').disabled = !fx.home.clips.length; }
   fixUi(); drawFix(); fixFilm();
 }
+// --- kurgu ile bağ. link: kurgudaki klibin id'si, sig: en son eşitlenen düzeltme değerleri
+const fixVals = c => ({in: c.in, out: c.out, crop: cropOf(c), ...geoOf(c), vol: c.vol, muted: !!c.muted, adj: (c.look && c.look.adj) || null});
+const fixSig = c => JSON.stringify(fixVals(c));
+const fixState = c => c.link == null || !editClips().some(o => o.id === c.link) ? 0 : fixSig(c) === c.sig ? 1 : 2; // 0 kurguda yok, 1 eşit, 2 değişti
+const fixTargets0 = () => { const m = marked(), c = fixClip(); return (m.length ? m : c ? [c] : []).filter(o => !o.el.missing); };
+const cloneClip = c => { const n = {...c, id: uid++, crop: {...cropOf(c)}, look: c.look ? JSON.parse(JSON.stringify(c.look)) : null}; delete n.link; delete n.sig; delete n._map; return CLIPS[n.id] = n; };
+function fixRemove(o){ captureNow(); fixPause(); const i = S.clips.indexOf(o); S.clips = S.clips.filter(c => c !== o); marks.delete(o.id); if (S.sel === o.id) S.sel = S.clips[Math.min(i, S.clips.length - 1)]?.id ?? null;
+  refresh(); captureNow(); toast(`Listeden çıkarıldı · geri almak için ${UNDO_HINT}`); }
+// fn kurgu klipleri üzerinde çalışır; yazılar ve sesler klipleriyle kayar
+function onHome(fn){
+  const p = S.clips, t = S.t, cur = S.cur; fixOn = false; S.clips = fx.home.clips; S.t = fx.home.t;
+  try { fn(); } finally { fx.home.clips = S.clips; fx.home.t = S.t; fx.home.cur = S.clips.length ? locate(S.t).i : 0; S.clips = p; S.t = t; S.cur = cur; fixOn = true; }
+}
+$('fixSendBtn').onclick = () => {
+  const t = fixTargets0(), f = t.filter(o => !fixState(o)), l = f.length ? f : t; if (!l.length) return toast('Önce düzeltilecek video ekle');
+  fixPause(); captureNow(); const w = $('fixWhere').value, add = l.map(c => { const n = cloneClip(c); if (!c.el.isPhoto && MEDIA[c.mid]) n.el = MEDIA[c.mid].el; c.link = n.id; c.sig = fixSig(c); return n; });
+  let at = 0;
+  onHome(() => { const off = offsets(), T = total(), L = S.clips.length;
+    at = w === 'start' ? 0 : w === 'end' ? L : [...off, T].reduce((b, v, i, a) => Math.abs(v - S.t) < Math.abs(a[b] - S.t) ? i : b, 0);
+    retime(() => S.clips = [...S.clips.slice(0, at), ...add, ...S.clips.slice(at)]); S.t = offsets()[at] + 0.001; });
+  fx.home.sel = add[0].id; fx.home.focus = 'clip'; refresh(); captureNow(); toast(`${add.length} klip kurguya eklendi`);
+};
+$('fixUpd').onclick = () => {
+  const l = fixTargets0().filter(o => fixState(o) === 2); if (!l.length) return; fixPause(); captureNow();
+  onHome(() => retime(() => { for (const c of l){ const o = S.clips.find(x => x.id === c.link); if (!o) continue; const {adj, ...v} = JSON.parse(fixSig(c));
+    Object.assign(o, v); if (adj || o.look && o.look.adj) o.look = {...(o.look || {}), adj}; c.sig = fixSig(c); } }));
+  refresh(); captureNow(); toast(`Kurgudaki ${l.length} klip güncellendi`);
+};
+// kurgu kliplerini Düzelt listesine kopyalar; zaten oradaysa bekleyen düzeltmesi yoksa tazeler
+function pullClips(l, pool){
+  let last = null; const out = [...pool];
+  for (const c of l){ if (c.el.missing) continue;
+    const p = out.find(o => o.link === c.id);
+    if (!p){ const n = cloneClip(c); n.link = c.id; n.sig = fixSig(n); out.push(n); last = last || n; }
+    else { if (fixSig(p) === p.sig){ const {adj, ...v} = JSON.parse(fixSig(c)); Object.assign(p, v); if (adj || p.look && p.look.adj) p.look = {...(p.look || {}), adj}; p.sig = fixSig(p); } last = last || p; } }
+  return {out, last};
+}
+$('fixPull').onclick = () => { captureNow(); const n = S.clips.length, {out, last} = pullClips(fx.home.clips, S.clips); S.clips = out; if (last && !selClip()) S.sel = last.id; refresh(); captureNow(); toast(out.length > n ? `${out.length - n} klip Düzelt'e alındı` : 'Kurgudaki klipler zaten burada'); };
+$('ciFix').onclick = () => { const l = targets(); if (!l.length) return; captureNow(); const {out, last} = pullClips(l, S.pool); S.pool = out; if (last) fx.last = last.id; setFix(true); captureNow(); };
 const fixGo = n => { const i = S.clips.indexOf(fixClip()) + n; if (S.clips[i]){ S.sel = S.clips[i].id; S.focus = 'clip'; refresh(); } };
 $('fixPrev').onclick = () => fixGo(-1); $('fixNext').onclick = () => fixGo(1);
 function fixUi(){
@@ -4170,7 +4233,7 @@ $('fixInHere').onclick = () => { const c = fixVid(); if (!c) return; if (fx.t > 
 $('fixOutHere').onclick = () => { const c = fixVid(); if (!c) return; if (fx.t < c.in + 0.1) return toast('Bu kare klibin başından önce'); fixEdge('out', fx.t); };
 // klibi [a,b] aralıksız iki parçaya ayırır; a === b ise yalnız böler
 function fixParts(c, a, b, trans){
-  fixPause(); captureNow(); const st = timeState(), i = S.clips.indexOf(c), n = {...c, id: uid++, in: b, label: '', ...(trans ? {trans} : {})}; c.out = a;
+  fixPause(); captureNow(); const st = timeState(), i = S.clips.indexOf(c), n = {...c, id: uid++, in: b, label: '', ...(trans ? {trans} : {})}; delete n.link; delete n.sig; c.out = a;
   S.clips.splice(i + 1, 0, n); if (marks.has(c.id)) marks.add(n.id); applyTime(st); S.focus = 'clip'; return n;
 }
 $('fixSplit').onclick = () => { const c = fixVid(); if (!c) return; if (fx.t <= c.in + 0.1 || fx.t >= c.out - 0.1) return toast('Klibin ucuna çok yakın');
@@ -4178,7 +4241,7 @@ $('fixSplit').onclick = () => { const c = fixVid(); if (!c) return; if (fx.t <= 
 const fixMark = k => { const c = fixVid(); if (!c) return; fx[k] = clamp(fx.t, c.in, c.out); const o = k === 'a' ? 'b' : 'a'; if (fx[o] != null && fx.b <= fx.a) fx[o] = null; fixUi(); };
 $('fixA').onclick = () => fixMark('a'); $('fixZ').onclick = () => fixMark('b');
 $('fixCut').onclick = () => { const c = fixVid(); if (!c || fx.a == null || fx.b == null) return; const a = Math.max(fx.a, c.in), b = Math.min(fx.b, c.out); if (b - a <= 0.04) return toast('Aralık klibin dışında kaldı');
-  const l = a - c.in <= 0.1, r = c.out - b <= 0.1; if (l && r) return toast('Aralık klibin tamamı; klibi silmek için Kurgu sekmesini kullan');
+  const l = a - c.in <= 0.1, r = c.out - b <= 0.1; if (l && r) return toast('Aralık klibin tamamı; listeden çıkarmak için ✕ kullan');
   fx.a = fx.b = null; if (l) fixEdge('in', b); else if (r) fixEdge('out', a); else { fixParts(c, a, b, 'none'); fx.t = Math.max(c.in, a - 1/30); fx.sent = null; refresh(); captureNow(); }
   toast(`${(b - a).toFixed(2)} sn çıkarıldı · geri almak için ${UNDO_HINT}`); };
 window.addEventListener('resize', () => { if (fixOn) draw(); });
@@ -4285,14 +4348,14 @@ $('chg').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; chgHold = false;
   if ('g' in b.dataset){ chgSel = b.dataset.g; $('chgList').scrollLeft = 0; return updChg(); }
   updChg(); // etiketler az önceki duruma ait olabilir
-  const o = chgNow.find(o => b.dataset.k.slice(2) === o.g + '.' + o.k); if (!o) return;
+  let o = chgNow.find(o => b.dataset.k.slice(2) === o.g + '.' + o.k); if (!o) return;
   if (b.dataset.k[0] === 'x'){
     captureNow(); stop(); if (o.g === 'clip' && marked().length) for (const c of marked()) changes(c).find(q => q.g === 'clip' && q.k === o.k)?.x?.(); else o.x();
     syncControls(); seek(Math.min(S.t, total())); refresh(); draw(); captureNow(); updUndo(); updChg(); return toast(`${o.t} kaldırıldı`);
   }
   if (o.g === 'clip'){ const c = cropClip(); if (c){ S.sel = c.id; S.focus = 'clip'; refresh(); } }
-  if (fixOn && !$('fixView').contains($(o.el))) setFix(false);
-  switchTab(o.p === 'pMedia' || o.p === 'pAudio' ? 'L' : 'R', o.p);
+  if (fixOn && !$('fixView').contains($(o.el))){ if (o.g === 'clip') o = {...o, el: 'fixStrip', p: ''}; else setFix(false); }
+  if (o.p) switchTab(o.p === 'pMedia' || o.p === 'pAudio' ? 'L' : 'R', o.p);
   const t = $(o.el); t.scrollIntoView({block: 'center'}); t.classList.remove('chgHit'); void t.offsetWidth; t.classList.add('chgHit');
   t.addEventListener('animationend', () => t.classList.remove('chgHit'), {once: true});
 };
@@ -4307,16 +4370,17 @@ setInterval(updChg, 200);
 let resetArm = 0;
 $('btnReset').onclick = () => {
   if (Date.now() - resetArm > 2500){ resetArm = Date.now(); $('btnReset').textContent = 'Emin misin?'; setTimeout(()=>$('btnReset').textContent='Sıfırla', 2500); return; }
+  const wasFix = fixOn; setFix(false); fx.last = null;
   stop(); S.clips.forEach(c => c.el.remove()); for (const k in MEDIA){ MEDIA[k].el.remove(); if (MEDIA[k].alt) MEDIA[k].alt.remove(); } if (S.vo) S.vo.el.remove();
   if (S.music) S.music.el.pause();
   S.subs.items = []; marks.clear(); marksT.clear();
   Object.assign(S, JSON.parse(DEFAULTS)); for (const id of FX) $(id).checked = true;
   lookScope = 'clip'; $('lookScope').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.sc === 'clip')); lost.music = lost.vo = null;
-  Object.assign(S, {clips:[], texts:[], vo:null, music:null, sel:null, selText:null, t:0, cur:0});
+  Object.assign(S, {clips:[], pool:[], texts:[], vo:null, music:null, sel:null, selText:null, t:0, cur:0});
   if (S.music) S.music.el.pause(); S.music = null;
   for (const o of [MEDIA, CLIPS, VOS, MUS, IMGS]) for (const k in o) delete o[k];
   store.clear(); hist.length = 0; hIdx = -1; lastSaved = '';
-  $('btnReset').textContent = 'Sıfırla'; resetArm = 0; syncControls(); refresh(); toast('Proje sıfırlandı');
+  $('btnReset').textContent = 'Sıfırla'; resetArm = 0; syncControls(); refresh(); if (wasFix) setFix(true); toast('Proje sıfırlandı');
 };
 
 // ---------- klavye ----------
@@ -4391,7 +4455,8 @@ function snapshot(){
   const o = {v:1};
   for (const k of LOOK) o[k] = S[k];
   o.duck = {...S.duck};
-  o.clips = S.clips.map(c => { CLIPS[c.id] = c; return {id:c.id, mid:c.mid, in:c.in, out:c.out, vol:c.vol, muted:c.muted, label:c.label, panX:c.panX||0, panY:c.panY||0, kb:c.kb !== false, speed:c.speed || 1, ramp:c.ramp || 'none', hold:c.hold || 0, crop:cropOf(c), ...geoOf(c), trans:c.trans || 'auto', move:c.move || 'none', frame:c.frame || 'none', look:c.look ? {...c.look} : null}; });
+  const ser = c => { CLIPS[c.id] = c; return {id:c.id, mid:c.mid, in:c.in, out:c.out, vol:c.vol, muted:c.muted, label:c.label, panX:c.panX||0, panY:c.panY||0, kb:c.kb !== false, speed:c.speed || 1, ramp:c.ramp || 'none', hold:c.hold || 0, crop:cropOf(c), ...geoOf(c), trans:c.trans || 'auto', move:c.move || 'none', frame:c.frame || 'none', look:c.look ? {...c.look} : null, ...(c.link != null ? {link: c.link, sig: c.sig} : {})}; };
+  o.clips = editClips().map(ser); o.pool = poolClips().map(ser);
   o.texts = S.texts.map(({_bb, ...x}) => x);
   o.music = S.music ? {aid:S.music.aid, name:S.music.name, vol:S.music.vol, start:S.music.start, loop:S.music.loop, fadeIn:S.music.fadeIn, fadeOut:S.music.fadeOut, duck:S.music.duck} : lost.music;
   o.vo = S.vo ? {vid:S.vo.vid, name:S.vo.name, in:S.vo.in, out:S.vo.out, offset:S.vo.offset, fadeIn:S.vo.fadeIn, fadeOut:S.vo.fadeOut} : lost.vo;
@@ -4423,11 +4488,13 @@ function applySnap(json){
   for (const k of LOOK) if (k in o) S[k] = o[k];
   if (o.duck) S.duck = {...o.duck};
   stop();
-  S.clips = o.clips.map(sc => {
+  const load = l => l.map(sc => {
     let c = CLIPS[sc.id];
     if (!c){ const m = MEDIA[sc.mid]; if (!m) return null; c = CLIPS[sc.id] = {id:sc.id, mid:sc.mid, name:m.name, el:m.el, dur:m.dur}; }
+    if (sc.link == null){ delete c.link; delete c.sig; }
     return Object.assign(c, sc);
   }).filter(Boolean);
+  { const e = load(o.clips), p = load(o.pool || []); S.pool = p; if (fixOn){ S.clips = p; fx.home.clips = e; } else S.clips = e; }
   S.texts = o.texts.map(x => ({...x}));
   if (o.subs) S.subs = {items: o.subs.items.map(c => ({...c})), style: {...S.subs.style, ...o.subs.style}};
   if (!S.clips.some(c => c.id === S.sel)) S.sel = S.clips[0]?.id ?? null;
@@ -4469,22 +4536,22 @@ setInterval(async () => {
   if (!ready || S.exporting) return;
   const j = hist[hIdx]; if (!j || j === lastSaved) return;
   lastSaved = j; await store.put('project', j);
-  $('saveState').textContent = !mine ? 'Kaydedilmiyor' : S.clips.length || S.texts.length || S.music || S.vo ? 'Kaydedildi' : '';
+  $('saveState').textContent = !mine ? 'Kaydedilmiyor' : S.clips.length || S.pool.length || editClips().length || S.texts.length || S.music || S.vo ? 'Kaydedildi' : '';
 }, 1500);
 async function restoreProject(){
   const j = await store.get('project');
   let o = null; try { o = j && JSON.parse(j); } catch(e){}
-  if (!o || !o.clips || !(o.clips.length || o.texts.length || o.music || o.vo || o.subs && o.subs.items.length)){ ready = true; return; }
+  if (!o || !o.clips || !(o.clips.length || o.pool && o.pool.length || o.texts.length || o.music || o.vo || o.subs && o.subs.items.length)){ ready = true; return; }
   $('saveState').textContent = 'Geri yükleniyor…';
   let bad = 0;
-  const mids = [...new Set(o.clips.map(c => c.mid))];
+  const allC = [...o.clips, ...(o.pool || [])], mids = [...new Set(allC.map(c => c.mid))];
   for (const mid of mids){
     const blob = await store.get('m:' + mid);
     for (let k = 0; blob && k < 2 && !MEDIA[mid]; k++) try { await loadMedia(blob, blob.name || 'video', mid); } catch(e){ console.warn(e); }
     if (!MEDIA[mid]){ missingMedia(mid, blob && blob.name || 'kayıp dosya'); bad++; }
   }
   for (const x of o.texts) if (x.kind === 'img'){ const b = await store.get('i:' + x.imgId); if (b) try { await loadImgBlob(b, x.imgId); } catch(e){} }
-  uid = Math.max(uid, ...((o.subs && o.subs.items) || []).map(c => c.id + 1), ...o.texts.filter(x => x.kind === 'img').map(x => x.imgId + 1), ...o.clips.map(c => c.id + 1), ...mids.map(m => m + 1), ...o.texts.map(x => x.id + 1), o.vo ? o.vo.vid + 1 : 0, o.music ? o.music.aid + 1 : 0);
+  uid = Math.max(uid, ...((o.subs && o.subs.items) || []).map(c => c.id + 1), ...o.texts.filter(x => x.kind === 'img').map(x => x.imgId + 1), ...allC.map(c => c.id + 1), ...mids.map(m => m + 1), ...o.texts.map(x => x.id + 1), o.vo ? o.vo.vid + 1 : 0, o.music ? o.music.aid + 1 : 0);
   if (o.music){
     const mb = await store.get('a:' + o.music.aid);
     if (mb){ const {aid, name, ...props} = o.music; await setMusic(mb, name, {aid, restoring:true, props}); }
