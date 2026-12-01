@@ -449,6 +449,14 @@ label.chk input{width:16px;flex:0 0 auto}
           <button id="ciSpeedAll" style="width:100%;margin-top:8px" title="Bu hızı ve eğriyi tüm video kliplerine uygula">Tüm kliplere uygula</button>
           <p class="hint">Hız değişince klibin süresi de kısalır ya da uzar. Ses perdesi korunur; 4x üstünde tarayıcı sesi kısabilir.</p>
         </div>
+        <div id="ciHoldBox">
+          <label>Fotoğraf gibi akma <span id="ciHoldV">Kapalı</span></label>
+          <div class="row" id="ciHold" style="flex-wrap:wrap;gap:4px">
+            <button data-h="0">Kapalı</button><button data-h="0.1">0.1 sn</button><button data-h="0.2">0.2 sn</button><button data-h="0.5">0.5 sn</button><button data-h="1">1 sn</button>
+          </div>
+          <input type="range" id="ciHoldR" min="0" max="200" step="5" value="0" aria-label="Her karenin ekranda kalma süresi" style="margin-top:8px">
+          <p class="hint">Video akmaz; art arda fotoğraflar gibi kare kare atlar. Süre, her karenin ekranda kalma süresidir. Ses ve klip süresi değişmez.</p>
+        </div>
         <div id="ciAudio">
         <label>Klip sesi <span id="ciVolV">100%</span></label>
         <div class="row"><input type="range" id="ciVol" min="0" max="200" value="100"><button class="auto" id="ciMute">Sessiz</button></div>
@@ -1518,7 +1526,8 @@ function seek(t){
   if (!S.clips.length){ draw(); updTime(); return; }
   const {i, local} = locate(S.t);
   if (S.playing){ startClip(i, local); syncVO(); musicTick(true); }
-  else { S.cur = i; const c = S.clips[i]; c.el.currentTime = clamp(c.in + mapOf(c).toSrc(local), 0, c.dur - 0.001); }
+  else { S.cur = i; const c = S.clips[i], h = holdOf(c); hf.stale = true;
+    c.el.currentTime = clamp(c.in + mapOf(c).toSrc(h ? Math.floor(local/h + 1e-4)*h : local), 0, c.dur - 0.001); } // akma efektinde dururken de adımın ilk karesi
   draw(); updTime();
 }
 // Yaklaşan kliplerin videosunu önceden konumla: geçişte arama (seek) beklenmesin.
@@ -1816,13 +1825,27 @@ function drawOutgoingPhoto(W, H){
   prevCtx.drawImage(cv, 0, 0); prevTag = i - 1;
   ctx.fillStyle = S.bg; ctx.fillRect(0, 0, W, H);
 }
+// Fotoğraf gibi akma: video arkada normal oynar, ekranda her adımın ilk karesi kalır
+const holdOf = c => c.el.isPhoto ? 0 : c.hold || 0;
+const hf = {cv: document.createElement('canvas'), key: '', idx: -1, stale: false}; hf.g = hf.cv.getContext('2d', {alpha: false});
+function heldFrame(c){
+  const h = holdOf(c), el = c.el, w = el.videoWidth, vh = el.videoHeight; if (!h || !w) return null;
+  const key = [c.id, c.mid, c.in, c.speed, c.ramp, h].join('|'), idx = Math.floor((S.t - offsets()[S.clips.indexOf(c)])/h + 1e-4);
+  if (key !== hf.key || idx !== hf.idx || (hf.stale && !el.seeking)){
+    if (hf.cv.width !== w || hf.cv.height !== vh){ hf.cv.width = w; hf.cv.height = vh; }
+    hf.g.drawImage(el, 0, 0, w, vh); hf.cv._ver = (hf.cv._ver || 0) + 1;
+    hf.key = key; hf.idx = idx; hf.stale = el.seeking; // arama sürüyorsa kare gelince yenile
+  }
+  return hf.cv;
+}
 function drawVideo(c, W, H){
   const LKc = cmp ? {...lookOf(c), ...PLAIN} : lookOf(c), look = `brightness(${LKc.bright}%) contrast(${LKc.contrast}%) saturate(${LKc.sat}%)` + filterCss(LKc);
   let r = videoRect(c, W, H); const frame = c.el.isPhoto && c.frame && c.frame !== 'none' ? c.frame : '';
   if (frame){ const s1 = srcRect(c), k = Math.min(W*0.7/s1.sw, H*0.64/s1.sh); r = {x: (W - s1.sw*k)/2, y: (H - s1.sh*k)/2, w: s1.sw*k, h: s1.sh*k}; }
   const gaps = !!frame || r.x > 0.5 || r.y > 0.5 || r.x + r.w < W - 0.5 || r.y + r.h < H - 0.5;
-  let src = c.el.img || c.el, s = srcRect(c), gl = false;
-  const src0 = src, s0 = s, geo = geoOf(c), still = !!c.el.isPhoto, px = cv.width / W, vw0 = c.el.videoWidth, vh0 = c.el.videoHeight, r0 = r;
+  const held = heldFrame(c);
+  let src = held || c.el.img || c.el, s = srcRect(c), gl = false;
+  const src0 = src, s0 = s, geo = geoOf(c), still = !!c.el.isPhoto || !!held, px = cv.width / W, vw0 = c.el.videoWidth, vh0 = c.el.videoHeight, r0 = r;
   const useGl = (!plainLook(LKc) || hasPict(LKc.efx) || geo.rot || geo.fx || geo.fy || geo.tilt) && GFX.ok();
   const mv = c.move || 'none';
   if (mv !== 'none'){ // kamera hareketi: klip ilerledikçe yakınlaş / kay / salla
@@ -1986,7 +2009,7 @@ void main(){
       else vid[name] = T; T.fresh = true;
     } else gl.bindTexture(gl.TEXTURE_2D, T.tex);
     T.used = ++tick;
-    if (T.fresh || !still){ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); T.mips = false; T.fresh = false; }
+    if (T.fresh || !still || T.ver !== src._ver){ T.ver = src._ver; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); T.mips = false; T.fresh = false; }
     if (mips && !T.mips){ gl.generateMipmap(gl.TEXTURE_2D); T.mips = true; }
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, T.mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
   }
@@ -2673,7 +2696,7 @@ function refresh(){
   if (sc){
     $('ciName').textContent = sc.el.isPhoto ? `${sc.name} · fotoğraf` : `${sc.name} · kaynak ${sc.dur.toFixed(2)} sn`;
     const v = pick(o => !o.el.isPhoto), p = pick(o => o.el.isPhoto), t = pick(o => S.clips.indexOf(o) > 0);
-    $('ciSpeedBox').style.display = v ? 'block' : 'none'; $('ciPhoto').style.display = p ? 'block' : 'none'; $('ciAudio').style.display = v ? 'block' : 'none';
+    $('ciSpeedBox').style.display = v ? 'block' : 'none'; $('ciPhoto').style.display = p ? 'block' : 'none'; $('ciAudio').style.display = $('ciHoldBox').style.display = v ? 'block' : 'none';
     $('ciTransBox').style.display = t ? 'block' : 'none'; $('ciTrans').value = t && t.trans || 'auto';
     $('ciMove').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === (E.move || 'none')));
     if (v){
@@ -2683,6 +2706,8 @@ function refresh(){
       if (document.activeElement !== $('ciSpeedR')) $('ciSpeedR').value = Math.round(Math.log2(spd(v)) * 100);
       $('ciRamp').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.r === rp));
       if (document.activeElement !== $('ciTarget')) $('ciTarget').placeholder = len(v).toFixed(1);
+      { const h = holdOf(v); $('ciHoldV').textContent = h ? 'kare başına ' + h.toFixed(2).replace(/0$/, '') + ' sn' : 'Kapalı';
+        $('ciHold').querySelectorAll('button').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.h - h) < 1e-6)); if (document.activeElement !== $('ciHoldR')) $('ciHoldR').value = Math.round(h*100); }
       $('ciVol').value = Math.round(v.vol*100); $('ciVolV').textContent = Math.round(v.vol*100) + '%';
       $('ciMute').classList.toggle('on', v.muted); $('ciMute').textContent = v.muted ? 'Sessiz ✓' : 'Sessiz';
     }
@@ -2767,7 +2792,7 @@ function drawTimeline(){
     b.style.left = (off[i]*S.pps) + 'px'; b.style.width = Math.max(4, len(c)*S.pps - 2) + 'px';
     const th = MEDIA[c.mid] && MEDIA[c.mid].thumb;
     if (th) b.style.backgroundImage = `linear-gradient(rgba(23,26,33,.05), rgba(23,26,33,.55)), url(${th})`;
-    const extra = (marks.has(c.id) ? '<span class="bdg">✓</span>' : '') + (c.el.isPhoto ? '<span class="bdg">foto</span>' : '') + (spd(c) !== 1 || rampOf(c) !== 'none' ? `<span class="bdg">${+spd(c).toFixed(2)}x${rampOf(c) !== 'none' ? ' ∿' : ''}</span>` : '') + (c.muted ? '<span class="bdg">sessiz</span>' : '');
+    const extra = (holdOf(c) ? '<span class="bdg">kare kare</span>' : '') + (marks.has(c.id) ? '<span class="bdg">✓</span>' : '') + (c.el.isPhoto ? '<span class="bdg">foto</span>' : '') + (spd(c) !== 1 || rampOf(c) !== 'none' ? `<span class="bdg">${+spd(c).toFixed(2)}x${rampOf(c) !== 'none' ? ' ∿' : ''}</span>` : '') + (c.muted ? '<span class="bdg">sessiz</span>' : '');
     b.innerHTML = `<span></span>${extra}<small>${len(c).toFixed(2)} sn</small>`;
     b.querySelector('span').textContent = (i+1) + '. ' + c.name;
     b.dataset.id = c.id;
@@ -3183,6 +3208,10 @@ $('ciSpeedAll').onclick = () => { const c = targets().find(o => !o.el.isPhoto &&
   captureNow(); let n = 0; retime(() => { for (const o of S.clips) if (!o.el.isPhoto && o !== c){ changeSpeed(o, o2 => { o2.speed = c.speed || 1; o2.ramp = c.ramp || 'none'; }); n++; } });
   seek(Math.min(S.t, total())); refresh(); captureNow(); toast(n ? `${n} klibe uygulandı` : 'Başka video klip yok'); };
 $('ciPDur').oninput = e => withMany(l => { retime(() => { for (const c of l) c.out = c.in + e.target.value/10; }); seek(S.t); }, c => c.el.isPhoto);
+// değer değişince duran önizleme yeni adımın ilk karesine gitsin
+const setHold = v => { withMany(l => { for (const c of l) c.hold = v; }, c => !c.el.isPhoto); seek(S.t); };
+$('ciHold').onclick = e => { const b = e.target.closest('button'); if (b) setHold(+b.dataset.h); };
+$('ciHoldR').oninput = e => setHold(e.target.value/100);
 $('ciKB').onchange = e => withMany(l => { for (const c of l) c.kb = e.target.checked; }, c => c.el.isPhoto);
 const tx1 = fn => e => { const x = selTxt(); if (!x) return; fn(x, e); refresh(); };
 const tx = fn => e => { const x = selTxt(); if (!x) return; const l = markedT().length ? sameKind(x) : [x];
@@ -3934,6 +3963,7 @@ function changes(c = cropClip()){
     if (!ph && (c.in > 0.05 || c.out < c.dur - 0.05)) add('clip', 'cut', `Kesildi: ${(c.out - c.in).toFixed(1)}/${c.dur.toFixed(1)} sn`, 'pMedia', 'ciIn');
     if (spd(c) !== 1) add('clip', 'speed', 'Hız ' + +spd(c).toFixed(2) + 'x', 'pMedia', 'ciSpeed', () => retime(() => c.speed = 1));
     if (rampOf(c) !== 'none') add('clip', 'ramp', 'Hız eğrisi: ' + chgBtn('ciRamp', 'r', rampOf(c)), 'pMedia', 'ciRamp', () => retime(() => c.ramp = 'none'));
+    if (holdOf(c)) add('clip', 'hold', 'Fotoğraf gibi akma ' + holdOf(c).toFixed(2).replace(/0$/, '') + ' sn', 'pMedia', 'ciHold', () => c.hold = 0);
     if (S.clips.indexOf(c) > 0 && (c.trans || 'auto') !== 'auto') add('clip', 'trans', 'Giriş geçişi: ' + ($('ciTrans').querySelector(`[value="${c.trans}"]`)?.textContent || c.trans), 'pMedia', 'ciTrans', () => c.trans = 'auto');
     if ((c.move || 'none') !== 'none') add('clip', 'move', 'Kamera: ' + chgBtn('ciMove', 'm', c.move), 'pMedia', 'ciMove', () => c.move = 'none');
     else if (ph && c.kb === false) add('clip', 'kb', 'Ken Burns kapalı', 'pMedia', 'ciKB', () => c.kb = true);
@@ -4107,7 +4137,7 @@ function snapshot(){
   const o = {v:1};
   for (const k of LOOK) o[k] = S[k];
   o.duck = {...S.duck};
-  o.clips = S.clips.map(c => { CLIPS[c.id] = c; return {id:c.id, mid:c.mid, in:c.in, out:c.out, vol:c.vol, muted:c.muted, label:c.label, panX:c.panX||0, panY:c.panY||0, kb:c.kb !== false, speed:c.speed || 1, ramp:c.ramp || 'none', crop:cropOf(c), ...geoOf(c), trans:c.trans || 'auto', move:c.move || 'none', frame:c.frame || 'none', look:c.look ? {...c.look} : null}; });
+  o.clips = S.clips.map(c => { CLIPS[c.id] = c; return {id:c.id, mid:c.mid, in:c.in, out:c.out, vol:c.vol, muted:c.muted, label:c.label, panX:c.panX||0, panY:c.panY||0, kb:c.kb !== false, speed:c.speed || 1, ramp:c.ramp || 'none', hold:c.hold || 0, crop:cropOf(c), ...geoOf(c), trans:c.trans || 'auto', move:c.move || 'none', frame:c.frame || 'none', look:c.look ? {...c.look} : null}; });
   o.texts = S.texts.map(({_bb, ...x}) => x);
   o.music = S.music ? {aid:S.music.aid, name:S.music.name, vol:S.music.vol, start:S.music.start, loop:S.music.loop, fadeIn:S.music.fadeIn, fadeOut:S.music.fadeOut, duck:S.music.duck} : lost.music;
   o.vo = S.vo ? {vid:S.vo.vid, name:S.vo.name, in:S.vo.in, out:S.vo.out, offset:S.vo.offset, fadeIn:S.vo.fadeIn, fadeOut:S.vo.fadeOut} : lost.vo;
