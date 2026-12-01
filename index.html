@@ -282,6 +282,11 @@ label.chk input{width:16px;flex:0 0 auto}
 #countdown{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font:800 104px "Plus Jakarta Sans",system-ui;color:#fff;text-shadow:0 6px 24px rgba(0,0,0,.5);pointer-events:none;z-index:4}
 #recDot{position:absolute;top:24px;left:50%;transform:translateX(-50%);display:none;background:var(--danger);color:#fff;font-weight:700;font-size:12px;padding:5px 12px;border-radius:20px;z-index:4}
 
+.hgG{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px}
+.hgG button{padding:0;min-height:0;display:flex;flex-direction:column;gap:3px;background:none;border:0;box-shadow:none;overflow:hidden}
+.hgG canvas{width:100%;aspect-ratio:9/12;object-fit:cover;border-radius:6px;border:1px solid var(--line);display:block}
+.hgG button:hover canvas{border-color:var(--acc)}
+.hgG small{font-size:10.5px;color:var(--muted);line-height:1.2;white-space:normal;text-align:center}
 #vu{position:absolute;right:4px;top:16px;bottom:16px;width:11px;padding:0;border:0;background:none;box-shadow:none;min-height:0;display:flex;gap:1px;cursor:pointer}
 #vu i{flex:1;position:relative;border-radius:2px;background:linear-gradient(0deg,#2fb67a 0%,#2fb67a 70%,#ffb020 90%,var(--danger) 100%);overflow:hidden}
 #vu i b{position:absolute;left:0;right:0;top:0;height:100%;background:var(--panel2)}
@@ -435,7 +440,15 @@ label.chk input{width:16px;flex:0 0 auto}
       <input type="file" id="fileVideo" accept="video/*,image/*" multiple hidden>
       <div class="markBar" id="markBar" hidden></div>
       <div class="list" id="clipList"></div>
-      <div class="sec" style="margin-top:12px" data-sec="photo"><div class="secHd"><button class="secH" aria-expanded="false"><b>Toplu fotoğraf</b><em data-d=""></em></button></div><div class="secB">
+      <div class="sec" style="margin-top:12px" data-sec="hazir"><div class="secHd"><button class="secH" aria-expanded="false"><b>Hazır görseller</b><em data-d=""></em></button></div><div class="secB">
+        <label class="chk"><input type="checkbox" id="hgTxt" checked> Yazıyla ekle</label>
+        <div id="hgBox"></div>
+        <label>Kendi rengin</label>
+        <div class="row" style="align-items:center"><input type="color" id="hgA" value="#1f3b73" aria-label="Birinci renk"><input type="color" id="hgB" value="#c2417c" aria-label="İkinci renk" disabled><label class="chk" style="margin:0"><input type="checkbox" id="hgTwo"> Degrade</label><button id="hgOwn">Ekle</button></div>
+        <label>Seçili ya da işaretli klipler</label>
+        <button id="hgBW" style="width:100%" title="Yeniden basınca önceki renge döner">Klibi siyah beyaz yap</button>
+      </div></div>
+      <div class="sec" data-sec="photo"><div class="secHd"><button class="secH" aria-expanded="false"><b>Toplu fotoğraf</b><em data-d=""></em></button></div><div class="secB">
       <div id="photoBox">
         <button id="phAdd" style="width:100%">🖼 Fotoğrafları seç</button>
         <input type="file" id="filePhotos" accept="image/*" multiple hidden>
@@ -5382,6 +5395,76 @@ function drawFlags(){
 }
 // Kareyi dondur: görünen kare fotoğraf klibi olur, klip oradan ikiye ayrılır
 let freezing = false;
+// ---------- hazır görseller: tarayıcı çizer, fotoğraf gibi projeye eklenir ----------
+// her öğe: [ad, grup, zemin açık mı, çizim(g, w, h, rnd), yazının yeri]. rnd tohumlu: küçük resim ile eklenen görsel aynı çıkar
+const HG = (() => {
+  const solid = c => (g, w, h) => { g.fillStyle = c; g.fillRect(0, 0, w, h); };
+  const grad = (cs, ang = 90) => (g, w, h) => { const a = ang*Math.PI/180, x = Math.cos(a), y = Math.sin(a), L = Math.abs(x)*w/2 + Math.abs(y)*h/2, q = g.createLinearGradient(w/2 - x*L, h/2 - y*L, w/2 + x*L, h/2 + y*L);
+    cs.forEach((c, i) => q.addColorStop(i/(cs.length - 1), c)); g.fillStyle = q; g.fillRect(0, 0, w, h); };
+  const glow = (g, x, y, r, c, a) => { const q = g.createRadialGradient(x, y, 0, x, y, r); g.globalAlpha = a; q.addColorStop(0, c); q.addColorStop(1, c + '00'); g.fillStyle = q; g.fillRect(x - r, y - r, 2*r, 2*r); g.globalAlpha = 1; };
+  const vig = (g, w, h, a) => { const q = g.createRadialGradient(w/2, h/2, Math.min(w, h)*0.3, w/2, h/2, Math.hypot(w, h)*0.55); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, `rgba(0,0,0,${a})`); g.fillStyle = q; g.fillRect(0, 0, w, h); };
+  const specks = (g, w, h, R, n, c, s0, s1, a) => { g.fillStyle = c; const u = Math.min(w, h); for (let i = 0; i < n; i++){ g.globalAlpha = a*R(); const s = u*(s0 + (s1 - s0)*R()); g.fillRect(R()*w, R()*h, s, s); } g.globalAlpha = 1; };
+  const blots = (g, w, h, R, n, c, a) => { for (let i = 0; i < n; i++) glow(g, R()*w, R()*h, Math.min(w, h)*(0.1 + R()*0.35), c, a*R()); };
+  const u = (w, h) => Math.min(w, h);
+  return {
+    siyah: ['Siyah', 'Düz', 0, solid('#000000')], beyaz: ['Beyaz', 'Düz', 1, solid('#ffffff')], gri: ['Koyu gri', 'Düz', 0, solid('#24262b')], krem: ['Krem', 'Düz', 1, solid('#f3ead8')], laci: ['Lacivert', 'Düz', 0, solid('#0f1f3d')], bordo: ['Bordo', 'Düz', 0, solid('#5a1020')],
+    batim: ['Gün batımı', 'Degrade', 0, grad(['#2b1055', '#b0305c', '#ff8a3d'])], gece: ['Gece mavisi', 'Degrade', 0, grad(['#050914', '#12274f', '#27508a'])], mor: ['Mor pembe', 'Degrade', 0, grad(['#4b1d95', '#b5309a', '#ff6fa5'], 60)], sonb: ['Sonbahar', 'Degrade', 0, grad(['#3a1c0d', '#8f3d12', '#d9822b'])], okya: ['Okyanus', 'Degrade', 0, grad(['#04263a', '#0b6680', '#2fb5b0'])], sbd: ['Siyah beyaz', 'Degrade', 0, grad(['#000000', '#2b2b2b', '#b8b8b8'])],
+    kagit: ['Eski kâğıt', 'Doku', 1, (g, w, h, R) => { solid('#e6d3ac')(g, w, h); blots(g, w, h, R, 26, '#8a5a22', 0.28); blots(g, w, h, R, 14, '#fff6dc', 0.4); specks(g, w, h, R, 1400, '#5c3a14', 0.001, 0.004, 0.3); vig(g, w, h, 0.4); }],
+    tahta: ['Kara tahta', 'Doku', 0, (g, w, h, R) => { solid('#1d3a30')(g, w, h); blots(g, w, h, R, 22, '#dfe9e2', 0.13); g.lineCap = 'round'; g.strokeStyle = '#eef5f0'; for (let i = 0; i < 70; i++){ g.globalAlpha = 0.015 + R()*0.03; g.lineWidth = u(w, h)*(0.01 + R()*0.05); const x = R()*w, y = R()*h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (R() - 0.3)*w*0.6, y + (R() - 0.5)*h*0.1); g.stroke(); } g.globalAlpha = 1; specks(g, w, h, R, 900, '#ffffff', 0.001, 0.003, 0.25); vig(g, w, h, 0.45); }],
+    beton: ['Beton', 'Doku', 0, (g, w, h, R) => { solid('#77797a')(g, w, h); blots(g, w, h, R, 40, '#3d4042', 0.35); blots(g, w, h, R, 24, '#b9bbba', 0.3); specks(g, w, h, R, 2200, '#26282a', 0.001, 0.005, 0.35); specks(g, w, h, R, 1200, '#d8d9d7', 0.001, 0.003, 0.3); vig(g, w, h, 0.45); }],
+    gren: ['Film greni', 'Doku', 0, (g, w, h, R) => { grad(['#1c1a18', '#3a342e', '#1a1817'])(g, w, h); specks(g, w, h, R, 9000, '#f5e9d8', 0.001, 0.003, 0.16); specks(g, w, h, R, 6000, '#000000', 0.001, 0.003, 0.3); g.strokeStyle = '#f5e9d8'; g.lineWidth = u(w, h)*0.0014; for (let i = 0; i < 7; i++){ g.globalAlpha = 0.05 + R()*0.12; const x = R()*w, y = R()*h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (R() - 0.5)*6, y + h*(0.1 + R()*0.5)); g.stroke(); } g.globalAlpha = 1; vig(g, w, h, 0.6); }],
+    defter: ['Çizgili defter', 'Doku', 1, (g, w, h, R) => { solid('#fbf8ee')(g, w, h); const s = u(w, h)*0.062; g.strokeStyle = '#a9c4e0'; g.lineWidth = u(w, h)*0.0022; for (let y = s*2.2; y < h; y += s){ g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } g.strokeStyle = '#e08a8a'; g.beginPath(); g.moveTo(u(w, h)*0.12, 0); g.lineTo(u(w, h)*0.12, h); g.stroke(); specks(g, w, h, R, 400, '#8a7a5a', 0.001, 0.002, 0.2); }],
+    burus: ['Buruşuk siyah', 'Doku', 0, (g, w, h, R) => { solid('#131313')(g, w, h); for (let i = 0; i < 90; i++){ const x = R()*w, y = R()*h, r = u(w, h)*(0.08 + R()*0.3), a = R()*7, p = k => [x + Math.cos(a + k)*r*(0.5 + R()), y + Math.sin(a + k)*r*(0.5 + R())], A = p(0), B = p(2), C = p(4), q = g.createLinearGradient(A[0], A[1], B[0], B[1]); q.addColorStop(0, R() < 0.5 ? '#ffffff' : '#000000'); q.addColorStop(1, '#00000000'); g.globalAlpha = 0.03 + R()*0.07; g.fillStyle = q; g.beginPath(); g.moveTo(...A); g.lineTo(...B); g.lineTo(...C); g.fill(); } g.globalAlpha = 1; vig(g, w, h, 0.4); }],
+    bokeh: ['Bokeh', 'Işık', 0, (g, w, h, R) => { grad(['#0a0d1a', '#1d1430', '#2a130f'])(g, w, h); const C = ['#ffb35c', '#ff7a59', '#ffd98a', '#7aa8ff', '#e07bd0']; for (let i = 0; i < 46; i++){ const x = R()*w, y = R()*h, r = u(w, h)*(0.02 + R()*0.09), c = C[Math.floor(R()*5)]; g.globalAlpha = 0.06 + R()*0.22; g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.globalAlpha *= 1.3; g.strokeStyle = c; g.lineWidth = r*0.06; g.stroke(); } g.globalAlpha = 1; blots(g, w, h, R, 8, '#ffb35c', 0.25); }],
+    spot: ['Spot ışığı', 'Işık', 0, (g, w, h) => { solid('#08080a')(g, w, h); const q = g.createLinearGradient(0, 0, 0, h*0.95); q.addColorStop(0, 'rgba(255,244,220,.5)'); q.addColorStop(1, 'rgba(255,244,220,0)'); for (let k = 0; k < 9; k++){ g.globalAlpha = 0.14; g.fillStyle = q; const s = u(w, h)*(0.06 + k*0.045); g.beginPath(); g.moveTo(w/2 - s*0.14, -1); g.lineTo(w/2 + s*0.14, -1); g.lineTo(w/2 + s*1.15, h); g.lineTo(w/2 - s*1.15, h); g.fill(); } g.globalAlpha = 1; g.save(); g.translate(w/2, h*0.86); g.scale(1, 0.2); glow(g, 0, 0, u(w, h)*0.55, '#fff0d2', 0.55); g.restore(); }],
+    neon: ['Neon çizgiler', 'Işık', 0, (g, w, h) => { grad(['#07030f', '#140a2a', '#07030f'])(g, w, h); const U = u(w, h); for (const [c, a, d] of [['#ff2d9b', -0.5, 0.16], ['#22d3ee', -0.5, 0.26], ['#ff2d9b', -0.5, 0.84], ['#22d3ee', -0.5, 0.74]]){ const L = Math.hypot(w, h), x = w/2, y = h*d; g.save(); g.translate(x, y); g.rotate(a); g.strokeStyle = c; for (const [lw, al] of [[0.09, 0.05], [0.055, 0.08], [0.028, 0.16], [0.012, 0.5]]){ g.globalAlpha = al; g.lineWidth = U*lw; g.beginPath(); g.moveTo(-L, 0); g.lineTo(L, 0); g.stroke(); } g.globalAlpha = 1; g.strokeStyle = '#fff'; g.lineWidth = U*0.004; g.beginPath(); g.moveTo(-L, 0); g.lineTo(L, 0); g.stroke(); g.restore(); } }],
+    sis: ['Sisli siyah', 'Işık', 0, (g, w, h, R) => { solid('#050607')(g, w, h); for (let i = 0; i < 46; i++){ g.save(); g.translate(R()*w, h*(0.45 + R()*0.6)); g.scale(1.8, 0.7); glow(g, 0, 0, u(w, h)*(0.15 + R()*0.35), '#aeb9c4', 0.03 + R()*0.07); g.restore(); } vig(g, w, h, 0.5); }],
+    yildiz: ['Yıldızlı gökyüzü', 'Işık', 0, (g, w, h, R) => { grad(['#02040c', '#0a1330', '#1b2450'])(g, w, h); blots(g, w, h, R, 14, '#5a4aa0', 0.22); specks(g, w, h, R, 900, '#ffffff', 0.0008, 0.0028, 0.9); for (let i = 0; i < 26; i++){ const x = R()*w, y = R()*h; glow(g, x, y, u(w, h)*(0.006 + R()*0.016), '#dfe8ff', 0.9); } }],
+    altin: ['Altın toz', 'Işık', 0, (g, w, h, R) => { grad(['#0b0805', '#1d1308', '#0b0805'])(g, w, h); blots(g, w, h, R, 8, '#b5802a', 0.25); for (let i = 0; i < 520; i++){ const k = R(), x = R()*w, y = h*(0.15 + 0.7*R() + (R() - 0.5)*0.3); glow(g, x, y, u(w, h)*(0.002 + k*k*k*0.02), R() < 0.5 ? '#ffd98a' : '#e0a63c', 0.2 + R()*0.7); } }],
+    sinema: ['Sinema bandı', 'Çerçeve', 0, (g, w, h, R) => { const b = h*(h > w ? 0.17 : 0.12); grad(['#2a2f3a', '#1a1d25'])(g, w, h); specks(g, w, h, R, 2500, '#ffffff', 0.001, 0.002, 0.08); g.fillStyle = '#000'; g.fillRect(0, 0, w, b); g.fillRect(0, h - b, w, b); }],
+    pola: ['Polaroid', 'Çerçeve', 1, (g, w, h, R) => { solid('#cdbfa8')(g, w, h); blots(g, w, h, R, 16, '#7a6546', 0.2); const W = Math.min(w*0.82, h*0.62), H = W*1.2, x = (w - W)/2, y = (h - H)/2, m = W*0.06; g.save(); g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = W*0.06; g.shadowOffsetY = W*0.02; g.fillStyle = '#fbfaf6'; g.fillRect(x, y, W, H); g.restore(); const q = g.createLinearGradient(0, y, 0, y + W); q.addColorStop(0, '#39424e'); q.addColorStop(1, '#7d6a5c'); g.fillStyle = q; g.fillRect(x + m, y + m, W - 2*m, W - 2*m); }, (w, h) => { const W = Math.min(w*0.82, h*0.62), H = W*1.2; return [((h - H)/2 + W + (H - W)*0.4)/h, 64]; }],
+    alinti: ['Alıntı kartı', 'Çerçeve', 1, (g, w, h) => { grad(['#3d4a6b', '#22293d'])(g, w, h); const W = w*0.84, H = Math.min(h*0.56, W*1.15), x = (w - W)/2, y = (h - H)/2, r = u(w, h)*0.04; g.save(); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = r*1.4; g.fillStyle = '#faf7f0'; g.beginPath(); g.roundRect(x, y, W, H, r); g.fill(); g.restore(); g.fillStyle = '#d8a657'; for (const k of [0, 1]){ const s = u(w, h)*0.042, X = x + s*1.9 + k*s*2.5, Y = y + s*2.1; g.beginPath(); g.arc(X, Y, s, 0, 7); g.fill(); g.beginPath(); g.moveTo(X - s, Y); g.quadraticCurveTo(X - s, Y - s*1.8, X + s*0.6, Y - s*1.9); g.quadraticCurveTo(X - s*0.2, Y - s*1.2, X, Y); g.fill(); } }],
+    ince: ['İnce beyaz çerçeve', 'Çerçeve', 0, (g, w, h) => { solid('#0e0f12')(g, w, h); const m = u(w, h)*0.06; g.strokeStyle = '#ffffff'; g.lineWidth = u(w, h)*0.005; g.strokeRect(m, m, w - 2*m, h - 2*m); }]
+  };
+})();
+function hgPaint(g, w, h, fn){ let s = 20261202; fn(g, w, h, () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; }); }
+const hgLight = c => { const v = parseInt(c.slice(1), 16); return (0.299*(v >> 16) + 0.587*(v >> 8 & 255) + 0.114*(v & 255)) > 150; };
+let hgBusy = false;
+async function hgAdd(name, light, fn, pos){
+  if (hgBusy || S.exporting || exPrep) return; if (fixOn) setFix(false); hgBusy = true; stop();
+  try {
+    const [W, H] = FORMATS[S.fmt], t = document.createElement('canvas'); t.width = W; t.height = H; hgPaint(t.getContext('2d'), W, H, fn);
+    const b = await new Promise(r => t.toBlob(r, 'image/jpeg', 0.95)); if (!b) return toast('Görsel çizilemedi');
+    const f = new File([b], name + '.jpg', {type: 'image/jpeg'}), m = await loadMedia(f, f.name);
+    if (S.exporting || fixOn) return toast('Görsel eklenmedi, yeniden dene');
+    store.put('m:' + m.mid, f); captureNow();
+    const c = {id: uid++, mid: m.mid, name: f.name, el: m.el, dur: m.dur, in: 0, out: 3, vol: 1, muted: false, label: '', kb: false, move: 'none', frame: 'none'}, k = S.clips.length ? locate(S.t).i + 1 : 0;
+    CLIPS[c.id] = c; retime(() => S.clips.splice(k, 0, c)); S.sel = c.id; S.focus = 'clip'; const at = offsets()[k];
+    seek(at + 0.001);
+    if ($('hgTxt').checked){ const [y, size] = pos ? pos(W, H) : [0.5, 96];
+      addText({y, size, start: at, end: at + 3, color: light ? '#111111' : '#ffffff', strokeW: light ? 0 : 8}); captureNow(); const a = $('txText'); if (a){ a.focus({preventScroll: true}); a.select(); } }
+    else { showClip(); refresh(); captureNow(); }
+    toast(name + ' eklendi');
+  } catch(e){ console.error(e); toast('Görsel eklenemedi: ' + e.message); } finally { hgBusy = false; }
+}
+// küçük resimler bölüm ilk açıldığında çizilir
+function hgBuild(){
+  if ($('hgBox').firstChild) return; let gr = '', box = null;
+  for (const k in HG){ const [name, g, light, fn, pos] = HG[k]; if (g !== gr){ gr = g; const l = document.createElement('label'); l.textContent = g; box = document.createElement('div'); box.className = 'hgG'; $('hgBox').append(l, box); }
+    const b = document.createElement('button'), c = document.createElement('canvas'); c.width = 108; c.height = 192; hgPaint(c.getContext('2d'), 108, 192, fn); b.title = name; b.setAttribute('aria-label', name + ' ekle'); const s = document.createElement('small'); s.textContent = name; b.append(c, s); b.onclick = () => hgAdd(name, light, fn, pos); box.append(b); }
+}
+{ const q = document.querySelector('.sec[data-sec="hazir"] .secB'); new IntersectionObserver((e, o) => { if (e.some(x => x.isIntersecting)){ o.disconnect(); hgBuild(); } }).observe(q); }
+$('hgOwn').onclick = () => { const a = $('hgA').value, b = $('hgB').value, two = $('hgTwo').checked; hgAdd(two ? 'Kendi degradem' : 'Kendi rengim', hgLight(a) && (!two || hgLight(b)), (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, a); q.addColorStop(1, two ? b : a); g.fillStyle = q; g.fillRect(0, 0, w, h); }); };
+$('hgTwo').onchange = () => $('hgB').disabled = !$('hgTwo').checked;
+// siyah beyaz: klibin önceki filtresi look.bw0'da saklanır, yeniden basınca geri gelir
+$('hgBW').onclick = () => {
+  const l = targets(); if (!l.length) return toast('Önce bir klip seç ya da işaretle'); captureNow();
+  const all = l.every(c => lookOf(c).filter === 'bw');
+  for (const c of l){ const L = c.look || {};
+    if (all){ const {bw0, filter, filterAmt, ...r} = L; c.look = bw0 ? {...r, ...bw0} : {...r, filter: 'none', filterAmt: 1}; if (!Object.keys(c.look).length) c.look = null; }
+    else if (lookOf(c).filter !== 'bw'){ const bw0 = {}; for (const k of ['filter', 'filterAmt']) if (k in L) bw0[k] = L[k]; c.look = {...L, filter: 'bw', filterAmt: 1, bw0}; } }
+  refresh(); syncLook(); draw(); captureNow(); toast(all ? 'Önceki renge dönüldü' : l.length > 1 ? l.length + ' klip siyah beyaz' : 'Klip siyah beyaz');
+};
 async function freezeFrame(){
   if (!S.clips.length) return toast('Önce video yükle');
   if (freezing) return; stop();

@@ -48,6 +48,7 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 - **Yazı animasyonu:** giriş (belirme, büyüme, kayma, daktilo, kelime kelime), çıkış (solma, küçülme), süre ayarı
 - **Otomatik kısma:** konuşurken video sesini kendiliğinden kısar
 - **Dışa aktarma:** standart MP4 (H.264 + AAC, sabit kare hızı; profil Chrome'da High, Safari'de Baseline), WhatsApp ve Instagram'da sorunsuz açılır; tek kare PNG. Chrome'da 1080p (30/60 fps) ya da 4K (30 fps) ve üç kalite; Safari'de 1080p 30 fps
+- **Hazır görseller:** 28 arka plan (düz, degrade, doku, ışık, çerçeve) ve kendi rengin; tek tıkla 3 sn'lik klip olarak, istenirse üstünde yazıyla eklenir. Görselleri tarayıcı çizer, dış dosya ve lisans yoktur. Seçili ya da işaretli klipler tek tuşla siyah beyaz olur
 - **Ses düzeyi:** dışa aktarırken bütün ses ölçülüp (ITU-R BS.1770) yaklaşık -14 LUFS'a getirilir, tepe sınırlayıcı patlamayı önler; istenirse olduğu gibi bırakılır. Önizlemede sol/sağ seviye göstergesi
 
 - **Otomatik kayıt:** videolar, yazılar, ses ve ayarlar tarayıcıda (IndexedDB) saklanır; sayfa yenilense de kaldığın yerden devam edersin. "Sıfırla" hepsini siler.
