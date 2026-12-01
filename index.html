@@ -206,6 +206,18 @@ footer{border-top:1px solid var(--line);background:var(--panel)}
 #trTexts .blk:hover:before,#trTexts .blk:hover:after,#trTexts .blk.sel:before,#trTexts .blk.sel:after{opacity:1}
 #trTexts .blk.dragging{opacity:.8;box-shadow:0 6px 16px rgba(23,26,33,.25);z-index:3}
 #ruler{touch-action:none}
+#flags{position:absolute;inset:0;pointer-events:none;z-index:4}
+#flags em{position:absolute;top:0}
+.flag{bottom:0;border-left:1px dashed #8a3ffc;margin-left:-.5px}
+.flag:before{content:"";position:absolute;left:-5px;top:0;width:10px;height:12px;background:#8a3ffc;clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%)}
+.beat{top:12px!important;height:6px;border-left:2px solid #22a06b;margin-left:-1px}
+.blk canvas.wv{position:absolute;left:0;bottom:0;width:100%;height:18px;pointer-events:none;background:rgba(23,26,33,.45);opacity:.85}
+#trClips .blk span,#trClips .blk small{position:relative}
+dialog{margin:auto;border:0;border-radius:var(--rs);padding:20px;background:var(--panel);color:var(--text);width:min(460px,92vw);max-height:88vh;overflow:auto;box-shadow:0 20px 50px rgba(23,26,33,.25)}
+dialog::backdrop{background:rgba(23,26,33,.45)}
+dialog h3{margin:0 0 12px} dialog>button,dialog>.row{margin-top:14px}
+dialog dl{display:grid;grid-template-columns:auto 1fr;gap:7px 16px;margin:0;font-size:13px} dialog dt{font-weight:700;white-space:nowrap} dialog dd{margin:0}
+#pasteList{display:grid;gap:8px} #pasteList label{margin:0}
 #ph{cursor:ew-resize}
 .zoomCtl{display:flex;align-items:center;gap:2px}
 .zoomCtl input{width:110px}
@@ -342,6 +354,7 @@ label.chk input{width:16px;flex:0 0 auto}
   <span id="saveState" class="mono" title="Çalışman bu tarayıcıda otomatik kaydedilir"></span>
   <button id="btnUndo" class="ghost" title="Geri al (Ctrl/Cmd+Z)" aria-label="Geri al" disabled>↶</button>
   <button id="btnRedo" class="ghost" title="Yinele (Ctrl/Cmd+Shift+Z)" aria-label="Yinele" disabled>↷</button>
+  <button id="btnKeys" class="ghost" title="Klavye kısayolları (?)" aria-label="Klavye kısayolları">?</button>
   <button id="btnReset" class="ghost" title="Her şeyi temizle">Sıfırla</button>
   <button id="btnExport" class="primary" disabled>⤓ Dışa aktar</button>
 </header>
@@ -576,7 +589,7 @@ label.chk input{width:16px;flex:0 0 auto}
       <button data-tab="pProj">Proje</button>
     </div>
     <div class="pane active" id="pClip">
-      <div class="paneTop"><div class="row"><b class="clipNm" id="ciName"></b><button id="ciFix" class="auto" title="Klibi Düzelt sekmesine kopyalar">Düzelt&#39;e al</button></div><p class="markNote" data-m="c" hidden></p></div>
+      <div class="paneTop"><div class="row"><b class="clipNm" id="ciName"></b><button id="ciFix" class="auto" title="Klibi Düzelt sekmesine kopyalar">Düzelt&#39;e al</button></div><div class="row" style="margin-top:6px"><button id="ciCopy" title="Bu klibin renk, hız, hareket gibi ayarlarını kopyalar (Cmd/Ctrl + C)">Ayarları kopyala</button><button id="ciPaste" title="Kopyalanan ayarları işaretli kliplere, işaret yoksa seçili klibe yapıştırır (Cmd/Ctrl + V)" disabled>Yapıştır…</button></div><p class="markNote" data-m="c" hidden></p></div>
       <p class="hint clipNone">Soldan ya da zaman çizelgesinden bir klip seç.</p>
       <div id="clipInsp" style="display:none">
       <div class="sec" data-sec="time"><div class="secHd"><button class="secH" aria-expanded="false"><b>Süre ve hız</b><em data-d=""></em></button></div><div class="secB">
@@ -1103,6 +1116,9 @@ label.chk input{width:16px;flex:0 0 auto}
     <b style="margin-right:6px">Zaman çizelgesi</b>
     <button id="bAdd" class="primary" title="Sona video ya da fotoğraf ekle">+ Video / foto ekle</button>
     <button id="bSplit" title="Oynatma çubuğundan böl (S)">✂ Böl</button>
+    <button id="bFreeze" title="Görünen kareyi 2 sn'lik fotoğraf olarak araya ekle (F)">Dondur</button>
+    <button id="bFlag" title="Buraya işaretçi koy ya da kaldır (M). Klip ve yazı kenarları işaretçiye yapışır">⚑ İşaretçi</button>
+    <button id="bBeat" title="Müziğin vuruşlarını çizelgede göster; kenarlar vuruşa yapışır">♪ Ritim</button>
     <button id="bLeft" title="Seçili klibi bir öne al (Alt/Option + ←)">← Sola</button>
     <button id="bRight" title="Seçili klibi bir sonraya al (Alt/Option + →)">Sağa →</button>
     <select id="tlSpeed" title="Seçili klibin hızı" aria-label="Seçili klibin hızı">
@@ -1123,7 +1139,7 @@ label.chk input{width:16px;flex:0 0 auto}
   <div id="tlHeads"></div>
   <div id="tlScroll">
     <div id="tl">
-      <div id="ruler"></div>
+      <div id="ruler"></div><div id="flags" aria-hidden="true"></div>
       <div class="track" id="trClips"></div>
       <div id="trTexts"></div>
       <div class="track small" id="trVO"></div>
@@ -1146,6 +1162,8 @@ label.chk input{width:16px;flex:0 0 auto}
     </div>
   </div>
 </div>
+<dialog id="keysDlg" aria-label="Klavye kısayolları"><h3>Klavye kısayolları</h3><dl><dt>Boşluk</dt><dd>Oynat / durdur</dd><dt>J · K · L</dt><dd>Geri sar · dur · oynat (yeniden basınca 2x, 4x; sarma sessizdir)</dd><dt>I · O</dt><dd>Klibin başını · sonunu buraya kes</dd><dt>S</dt><dd>Klibi böl</dd><dt>F</dt><dd>Kareyi dondur</dd><dt>M</dt><dd>İşaretçi koy / kaldır</dd><dt>← →</dt><dd>Bir kare (Shift ile 1 sn)</dd><dt>↑ ↓</dt><dd>Önceki / sonraki kesim ya da işaretçi</dd><dt>Alt + ← →</dt><dd>Klibi öne / arkaya al</dd><dt>Delete</dt><dd>Seçili öğeyi sil</dd><dt>Cmd/Ctrl + C · V</dt><dd>Klip ayarlarını kopyala · yapıştır</dd><dt>Cmd/Ctrl + Z</dt><dd>Geri al (Shift ile yinele)</dd><dt>Cmd/Ctrl + tekerlek</dt><dd>Çizelgeyi yakınlaştır</dd><dt>?</dt><dd>Bu liste</dd></dl><p class="hint">Düzelt sekmesinde Boşluk, S ve ← → çalışır.</p><button data-close>Kapat</button></dialog>
+<dialog id="pasteDlg" aria-label="Ayarları yapıştır"><h3>Ayarları yapıştır</h3><p class="hint" id="pasteInfo"></p><div id="pasteList"></div><div class="row"><button data-close>Vazgeç</button><button id="pasteGo" class="primary">Yapıştır</button></div></dialog>
 <div id="toast"></div>
 <div id="hiddenMedia"></div>
 
@@ -1161,7 +1179,7 @@ const S = {
   ofx:{grain:false, vhs:false, rgb:false, bars:false, prog:false, progPos:'top', progColor:'#ff2d55'}, music:null, filter:'none', filterAmt:1, vig:0,
   subs:{items:[], style:{preset:'karaoke', font:'Montserrat', size:76, color:'#ffffff', hl:'#ffd400', upper:true, words:4, x:0.5, y:0.72}},
   fmt:'9:16', fit:'blur', blurAmt:0.6, bgDim:0.2, safe:'', bg:'#000000', zoom:1, bright:100, contrast:100, sat:100, master:1, voVol:1,
-  duck:{on:true, lvl:0.25},
+  duck:{on:true, lvl:0.25}, flags:[], beat:null,
   rank:{on:false, dir:'down', pos:'tl', color:'#2ee6a6', text:'#04140e'},
   sel:null, selText:null, t:0, playing:false, cur:0, exporting:null, pps:60
 };
@@ -1679,6 +1697,7 @@ function voTick(){
   else if (inside && Math.abs(el.currentTime - l) > 0.2) el.currentTime = l;
 }
 function play(){
+  shut = 0;
   if (fixOn) setFix(false);
   if (!S.clips.length) return toast('Önce video yükle');
   ensureAudio();
@@ -1687,8 +1706,21 @@ function play(){
   const {i, local} = locate(S.t);
   startClip(i, local); if (!(S.exporting && S.exporting.held)){ syncVO(); musicTick(true); } updTransport();
 }
-function stop(){ fx.play = false; S.playing = false; coolDown(); pauseAll(); updTransport(); }
-function toggle(){ S.playing ? stop() : play(); }
+function stop(){ shut = 0; fx.play = false; S.playing = false; coolDown(); pauseAll(); updTransport(); }
+function toggle(){ S.playing || shut ? stop() : play(); }
+// J/L: geri ve hızlı ileri sarma. Video geriye oynatılamadığından kare kare aranır, sessizdir.
+let shut = 0, shutT = 0, shutAt = 0;
+function shuttle(d){
+  if (!S.clips.length) return toast('Önce video yükle');
+  if (d > 0 && !S.playing && shut <= 0) return play();
+  const v = S.playing ? (d > 0 ? 2 : -1) : shut*d > 0 ? clamp(shut*2, -4, 4) : d;
+  stop(); shut = v; shutT = S.t; shutAt = performance.now(); toast(v > 0 ? `${v}x ileri` : `${-v}x geri`);
+}
+function shutTick(){
+  const n = performance.now(); shutT = clamp(shutT + shut*(n - shutAt)/1000, 0, total()); shutAt = n;
+  const c = S.clips[S.cur]; if (c && c.el.seeking) return;
+  seek(shutT); if (shutT <= 0 || shutT >= total()) stop();
+}
 function seek(t){
   const T = total(); S.t = clamp(t, 0, T);
   if (fixOn){ S.cur = S.clips.length ? locate(S.t).i : 0; draw(); updTime(); return; } // video konumu Düzelt'in elinde
@@ -1750,6 +1782,7 @@ function tick(){
     if (S.exporting) $('exBar').style.width = (100 * S.t / Math.max(0.01,total())) + '%';
     updTime();
   }
+  if (shut && !S.playing && !fixOn) shutTick();
   if (!recording && !fixOn) prepNext(); // Düzelt'te klibin konumunu değiştirmesin
   draw();
   requestAnimationFrame(tick);
@@ -2862,7 +2895,7 @@ function refresh(){
   });
   // klip denetçisi: ad seçili klibin; ayarlar işaretlilerin (işaret yoksa yine seçili klibin)
   const sc = selClip(), E = editClip(), tg = targets(), pick = f => f(E) ? E : tg.find(f), c = sc;
-  $('clipInsp').style.display = sc ? 'block' : 'none'; $('lookInsp').style.display = cropClip() ? 'block' : 'none'; $('ciFix').hidden = !sc;
+  $('clipInsp').style.display = sc ? 'block' : 'none'; $('lookInsp').style.display = cropClip() ? 'block' : 'none'; $('ciFix').hidden = !sc; $('ciPaste').disabled = !attrs;
   for (const p of ['pClip', 'pLook']){ const k = p === 'pClip' ? sc : cropClip(); $(p).querySelector('.clipNone').hidden = !!k; $(p).querySelector('.paneTop').hidden = !k; if (k && p === 'pLook') $(p).querySelector('.clipNm').textContent = k.name; }
   if (sc){
     $('ciName').textContent = sc.el.isPhoto ? `${sc.name} · fotoğraf` : `${sc.name} · ${sc.dur.toFixed(1)} sn`; $('ciName').title = sc.name;
@@ -2958,7 +2991,7 @@ function drawTimeline(){
   $('ruler').style.setProperty('--sub', sub + 'px');
   let h = '';
   for (let n = 0, s = 0; s <= T + 1e-6; s = ++n*step) h += `<i style="left:${s*S.pps}px"></i><b style="left:${s*S.pps}px">${fmtT(s)}</b>`;
-  $('ruler').innerHTML = h;
+  $('ruler').innerHTML = h; drawFlags();
   // klipler: film şeridi gibi küçük resimli
   const off = offsets();
   $('trClips').innerHTML = '';
@@ -2970,7 +3003,7 @@ function drawTimeline(){
     const extra = (holdOf(c) ? '<span class="bdg">kare kare</span>' : '') + (marks.has(c.id) ? '<span class="bdg">✓</span>' : '') + (c.el.isPhoto ? '<span class="bdg">foto</span>' : '') + (spd(c) !== 1 || rampOf(c) !== 'none' ? `<span class="bdg">${+spd(c).toFixed(2)}x${rampOf(c) !== 'none' ? ' ∿' : ''}</span>` : '') + (c.muted ? '<span class="bdg">sessiz</span>' : '');
     b.innerHTML = `<span></span>${extra}<small>${len(c).toFixed(2)} sn</small>`;
     b.querySelector('span').textContent = (i+1) + '. ' + c.name;
-    b.dataset.id = c.id;
+    b.dataset.id = c.id; { const w = waveOf(c); if (w) b.prepend(w); }
     $('trClips').appendChild(b);
   });
   // yazı ve görseller: her biri kendi satırında
@@ -3035,7 +3068,7 @@ $('trClips').addEventListener('pointerdown', e => {
   const b = e.target.closest('.blk'); if (!b || S.exporting) return;
   const c = S.clips.find(o => o.id === +b.dataset.id); if (!c) return;
   stop(); $('trClips').setPointerCapture(e.pointerId);
-  tdrag = {c, edge: blkEdge(b, e.clientX), x0: e.clientX, in0: c.in, out0: c.out, moved: false, ts: timeState()};
+  tdrag = {c, edge: blkEdge(b, e.clientX), x0: e.clientX, in0: c.in, out0: c.out, moved: false, ts: timeState(), pts: clipSnaps()};
 });
 $('trClips').addEventListener('pointermove', e => {
   if (!tdrag){ const b = e.target.closest('.blk'); $('trClips').style.cursor = b ? (blkEdge(b, e.clientX) === 'M' ? 'grab' : 'ew-resize') : ''; return; }
@@ -3065,6 +3098,11 @@ $('trClips').addEventListener('pointermove', e => {
     tdrag.mark.style.display = noop ? 'none' : 'block'; tdrag.mark.style.left = gx(best) + 'px';
     return;
   }
+  if (tdrag.edge !== 'M'){ // klibin bittiği yer işaretçiye, ritme, yazı ve seslendirme uçlarına yapışır (süre kaynak aralığıyla orantılı)
+    const o = offsets()[S.clips.indexOf(c)], L = len(c), q = snapT(o + L, tdrag.pts);
+    if (q !== o + L){ const n = (c.out - c.in)*(q - o)/L; if (tdrag.edge === 'L') c.in = clamp(c.out - n, 0, c.out - 0.2); else c.out = clamp(c.in + n, c.in + 0.2, c.dur); }
+    if (Math.abs(o + len(c) - q) > 0.01) $('snapLine').style.display = 'none';
+  }
   applyTime(tdrag.ts);
   S.sel = c.id; S.focus = 'clip'; drawTimeline();
   const blk = $('trClips').querySelector(`.blk[data-id="${c.id}"]`); if (blk) blk.classList.add('dragging');
@@ -3072,7 +3110,7 @@ $('trClips').addEventListener('pointermove', e => {
   if (tdrag.edge !== 'M'){ const off = offsets()[S.clips.indexOf(c)]; seek(tdrag.edge === 'L' ? off : off + len(c) - 0.04); }
 });
 const tEnd = e => {
-  if (!tdrag) return; const d = tdrag; tdrag = null; $('trClips').style.cursor = '';
+  if (!tdrag) return; const d = tdrag; tdrag = null; $('snapLine').style.display = 'none'; $('trClips').style.cursor = '';
   if (d.edge === 'M'){
     if (d.moved) tMoved = true;
     if (d.ghost){ const gap = e && e.type === 'pointercancel' ? null : d.gap; if (gap != null) moveClip(S.clips.indexOf(d.c), gap); else drawTimeline(); }
@@ -3089,11 +3127,13 @@ $('trClips').addEventListener('click', e => {
 });
 // Yapışma noktaları: başlangıç, son, oynatma çizgisi, klip sınırları, diğer yazıların uçları
 function snapPoints(exceptId){
-  const pts = [0, total(), S.t], off = offsets();
+  const pts = [0, total(), S.t, ...S.flags, ...beatTimes()], off = offsets();
   S.clips.forEach((c, i) => pts.push(off[i], off[i] + len(c)));
   for (const o of S.texts) if (o.id !== exceptId){ pts.push(o.start); if (o.end != null) pts.push(o.end); }
   return pts;
 }
+// klip kenarı için: klip sınırları kesimle birlikte kaydığından durak sayılmaz
+function clipSnaps(){ const o2 = offsets(), p = [...S.flags, ...beatTimes()]; if (![...o2, total()].some(t => Math.abs(t - S.t) < 0.1)) p.push(S.t); for (const o of S.texts){ p.push(o.start); if (o.end != null) p.push(o.end); } if (S.vo) p.push(S.vo.offset, S.vo.offset + S.vo.dur); return p.filter(t => t > 0.05); }
 function snapT(t, pts){
   const tol = 8 / S.pps; let best = null;
   for (const q of pts) if (Math.abs(q - t) <= tol && (best == null || Math.abs(q - t) < Math.abs(best - t))) best = q;
@@ -3140,7 +3180,7 @@ $('trTexts').addEventListener('click', e => {
 });
 // Oynatma çizgisi: cetvelde ya da çizginin üstünde sürükleyerek sar
 let scrub = false;
-const scrubTo = e => { const t = clamp(timeFromEvent(e), 0, total()); seek(t); };
+const scrubTo = e => { const t = clamp(timeFromEvent(e), 0, total()), f = S.flags.find(q => Math.abs(q - t)*S.pps < 6); seek(f ?? t); }; // işaretçinin üstüne tam otur
 $('ruler').addEventListener('pointerdown', e => { scrub = true; $('ruler').setPointerCapture(e.pointerId); stop(); scrubTo(e); });
 $('ruler').addEventListener('pointermove', e => { if (scrub) scrubTo(e); });
 $('ruler').addEventListener('pointerup', () => { scrub = false; });
@@ -4516,6 +4556,156 @@ $('btnReset').onclick = () => {
   $('btnReset').textContent = 'Sıfırla'; resetArm = 0; syncControls(); refresh(); if (wasFix) setFix(true); toast('Proje sıfırlandı');
 };
 
+// ---------- hızlı kurgu ----------
+// Türkçe klavyede I tuşu 'ı', Shift ile 'İ' verir
+const KEY = e => e.key.length === 1 ? e.key === 'İ' ? 'i' : e.key === 'I' ? 'i' : e.key.toLowerCase() : '';
+// I / O: oynatma çizgisinin altındaki klibin başını ya da sonunu buraya çek
+function trimHere(end){
+  if (!S.clips.length) return toast('Önce video yükle');
+  stop(); const {i, local} = locate(S.t), c = S.clips[i];
+  if (end ? local <= 0.1 : local >= len(c) - 0.1) return toast('Klibin ucuna çok yakın');
+  if (end ? local >= len(c) - 0.01 : local <= 0.01) return toast(end ? 'Klip zaten burada bitiyor' : 'Klip zaten burada başlıyor');
+  captureNow(); const v = c.in + mapOf(c).toSrc(local);
+  retime(() => end ? setOut(c, v) : setIn(c, v)); S.sel = c.id; S.focus = 'clip';
+  seek(end ? Math.max(0, offsets()[i] + len(c) - 0.02) : offsets()[i] + 0.001); refresh(); captureNow(); toast(end ? 'Klibin sonu kesildi' : 'Klibin başı kesildi');
+}
+// ↑ / ↓: önceki ya da sonraki kesim ya da işaretçi
+function jumpCut(d){
+  const pts = [0, total(), ...offsets().map(o => o && o + 0.001), ...S.flags].filter(t => t <= total()).sort((a, b) => a - b);
+  const t = d > 0 ? pts.find(p => p > S.t + 0.02) : pts.reverse().find(p => p < S.t - 0.02); if (t != null){ seek(t); refresh(); }
+}
+// işaretçiler zaman çizelgesinde sabit durur; klipler kayınca kaymaz
+function toggleFlag(){
+  if (!S.clips.length) return toast('Önce video yükle');
+  captureNow(); const t = Math.round(S.t*100)/100, near = S.flags.filter(f => Math.abs(f - S.t) < 0.05);
+  S.flags = near.length ? S.flags.filter(f => !near.includes(f)) : [...S.flags, t].sort((a, b) => a - b);
+  refresh(); captureNow(); toast(near.length ? 'İşaretçi kaldırıldı' : 'İşaretçi eklendi');
+}
+$('bFlag').onclick = toggleFlag;
+// Ritim işaretleri müziğin başlangıcına ve döngüsüne göre hesaplanır; müzik değişirse kaybolur
+function beatTimes(){
+  const b = S.beat, m = S.music; if (!b || !m || b.aid !== m.aid || !(b.period > 0.05)) return [];
+  const T = total(), out = [], st = m.loop ? m.start % m.dur : m.start;
+  for (let base = -st; base < T && out.length < 5000; base += m.dur){
+    for (let x = b.phase; x < m.dur && base + x <= T; x += b.period) if (base + x >= 0) out.push(base + x);
+    if (!m.loop || !(m.dur > 0.5)) break;
+  }
+  return out;
+}
+const beatOn = () => !!(S.beat && S.music && S.beat.aid === S.music.aid);
+$('bBeat').onclick = async () => {
+  if (beatOn()){ captureNow(); S.beat = null; refresh(); captureNow(); return toast('Ritim işaretleri kaldırıldı'); }
+  const m = S.music; if (!m) return toast('Önce Ses sekmesinden müzik ekle');
+  if (beatBusy) return; beatBusy = true; $('bBeat').disabled = true; toast('Müziğin ritmi bulunuyor…'); await new Promise(r => setTimeout(r, 60));
+  try { const bt = await findBeat(m); if (S.music !== m) return;
+    if (!bt) return toast('Bu müzikte belirgin bir ritim bulunamadı');
+    captureNow(); S.beat = {aid: m.aid, period: bt.period, phase: bt.phase}; refresh(); captureNow(); toast(`${Math.round(60/bt.period)} BPM · ritim işaretleri eklendi`);
+  } catch(e){ console.error(e); toast('Müzik incelenemedi'); }
+  finally { beatBusy = false; $('bBeat').disabled = false; }
+};
+function drawFlags(){
+  let h = S.flags.filter(t => t <= total() + 0.01).map(t => `<em class="flag" style="left:${t*S.pps}px"></em>`).join('');
+  const bt = beatTimes(), gap = S.beat ? S.beat.period*S.pps : 0, k = [1, 2, 4, 8, 16, 32].find(n => n*gap >= 6) || 64;
+  for (let i = 0; i < bt.length; i += k) h += `<em class="beat" style="left:${bt[i]*S.pps}px"></em>`;
+  $('flags').innerHTML = h; $('bBeat').classList.toggle('on', beatOn()); $('bBeat').setAttribute('aria-pressed', beatOn());
+}
+// Kareyi dondur: görünen kare fotoğraf klibi olur, klip oradan ikiye ayrılır
+let freezing = false;
+async function freezeFrame(){
+  if (!S.clips.length) return toast('Önce video yükle');
+  if (freezing) return; stop();
+  const {i, local} = locate(S.t), c = S.clips[i], at = S.t; if (c.el.isPhoto) return toast('Bu zaten fotoğraf; süresini uzatabilirsin');
+  freezing = true;
+  try {
+    seek(at); const el = c.el;
+    for (let k = 0; k < 60 && (el.seeking || el.readyState < 2); k++) await new Promise(r => setTimeout(r, 50));
+    await new Promise(r => setTimeout(r, 60));
+    if (el.seeking || el.readyState < 2) return toast('Kare hazır değil, yeniden dene');
+    const t = document.createElement('canvas'); t.width = el.videoWidth; t.height = el.videoHeight; t.getContext('2d').drawImage(el, 0, 0, t.width, t.height);
+    const b = await new Promise(r => t.toBlob(r, 'image/jpeg', 0.95)); if (!b) return toast('Kare alınamadı');
+    const f = new File([b], `Donmuş kare · ${c.name}.jpg`, {type: 'image/jpeg'}), m = await loadMedia(f, f.name);
+    if (fixOn || S.exporting || S.clips[i] !== c || Math.abs(S.t - at) > 0.05) return toast('Proje değişti; kare eklenmedi');
+    store.put('m:' + m.mid, f); captureNow();
+    const L = len(c), cut = c.in + mapOf(c).toSrc(local), p = {id: uid++, mid: m.mid, name: f.name, el: m.el, dur: m.dur, in: 0, out: 2, vol: 1, muted: false, label: '', kb: false, move: 'none', frame: 'none',
+      look: c.look ? {...c.look} : null, crop: {...cropOf(c)}, ...geoOf(c), panX: c.panX || 0, panY: c.panY || 0, trans: 'none'};
+    CLIPS[p.id] = p; let k = i + 1;
+    retime(() => {
+      if (local <= 0.1){ k = i; p.trans = c.trans || 'auto'; c.trans = 'none'; S.clips.splice(i, 0, p); }
+      else if (local >= L - 0.1) S.clips.splice(i + 1, 0, p);
+      else { const n = {...c, id: uid++, in: cut, label: '', trans: 'none'}; delete n.link; delete n.sig; CLIPS[n.id] = n; c.out = cut; S.clips.splice(i + 1, 0, p, n); if (marks.has(c.id)) marks.add(n.id); }
+    });
+    S.sel = p.id; S.focus = 'clip'; seek(offsets()[k] + 0.001); showClip(); refresh(); captureNow(); toast('Kare 2 sn donduruldu · süresini Klip sekmesinden değiştir');
+  } catch(e){ console.error(e); toast('Kare alınamadı'); }
+  finally { freezing = false; }
+}
+$('bFreeze').onclick = () => freezeFrame();
+// Ayar kopyala / yapıştır: hangi ayarların geçeceği seçilir. v = yalnız video, p = yalnız fotoğraf
+let attrs = null;
+const ATTR = [
+  ['look', 'Renk, filtre ve yakınlaştırma', '', c => { const L = lookOf(c), o = {}; for (const k of LK) if (k !== 'efx') o[k] = L[k] && typeof L[k] === 'object' ? {...L[k]} : L[k]; return o; }, (c, v) => { c.look = {...(c.look || {}), ...v, adj: v.adj ? {...v.adj} : null}; }],
+  ['efx', 'Görüntü efektleri', '', c => ({...(lookOf(c).efx || {})}), (c, v) => { c.look = {...(c.look || {}), efx: {...v}}; }],
+  ['geo', 'Kırpma, döndürme ve konum', '', c => ({crop: {...cropOf(c)}, ...geoOf(c), panX: c.panX || 0, panY: c.panY || 0}), (c, v) => Object.assign(c, v, {crop: {...v.crop}})],
+  ['move', 'Kamera hareketi', '', c => ({move: c.move || 'none', kb: c.kb !== false, ph: !!c.el.isPhoto}), (c, v) => { c.move = v.move; if (c.el.isPhoto && v.ph) c.kb = v.kb; }],
+  ['trans', 'Giriş geçişi', '', c => c.trans || 'auto', (c, v) => { if (S.clips.indexOf(c) > 0) c.trans = v; }],
+  ['speed', 'Hız ve hız eğrisi', 'v', c => ({speed: c.speed || 1, ramp: c.ramp || 'none'}), (c, v) => Object.assign(c, v)],
+  ['snd', 'Klip sesi', 'v', c => ({vol: c.vol, muted: c.muted}), (c, v) => Object.assign(c, v)],
+  ['hold', 'Fotoğraf gibi akma', 'v', c => c.hold || 0, (c, v) => { c.hold = v; }],
+  ['frame', 'Çerçeve', 'p', c => c.frame || 'none', (c, v) => { c.frame = v; }],
+  ['pdur', 'Fotoğraf süresi', 'p', c => c.out - c.in, (c, v) => { c.out = Math.min(c.dur, c.in + v); }],
+];
+function copyAttrs(){
+  const c = selClip(); if (!c) return toast('Önce klip seç');
+  const kind = c.el.isPhoto ? 'p' : 'v'; attrs = {name: c.name, v: {}};
+  for (const [k, , only, get] of ATTR) if (!only || only === kind) attrs.v[k] = get(c);
+  refresh(); toast('Ayarlar kopyalandı');
+}
+const pasteOff = new Set();
+function openPaste(){
+  if (!attrs) return toast('Önce bir klibin ayarlarını kopyala');
+  const l = targets(); if (!l.length) return toast('Önce klip seç');
+  stop(); $('pasteInfo').textContent = `“${attrs.name}” klibinden ${l.length === 1 ? `“${l[0].name}” klibine` : l.length + ' işaretli klibe'}`;
+  $('pasteList').replaceChildren(...ATTR.filter(([k]) => k in attrs.v).map(([k, n, only]) => { const lb = document.createElement('label'), i = document.createElement('input');
+    const can = l.some(c => !only || (only === 'p') === !!c.el.isPhoto); lb.className = 'chk'; i.type = 'checkbox'; i.dataset.k = k; i.disabled = !can; i.checked = can && !pasteOff.has(k);
+    i.onchange = () => { i.checked ? pasteOff.delete(k) : pasteOff.add(k); }; lb.append(i, n + (can ? only === 'v' ? ' (yalnız video)' : only === 'p' ? ' (yalnız fotoğraf)' : '' : ' (uygun klip yok)')); return lb; }));
+  $('pasteDlg').showModal();
+}
+$('pasteGo').onclick = () => {
+  const on = [...$('pasteList').querySelectorAll('input:checked')].map(i => i.dataset.k); $('pasteDlg').close();
+  if (!on.length) return toast('Hiçbir ayar seçilmedi');
+  const l = targets(); withMany(l => retime(() => { for (const c of l) for (const [k, , only, , set] of ATTR) if (on.includes(k) && (!only || (only === 'p') === !!c.el.isPhoto)) set(c, attrs.v[k]); }));
+  applyClipGain(S.clips[S.cur]); seek(Math.min(S.t, total())); toast(`Ayarlar ${l.length} klibe yapıştırıldı`);
+};
+$('ciCopy').onclick = copyAttrs; $('ciPaste').onclick = openPaste; $('btnKeys').onclick = () => $('keysDlg').showModal();
+for (const b of document.querySelectorAll('dialog [data-close]')) b.onclick = () => b.closest('dialog').close();
+for (const d of document.querySelectorAll('dialog')) d.onclick = e => { const q = d.getBoundingClientRect(); if (e.target === d && e.detail && (e.clientX < q.left || e.clientX > q.right || e.clientY < q.top || e.clientY > q.bottom)) d.close(); };
+// ses dalgası: dosya bir kez, düşük örnekleme hızında çözülür; çok büyük dosyada yapılmaz
+let waveBusy = false;
+async function waveTick(){
+  if (waveBusy || S.playing || S.exporting || recording) return;
+  const c = S.clips.find(c => !c.el.isPhoto && MEDIA[c.mid] && MEDIA[c.mid].peaks === undefined); if (!c) return;
+  const m = MEDIA[c.mid]; waveBusy = true; m.peaks = null;
+  try {
+    if (m.dur > 1800) return;
+    const blob = await fetch(m.el.src).then(r => r.blob()); if (blob.size > 500e6) return;
+    const buf = await new OfflineAudioContext(1, 1, 8000).decodeAudioData(await blob.arrayBuffer());
+    const w = 160, n = Math.floor(buf.length/w), pk = new Float32Array(n); let top = 0;
+    for (let ch = 0; ch < Math.min(2, buf.numberOfChannels); ch++){ const d = buf.getChannelData(ch); for (let i = 0; i < n; i++){ let p = pk[i]; for (let j = i*w; j < (i + 1)*w; j++){ const a = d[j] < 0 ? -d[j] : d[j]; if (a > p) p = a; } pk[i] = p; if (p > top) top = p; } }
+    if (top > 0.004){ m.peaks = pk; m.pkRate = buf.sampleRate/w; if (!tdrag && !xdrag) drawTimeline(); }
+  } catch(e){} // sesi olmayan ya da çözülemeyen dosya: dalga gösterilmez
+  finally { waveBusy = false; }
+}
+setInterval(waveTick, 500);
+function waveOf(c){
+  const m = MEDIA[c.mid]; if (c.el.isPhoto || !m || !m.peaks) return null;
+  const L = len(c), w = Math.round(clamp(Math.min(L*S.pps - 2, L*m.pkRate*2), 4, 3000)), key = [c.id, c.in, c.out, spd(c), rampOf(c), w, c.vol, c.muted].join();
+  if (c._wv && c._wv.key === key) return c._wv.cv;
+  const k = document.createElement('canvas'); k.className = 'wv'; k.width = w; k.height = 18; const g = k.getContext('2d'), mp = mapOf(c), pk = m.peaks; g.fillStyle = c.muted ? 'rgba(255,255,255,.3)' : 'rgba(255,255,255,.9)';
+  let a = c.in*m.pkRate;
+  for (let x = 0; x < w; x++){ const b = (c.in + mp.toSrc(L*(x + 1)/w))*m.pkRate; let p = 0; for (let i = Math.floor(a); i < Math.max(Math.floor(a) + 1, b) && i < pk.length; i++) if (pk[i] > p) p = pk[i];
+    const h = Math.max(1, Math.min(1, Math.sqrt(p*(c.muted ? 1 : c.vol)))*18); g.fillRect(x, 18 - h, 1, h); a = b; }
+  c._wv = {key, cv: k}; return k;
+}
+
 // ---------- klavye ----------
 document.addEventListener('keydown', e => {
   if (S.exporting || $('exportBox').classList.contains('show')) return; // kayıt sürerken kısayol projeyi değiştirmesin
@@ -4523,7 +4713,15 @@ document.addEventListener('keydown', e => {
     e.preventDefault(); (e.shiftKey ? redo : undo)(); return;
   }
   if ((e.metaKey || e.ctrlKey) && e.key === 'y' && !e.target.matches('input[type=text],input[type=number],textarea')){ e.preventDefault(); redo(); return; }
-  if (e.target.matches('input,textarea,select')) return;
+  if (document.querySelector('dialog[open]') || e.target.matches('input:not([type=checkbox]):not([type=range]):not([type=color]),textarea,select')) return;
+  if (e.key === '?'){ e.preventDefault(); $('keysDlg').showModal(); return; }
+  if (e.metaKey || e.ctrlKey){ // Cmd+S, Cmd+L gibi tarayıcı kısayolları klibi bölmesin
+    const k = e.key.toLowerCase(); if (fixOn || e.shiftKey || e.altKey) return;
+    if (k === 'c' && !String(getSelection())){ if (selClip()){ e.preventDefault(); copyAttrs(); } }
+    else if (k === 'v'){ if (attrs){ e.preventDefault(); openPaste(); } }
+    return;
+  }
+  if (e.target.matches('input')) return;
   if (fixOn){ // Düzelt: silme ve taşıma kısayolları kapalı
     if (e.code === 'Space'){ e.preventDefault(); $('fixPlay').click(); }
     else if (e.key === 's' || e.key === 'S') $('fixSplit').click();
@@ -4531,12 +4729,16 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (e.code === 'Space'){ e.preventDefault(); toggle(); }
+  else if (!e.altKey && !e.repeat && 'jklmioıf'.includes(KEY(e)) && KEY(e)){ const k = KEY(e);
+    if (k === 'j') shuttle(-1); else if (k === 'k') stop(); else if (k === 'l') shuttle(1);
+    else if (k === 'm') toggleFlag(); else if (k === 'f') freezeFrame(); else trimHere(k === 'o'); }
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowDown'){ e.preventDefault(); stop(); jumpCut(e.key === 'ArrowUp' ? -1 : 1); }
   else if (e.key === 's' || e.key === 'S') $('bSplit').click();
   else if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); deleteFocused(); }
   else if (e.key === 'Escape'){ if (cancelClipDrag()) return; S.selText = null; S.focus = null; refresh(); }
   else if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')){ e.preventDefault(); $(e.key === 'ArrowLeft' ? 'bLeft' : 'bRight').click(); }
-  else if (e.key === 'ArrowLeft') seek(S.t - (e.shiftKey ? 1 : 1/30));
-  else if (e.key === 'ArrowRight') seek(S.t + (e.shiftKey ? 1 : 1/30));
+  else if (e.key === 'ArrowLeft') shut = 0, seek(S.t - (e.shiftKey ? 1 : 1/30));
+  else if (e.key === 'ArrowRight') shut = 0, seek(S.t + (e.shiftKey ? 1 : 1/30));
 });
 
 // ---------- sekme kilidi ----------
@@ -4582,7 +4784,7 @@ const store = (() => {
 
 // ---------- proje durumu: kaydet / geri yükle / geri al ----------
 const LK = ['efx','adj','filter','filterAmt','vig','bright','contrast','sat','zoom'];
-const LOOK = ['ofx','efx','adj','filter','filterAmt','vig','transType','transDur','transDir','transZoom','fmt','fit','blurAmt','bgDim','safe','bg','zoom','bright','contrast','sat','master','voVol'];
+const LOOK = ['flags','beat','ofx','efx','adj','filter','filterAmt','vig','transType','transDur','transDir','transZoom','fmt','fit','blurAmt','bgDim','safe','bg','zoom','bright','contrast','sat','master','voVol'];
 const lost = {music: null, vo: null}; // geri yüklenemeyen ses: yenisi eklenene kadar kayıtta kalsın
 function snapshot(){
   const o = {v:1};

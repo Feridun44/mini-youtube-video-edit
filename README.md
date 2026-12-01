@@ -57,6 +57,10 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 - **Düzelt sekmesi:** büyük görüntüde fareyle kırpma (serbest ya da hazır oran), baş/son kesme, kare kare gezme, bölme, aradan parça çıkarma ve renk düzeltme
 - **Kurguya ekle:** Düzelt'in kendi listesi vardır; "Kurguya ekle" diyene kadar zaman çizelgesi değişmez. Kurgudaki klip "Düzelt'e al" ile getirilip sonra güncellenebilir
 - **Sade paneller:** solda malzeme (Medya, Ses), sağda düzenleme (Klip, Görünüm, Yazı, Altyazı, Proje); bölümler açılıp kapanır, kapalıyken o anki değeri gösterir
+- **Hızlı kurgu:** J/K/L ile sarma ve oynatma, I/O ile baş/son kesme, F ile kareyi dondurma, ↑/↓ ile kesimler arasında gezme, `?` ile kısayol listesi
+- **İşaretçi ve ritim:** M ile işaretçi, müziğin vuruşları tek tuşla çizelgede; klip ve yazı kenarları bunlara yapışır
+- **Ayar kopyala / yapıştır:** bir klibin rengi, hızı, hareketi, sesi vb. seçilerek işaretli kliplere geçer
+- **Ses dalgası:** video kliplerinin üstünde (30 dakikayı ya da 500 MB'ı aşan dosyalarda gösterilmez)
 - **Geri al / yinele:** Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z ya da üst çubuktaki ↶ ↷
 
 ## Notlar
