@@ -321,6 +321,9 @@ label.chk input{width:16px;flex:0 0 auto}
           </div>
           <label>Kamera hareketi</label>
           <div class="row" style="gap:4px"><button id="phMix" style="flex:1">Karışık hareket ver</button><button id="phStill" style="flex:1">Sabit bırak</button></div>
+          <label>Fotoğrafların geçişi</label>
+          <select id="phTrans" aria-label="Fotoğrafların geçişi"></select>
+          <button id="phPlain" style="width:100%;margin-top:6px" title="Fotoğraflarda geçiş, kayma ve yakınlaşma kalmaz; düz kesmeyle geçer">Geçişi ve hareketi kaldır</button>
           <label>Çerçeve</label>
           <div class="opts" id="phFrame">
             <button data-f="none"><b>Yok</b></button><button data-f="white"><b>Beyaz</b></button><button data-f="polaroid"><b>Polaroid</b></button><button data-f="round"><b>Yuvarlak</b></button>
@@ -362,6 +365,7 @@ label.chk input{width:16px;flex:0 0 auto}
           <button data-tr="glitch"><b>Glitch</b><small>Bozulma efekti</small></button>
           <button data-tr="shake"><b>Sarsıntı</b><small>Darbe etkisi</small></button>
         </div>
+        <p class="hint" id="transOwn" style="display:none"></p>
         <div id="transDirBox" style="display:none;margin-top:8px">
           <label>Geçiş yönü</label>
           <div class="opts" id="transDir" style="grid-template-columns:repeat(4,1fr)">
@@ -1118,9 +1122,13 @@ async function addVideoFiles(files){
 }
 $('drop').onclick = () => $('fileVideo').click();
 $('bAdd').onclick = () => $('fileVideo').click();
-$('transBtns').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.transType = b.dataset.tr;
+// kendi geçişi olan klipler (ilk klibe giriş geçişi yok)
+const ownTrans = () => S.clips.filter((c, i) => i > 0 && (c.trans || 'auto') !== 'auto');
+$('transBtns').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (ownTrans().length) captureNow(); S.transType = b.dataset.tr;
   $('transBtns').querySelectorAll('button').forEach(o => o.classList.toggle('on', o === b));
-  syncTransDir(); if (S.clips.length < 2 && S.transType !== 'none') toast('Geçiş, iki klibin birleştiği yerde görünür'); draw(); };
+  const own = ownTrans(); for (const c of S.clips) c.trans = 'auto'; // klibe özel geçiş kalırsa seçilen geçiş görünmez
+  if (own.length){ captureNow(); refresh(); toast('Geçiş tüm kliplere uygulandı'); }
+  refreshPhotos(); syncTransDir(); if (S.clips.length < 2 && S.transType !== 'none') toast('Geçiş, iki klibin birleştiği yerde görünür'); draw(); };
 // efektler
 function syncOfx(){ const o = S.ofx;
   $('ofxBtns').querySelectorAll('button').forEach(b => b.classList.toggle('on', !!o[b.dataset.o]));
@@ -1147,6 +1155,13 @@ function photoEdit(fn, msg){
   let ok = true; retime(() => { ok = fn(ps) !== false; });
   seek(Math.min(S.t, total())); refresh(); captureNow(); if (ok && msg) toast(msg);
 }
+// yalnız fotoğraf varsa geçiş genel ayara yazılır (panel doğru görünür); video varsa sadece fotoğraflara
+function setPhotoTrans(ps, v){
+  if (ps.length < S.clips.length){ for (const c of ps) c.trans = v; return; }
+  const [t, d] = v.split(':'); for (const c of ps) c.trans = 'auto';
+  S.transType = t; if (DIRT.includes(t)) S.transDir = d || 'l'; if (ZOOMT.includes(t)) S.transZoom = d || 'in';
+  syncControls();
+}
 const giveMoves = (ps, list) => ps.forEach((c, i) => { c.kb = false; c.move = list[i % list.length]; });
 function refreshPhotos(){
   const ps = photos(), act = document.activeElement;
@@ -1157,6 +1172,7 @@ function refreshPhotos(){
   const avg = ps.reduce((a, c) => a + len(c), 0)/ps.length;
   if (act !== $('phDur')) setRange('phDur', Math.round(avg*10), avg.toFixed(1) + ' sn'); else $('phDurV').textContent = avg.toFixed(1) + ' sn';
   $('phFrame').querySelectorAll('button').forEach(b => b.classList.toggle('on', ps.every(c => (c.frame || 'none') === b.dataset.f)));
+  { const l = ps.map(c => trOf(S.clips.indexOf(c))).filter((v, i) => S.clips.indexOf(ps[i]) > 0); $('phTrans').value = l.every(v => v === l[0]) ? l[0] || S.transType : ''; }
   $('phEnds').checked = !!S.ofx.ends;
   if (act !== $('phCaps') && act !== $('phCapsGo')) $('phCaps').value = ps.map(c => (S.texts.find(x => x.cap === c.id) || {text:''}).text.replace(/\n/g, ' ')).join('\n').trimEnd();
 }
@@ -1192,13 +1208,17 @@ $('filePhotos').onchange = e => { const fs = [...e.target.files]; e.target.value
 $('phStyles').onclick = e => { const b = e.target.closest('button'); if (!b) return; const st = PSTYLES[b.dataset.p];
   photoEdit(ps => {
     giveMoves(ps, st.moves);
-    for (const c of ps){ c.out = c.in + st.dur; c.trans = st.trans; c.frame = st.frame; c.look = {...(c.look || {}), filter: st.filter, filterAmt: 1, vig: st.vig}; }
+    for (const c of ps){ c.out = c.in + st.dur; c.frame = st.frame; c.look = {...(c.look || {}), filter: st.filter, filterAmt: 1, vig: st.vig}; }
+    setPhotoTrans(ps, st.trans);
     if (ps.length === S.clips.length) S.transDur = st.td; // video varsa onun geçiş süresine dokunma
     S.ofx = {...S.ofx, ends: st.ends}; syncControls();
   }, b.querySelector('b').textContent + ' stili uygulandı'); };
 $('phDur').oninput = e => photoEdit(ps => { for (const c of ps) c.out = c.in + e.target.value/10; });
 $('phMix').onclick = () => photoEdit(ps => giveMoves(ps, MIX), 'Fotoğraflara karışık hareket verildi');
 $('phStill').onclick = () => photoEdit(ps => { giveMoves(ps, ['none']); }, 'Fotoğraflar sabit');
+$('phTrans').innerHTML = '<option value="" hidden>Karışık</option>' + $('ciTrans').innerHTML.replace(/<option value="auto">.*?<\/option>/, '');
+$('phTrans').onchange = e => photoEdit(ps => setPhotoTrans(ps, e.target.value), 'Geçiş fotoğraflara uygulandı');
+$('phPlain').onclick = () => photoEdit(ps => { giveMoves(ps, ['none']); setPhotoTrans(ps, 'none'); }, 'Fotoğrafların geçişi ve hareketi kaldırıldı');
 $('phFrame').onclick = e => { const b = e.target.closest('button'); if (b) photoEdit(ps => { for (const c of ps) c.frame = b.dataset.f; }); };
 $('phEnds').onchange = e => { S.ofx = {...S.ofx, ends: e.target.checked}; draw(); };
 $('phSort').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.s;
@@ -1269,8 +1289,8 @@ $('phFit').onclick = e => { const b = e.target.closest('button'); if (!b) return
   photoEdit(() => { for (const c of ps) c.out = c.in + d; }, `Toplam ${T.toFixed(1)} sn · fotoğraf başına ${d.toFixed(2)} sn`);
   if (off != null){ S.vo.offset = off; refresh(); captureNow(); } };
 // kamera hareketi
-$('ciMove').onclick = e => { const b = e.target.closest('button'); if (!b) return; withSel(c => { c.move = b.dataset.m; }); draw(); };
-$('ciMoveAll').onclick = () => withSel(c => { const m = c.move || 'none'; S.clips.forEach(o => o.move = m); toast(`Hareket ${S.clips.length} klibe uygulandı`); });
+$('ciMove').onclick = e => { const b = e.target.closest('button'); if (!b) return; withSel(c => { c.move = b.dataset.m; if (c.el.isPhoto && c.move === 'none') c.kb = false; }); draw(); };
+$('ciMoveAll').onclick = () => withSel(c => { const m = c.move || 'none'; S.clips.forEach(o => { o.move = m; if (m === 'none' && o.el.isPhoto) o.kb = c.el.isPhoto ? c.kb : false; }); toast(`Hareket ${S.clips.length} klibe uygulandı`); });
 // sessiz yerleri kes: ses seviyesini 20 ms'lik pencerelerle ölç, uzun sessizlikleri çıkar
 async function cutSilence(c){
   if (c.el.isPhoto) return;
@@ -1328,8 +1348,8 @@ function syncTransDir(){ $('transDirBox').style.display = DIRT.includes(S.transT
   $('transDir').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.d === (S.transDir || 'l')));
   $('transZoomBox').style.display = ZOOMT.includes(S.transType) ? 'block' : 'none';
   $('transZoom').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.d === (S.transZoom || 'in'))); }
-$('transZoom').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.transZoom = b.dataset.d; syncTransDir(); draw(); };
-$('transDir').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.transDir = b.dataset.d; syncTransDir(); draw(); };
+$('transZoom').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.transZoom = b.dataset.d; syncTransDir(); refreshPhotos(); draw(); };
+$('transDir').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.transDir = b.dataset.d; syncTransDir(); refreshPhotos(); draw(); };
 $('transDur').oninput = e => { S.transDur = e.target.value/10; $('transDurV').textContent = S.transDur.toFixed(1) + ' sn'; draw(); };
 $('fileVideo').onchange = e => { addVideoFiles([...e.target.files]); e.target.value = ''; };
 ['dragover','dragenter'].forEach(ev => $('drop').addEventListener(ev, e => { e.preventDefault(); $('drop').classList.add('over'); }));
@@ -2548,6 +2568,8 @@ function updTransport(){
   $('tPlay').textContent = S.playing ? '❚❚' : '▶'; $('tPlay').setAttribute('aria-label', S.playing ? 'Duraklat' : 'Oynat');
 }
 function refresh(){
+  { const n = ownTrans().length; $('transOwn').style.display = n ? 'block' : 'none';
+    $('transOwn').textContent = n ? `${n} klibin kendi geçişi var. Buradan bir geçiş seçersen hepsine uygulanır.` : ''; }
   refreshPhotos();
   const T = total(), [W,H] = FORMATS[S.fmt];
   $('info').textContent = `${S.clips.length} klip · ${fmtT(T)} · ${W}×${H}`;

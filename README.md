@@ -51,6 +51,7 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 
 - **Otomatik kayıt:** videolar, yazılar, ses ve ayarlar tarayıcıda (IndexedDB) saklanır; sayfa yenilense de kaldığın yerden devam edersin. "Sıfırla" hepsini siler.
 - **Değişiklik çubuğu:** en üstte seçili klibe ve videoya yapılan her değişiklik etiket olarak görünür; gruplara göre süzülür, tıklayınca ayarı açar, × ile tek tek kaldırılır
+- **Fotoğraf geçişi:** fotoğrafların geçişi tek yerden seçilir; "Geçişi ve hareketi kaldır" kaymayı ve yakınlaşmayı tek tıkla kapatır
 - **Geri al / yinele:** Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z ya da üst çubuktaki ↶ ↷
 
 ## Notlar
