@@ -1188,16 +1188,60 @@ document.addEventListener('drop', e => { e.preventDefault(); if (e.target.closes
 
 // ---------- oynatma ----------
 function pauseAll(){ for (const c of S.clips) if (!c.el.paused) c.el.pause(); if (S.vo && !S.vo.el.paused) S.vo.el.pause(); if (S.music && !S.music.el.paused) S.music.el.pause(); }
+// Video, oynat dendikten sonra ilk karesini geç verir (sesi Web Audio'ya bağlıyken Safari'de ~0,5-0,7 sn).
+// Bu yüzden sıradaki video, önceki klip bitmeden sessizce başlatılır; gerçekten kare vermeye başlayınca geçilir.
+let warm = null, startLag = /AppleWebKit/.test(navigator.userAgent) && !/Chrom(e|ium)\//.test(navigator.userAgent) ? 0.65 : 0.12;
+const lagOf = el => el._lag ?? startLag;
+function warmUp(n){
+  const el = n.el, w = warm = {n, el, t0: performance.now(), moving: false};
+  if (el._gain){ el._gain.gain.cancelScheduledValues(0); el._gain.gain.value = 0; }
+  el.playbackRate = clamp(mapOf(n).rate(0), 0.0625, 16); el.preservesPitch = true;
+  if (Math.abs(el.currentTime - n.in) > 0.03) el.currentTime = n.in;
+  const from = n.in;
+  const started = () => { if (warm !== w || w.moving) return; w.moving = true;
+    el._lag = startLag = clamp(Math.max((performance.now() - w.t0)/1000, lagOf(el)*0.7), 0.02, 1.2); };
+  if (el.requestVideoFrameCallback){
+    const id = el._vfId = (el._vfId || 0) + 1; el._vf = null;
+    const cb = (now, m) => { if (el._vfId !== id) return;
+      if (m.mediaTime > from + 0.005 && m.mediaTime < from + 0.3 + el.playbackRate*(performance.now() - w.t0)/1000){ // önceki konumdan kalan kareyi sayma
+        el._vf = {t: m.mediaTime, at: performance.now()}; started(); }
+      if (!el.paused && performance.now() - w.t0 < 4000) el.requestVideoFrameCallback(cb); else el._vf = null; };
+    el.requestVideoFrameCallback(cb);
+  } else w.poll = () => { if (el.currentTime > from + 0.05) started(); };
+  const p = el.play(); if (p) p.catch(() => { if (warm === w) warm = null; });
+}
+// Safari'de yeni başlayan videonun saati görüntüden ileri gidip bekler; o sırada zamanı gelen karelerden oku.
+function vTime(el){
+  const f = el._vf; if (!f || el.paused) return el.currentTime;
+  const age = (performance.now() - f.at)/1000, t = f.t + Math.min(age, 0.1)*el.playbackRate;
+  if (Math.abs(el.currentTime - t) < 0.06 || age > 0.6 || Math.abs(el.currentTime - t) > 1){ el._vf = null; return el.currentTime; }
+  return t;
+}
+function coolDown(){ const w = warm; warm = null; if (w){ w.el._vf = null; w.el.pause(); w.el.currentTime = w.n.in; } }
+// true: sıradaki video henüz kare vermiyor, bu klipte kal
+function warmTick(c, rem){
+  const n = S.clips[S.cur + 1];
+  if (warm && (warm.n !== n || warm.el !== n.el)) coolDown();
+  if (!n || n.el.isPhoto || n.el === c.el) return false;
+  if (!warm){ if (rem > 0 && rem <= lagOf(n.el)) warmUp(n); return false; }
+  if (warm.poll) warm.poll();
+  if (!warm) return false;
+  if (warm.moving){ if (rem > 0.3) coolDown(); return false; } // çok erken hazır oldu: başa al, öğrenilen süreyle yeniden dene
+  return performance.now() - warm.t0 < 1800;
+}
 function startClip(i, local){
   S.cur = i; const c = S.clips[i];
+  const hot = !!warm && warm.n === c && warm.el === c.el && local === 0 && !c.el.paused;
+  if (warm && !hot) coolDown();
+  warm = null;
   for (const o of S.clips) if (o.el !== c.el && !o.el.paused) o.el.pause();
   applyClipGain(c);
   const m = mapOf(c), target = c.in + m.toSrc(local);
   if (!c.el.isPhoto){ c.el.playbackRate = clamp(m.rate(target - c.in), 0.0625, 16); c.el.preservesPitch = true; }
-  if (Math.abs(c.el.currentTime - target) > 0.03) c.el.currentTime = target;
+  if (!hot && Math.abs(c.el.currentTime - target) > 0.03) c.el.currentTime = target;
   // Dışa aktarmada yeni klip oynamaya başlayana kadar kaydı duraklat: donmuş kare yazılmasın
   const ex = S.exporting;
-  if (ex && ex.rec.state === 'recording' && local < 0.05){
+  if (ex && ex.rec.state === 'recording' && local < 0.05 && !hot){
     ex.rec.pause();
     const go = () => { if (S.exporting === ex && ex.rec.state === 'paused') ex.rec.resume(); };
     c.el.addEventListener('playing', go, {once:true}); setTimeout(go, 1500);
@@ -1233,7 +1277,7 @@ function play(){
   const {i, local} = locate(S.t);
   startClip(i, local); syncVO(); musicTick(true); updTransport();
 }
-function stop(){ S.playing = false; pauseAll(); updTransport(); }
+function stop(){ S.playing = false; coolDown(); pauseAll(); updTransport(); }
 function toggle(){ S.playing ? stop() : play(); }
 function seek(t){
   const T = total(); S.t = clamp(t, 0, T);
@@ -1243,28 +1287,56 @@ function seek(t){
   else { S.cur = i; const c = S.clips[i]; c.el.currentTime = clamp(c.in + mapOf(c).toSrc(local), 0, c.dur - 0.001); }
   draw(); updTime();
 }
+// Yaklaşan kliplerin videosunu önceden konumla: geçişte arama (seek) beklenmesin.
+// Kısa fotoğraflar atlanıp arkasındaki videoya da bakılır; duruyorken de hazırlanır ki oynat'a basınca hazır olsun.
+function prepNext(){
+  const cur = S.clips[S.cur]; if (!cur) return;
+  const used = new Set([cur.el]); let t = offsets()[S.cur] + len(cur);
+  for (let k = S.cur + 1; k < S.clips.length && t - S.t < 4; k++){
+    const n = S.clips[k], p = S.clips[k-1]; t += len(n);
+    if (n.el.isPhoto) continue;
+    if (n.mid === p.mid && Math.abs(n.in - p.out) < 0.05){ n.el = p.el; continue; } // kesintisiz devam: aynı öğe oynamayı sürdürür
+    if (used.has(n.el)){ // aynı videonun başka yeri: ikinci bir video öğesi gerekir
+      const m = MEDIA[n.mid], o = m && twin(m, n.el); if (!o || used.has(o)) break;
+      n.el = o; wireEl(o); // sesi, çıkışa ve dışa aktarmaya bağlı olsun
+    }
+    used.add(n.el);
+    if (n.el.paused && Math.abs(n.el.currentTime - n.in) > 0.02) n.el.currentTime = n.in;
+  }
+}
+// medyanın öbür öğesi; ilk istekte yüklenir, hazır olana kadar null döner
+function twin(m, el){
+  if (el !== m.el) return m.el;
+  if (!m.alt && !m.altBusy){
+    m.altBusy = true;
+    const v = document.createElement('video'); v.src = m.el.src; v.preload = 'auto'; v.playsInline = true; v.crossOrigin = 'anonymous';
+    $('hiddenMedia').appendChild(v);
+    loadMeta(v).then(() => { v.addEventListener('seeked', draw); v.addEventListener('loadeddata', draw); wireEl(v); m.alt = v; }, () => v.remove()); // yüklenemezse eski davranış sürer
+  }
+  return m.alt || null;
+}
 function tick(){
   if (S.playing && S.clips.length){
     const off = offsets(); let c = S.clips[S.cur];
     if (!c){ stop(); }
     else {
-      const mp = mapOf(c), sNow = c.el.currentTime - c.in;
+      const mp = mapOf(c), sNow = vTime(c.el) - c.in;
       S.t = off[S.cur] + mp.toLocal(sNow);
       if (!c.el.isPhoto && rampOf(c) !== 'none') c.el.playbackRate = clamp(mp.rate(sNow), 0.0625, 16);
-      if (c.el.currentTime >= c.out - 0.03 || c.el.ended){
+      const rem = len(c) - mp.toLocal(sNow), wait = warmTick(c, rem), done = c.el.currentTime >= c.out - 0.03 || c.el.ended;
+      if (done && wait){ if (!c.el.isPhoto && !c.el.paused) c.el.pause(); S.t = off[S.cur] + len(c) - 0.001; }
+      else if (done || (warm && warm.moving && rem <= 0.3)){
         if (S.cur < S.clips.length - 1){ startClip(S.cur + 1, 0); S.t = off[S.cur]; }
         else { S.t = total(); stop(); if (S.exporting) finishExport(); }
       }
     }
     voTick(); musicTick(false);
-    // sıradaki klibi önceden konumla (farklı dosyaysa): geçişte bekleme olmasın
-    const nx = S.clips[S.cur + 1], cur0 = S.clips[S.cur];
-    if (nx && cur0 && nx.el !== cur0.el && nx.el.paused && cur0.out - cur0.el.currentTime < 1.2 && Math.abs(nx.el.currentTime - nx.in) > 0.05) nx.el.currentTime = nx.in;
     const cc = S.clips[S.cur];
     if (cc && cc.el._gain && AC) cc.el._gain.gain.setTargetAtTime(clipTarget(cc), AC.currentTime, 0.12);
     if (S.exporting) $('exBar').style.width = (100 * S.t / Math.max(0.01,total())) + '%';
     updTime();
   }
+  if (!recording) prepNext();
   draw();
   requestAnimationFrame(tick);
 }
@@ -1352,7 +1424,9 @@ function draw(){
   ctx.filter = 'none';
   ctx.fillStyle = S.bg; ctx.fillRect(0,0,W,H);
   const c = S.clips[S.cur];
+  if (c) drawOutgoingPhoto(W, H);
   if (c && c.el.readyState >= 2){ drawVideo(c, W, H); drawTransition(W, H); }
+  else if (c && S.playing && prevTag >= 0 && prevCv.width > 1) ctx.drawImage(prevCv, 0, 0, W, H); // video hazırlanırken son kare kalsın, görüntü boşalmasın
   if (S.rank.on && c) drawRank(c, W, H);
   for (const x of S.texts){
     const end = x.end == null ? Infinity : x.end;
@@ -1371,7 +1445,7 @@ function draw(){
 // Önceki klibin son karesi prevCv'de tutulur; yeni klibin başında onunla karıştırılır.
 const prevCv = document.createElement('canvas'), prevCtx = prevCv.getContext('2d'); let prevTag = -1;
 const tmpCv = document.createElement('canvas'), tmpCtx = tmpCv.getContext('2d');
-const ease = p => p < .5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2)/2;
+const easeIO = p => p < .5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2)/2, ease = easeIO;
 // i. klibin girişindeki geçiş: klibe özel seçim, yoksa genel ayar
 const DIRT = ['slide', 'whip']; // yönü seçilebilen geçişler
 const ZOOMT = ['zoom', 'punch']; // zoom yönü (içeri/dışarı) seçilebilen geçişler
@@ -1488,6 +1562,25 @@ function drawFramed(frame, src, s, r, look){
   ctx.filter = look; blit(ctx, src, s, r.x, r.y, r.w, r.h); ctx.restore();
 }
 const bgCv = document.createElement('canvas'), bgCtx = bgCv.getContext('2d');
+// Hareketin ilerlemesi (0→1). Fotoğrafta çıkış geçişini de kapsar ki hareket geçişten önce bitip durmasın.
+let photoT = null; // geçişte çıkan fotoğraf çizilirken onun zamanı
+function moveU(c, ct){
+  let d = c.out - c.in;
+  if (c.el.isPhoto){ const n = S.clips.indexOf(c) + 1; if (n > 0 && n < S.clips.length){
+    if (TRANS[trOf(n).split(':')[0]]) d += trDur(n)*spd(c);
+    else if (!S.clips[n].el.isPhoto) d += 0.8; } } // video beklenirken hareket sürsün
+  return clamp((ct - c.in) / Math.max(0.1, d), 0, 1);
+}
+// Geçiş sürerken çıkan fotoğrafı hareketine devam ettirerek prevCv'ye çizer
+function drawOutgoingPhoto(W, H){
+  const i = S.cur, p = S.clips[i-1]; if (!p || !p.el.isPhoto || !TRANS[trOf(i).split(':')[0]]) return;
+  const local = S.t - offsets()[i]; if (local < 0 || local >= trDur(i)) return;
+  photoT = p.out + local*spd(p);
+  try { drawVideo(p, W, H); } finally { photoT = null; }
+  if (prevCv.width !== cv.width || prevCv.height !== cv.height){ prevCv.width = cv.width; prevCv.height = cv.height; }
+  prevCtx.drawImage(cv, 0, 0); prevTag = i - 1;
+  ctx.fillStyle = S.bg; ctx.fillRect(0, 0, W, H);
+}
 function drawVideo(c, W, H){
   const LKc = lookOf(c), look = `brightness(${LKc.bright}%) contrast(${LKc.contrast}%) saturate(${LKc.sat}%)` + filterCss(LKc);
   let r = videoRect(c, W, H); const frame = c.el.isPhoto && c.frame && c.frame !== 'none' ? c.frame : '';
@@ -1496,11 +1589,11 @@ function drawVideo(c, W, H){
   const src = c.el.img || c.el, s = srcRect(c);
   const mv = c.move || 'none';
   if (mv !== 'none'){ // kamera hareketi: klip ilerledikçe yakınlaş / kay / salla
-    const ct = c.el.currentTime, u = clamp((ct - c.in) / Math.max(0.1, c.out - c.in), 0, 1), sec = Math.max(0, ct - c.in) / spd(c);
+    const ct = photoT ?? c.el.currentTime, u = moveU(c, ct), ease = c.el.isPhoto ? v => v : easeIO, sec = Math.max(0, ct - c.in) / spd(c);
     let z = 1, dx = 0, dy = 0;
     if (mv === 'pushIn') z = 1 + 0.18*ease(u);
     else if (mv === 'pullOut') z = 1.18 - 0.18*ease(u);
-    else if (mv === 'punch') z = 1.06 + 0.28*(1 - ease(Math.min(1, sec/0.35)));
+    else if (mv === 'punch') z = 1.06 + 0.28*(1 - easeIO(Math.min(1, sec/0.35)));
     else if (mv === 'panL' || mv === 'panR'){ z = 1.16; dx = (mv === 'panL' ? 1 : -1) * (1 - 2*ease(u)) * r.w*0.08; }
     else if (mv === 'panU' || mv === 'panD'){ z = 1.16; dy = (mv === 'panU' ? 1 : -1) * (1 - 2*ease(u)) * r.h*0.08; }
     else if (mv === 'handheld'){ z = 1.07; dx = (Math.sin(ct*1.3) + 0.5*Math.sin(ct*3.1)) * r.w*0.008; dy = (Math.cos(ct*1.1) + 0.5*Math.sin(ct*2.7)) * r.h*0.006; }
@@ -1508,7 +1601,7 @@ function drawVideo(c, W, H){
     r = {...r, x: r.x - r.w*(z-1)/2 + dx, y: r.y - r.h*(z-1)/2 + dy, w: r.w*z, h: r.h*z};
   }
   if (c.el.isPhoto && c.kb !== false){ // yavaş yakınlaşma: klip boyunca %0 → %10
-    const z = 1 + 0.1 * clamp((c.el.currentTime - c.in) / Math.max(0.1, c.out - c.in), 0, 1);
+    const z = 1 + 0.1 * moveU(c, photoT ?? c.el.currentTime);
     r = {...r, x: r.x - r.w*(z-1)/2, y: r.y - r.h*(z-1)/2, w: r.w*z, h: r.h*z};
   }
   if (gaps && (S.fit === 'blur' || (frame && S.fit !== 'fit'))){
@@ -3032,7 +3125,7 @@ $('exCancel').onclick = () => {
 let resetArm = 0;
 $('btnReset').onclick = () => {
   if (Date.now() - resetArm > 2500){ resetArm = Date.now(); $('btnReset').textContent = 'Emin misin?'; setTimeout(()=>$('btnReset').textContent='Sıfırla', 2500); return; }
-  stop(); S.clips.forEach(c => c.el.remove()); if (S.vo) S.vo.el.remove();
+  stop(); S.clips.forEach(c => c.el.remove()); for (const k in MEDIA){ MEDIA[k].el.remove(); if (MEDIA[k].alt) MEDIA[k].alt.remove(); } if (S.vo) S.vo.el.remove();
   if (S.music) S.music.el.pause();
   S.subs.items = [];
   Object.assign(S, {clips:[], texts:[], vo:null, music:null, sel:null, selText:null, t:0, cur:0});
