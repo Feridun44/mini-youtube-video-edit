@@ -71,6 +71,7 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 - Proje aynı anda tek sekmede kaydedilir; ikinci sekmede uyarı çıkar, "Burada devam et" ile kayıt o sekmeye geçer.
 - Geri yüklemede okunamayan dosyanın klibi silinmez, yer tutucuyla korunur.
 - Otomatik altyazı ve MP4 dönüştürme kütüphaneleri internetten geldiği için çevrimdışı çalışmaz.
+- Dışa aktarmanın ilk yaklaşık 1 saniyesi ısınmadır, MP4'e çevrilirken atılır (videonun başı donmasın diye). Fotoğraflar uzun kenarı 2560 piksele küçültülerek kullanılır.
 - Dışa aktarma gerçek zamanlıdır: 30 sn'lik video yaklaşık 30 sn sürer, sekmeyi açık tut.
 - Arayüz fontu Plus Jakarta Sans (SIL Open Font License), Google Fonts'tan yüklenir.
 - Fontlar: Anton, Archivo Black, Bangers, Bebas Neue, Caveat, Montserrat, Oswald, Pacifico, Playfair Display ve Poppins Google Fonts'tan yüklenir (hepsi SIL Open Font License). Impact, Arial ve Georgia sistem fontlarıdır, bilgisayarında yoksa yedek font kullanılır.
