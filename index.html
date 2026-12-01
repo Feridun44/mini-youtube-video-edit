@@ -1188,16 +1188,60 @@ document.addEventListener('drop', e => { e.preventDefault(); if (e.target.closes
 
 // ---------- oynatma ----------
 function pauseAll(){ for (const c of S.clips) if (!c.el.paused) c.el.pause(); if (S.vo && !S.vo.el.paused) S.vo.el.pause(); if (S.music && !S.music.el.paused) S.music.el.pause(); }
+// Video, oynat dendikten sonra ilk karesini geç verir (sesi Web Audio'ya bağlıyken Safari'de ~0,5-0,7 sn).
+// Bu yüzden sıradaki video, önceki klip bitmeden sessizce başlatılır; gerçekten kare vermeye başlayınca geçilir.
+let warm = null, startLag = /AppleWebKit/.test(navigator.userAgent) && !/Chrom(e|ium)\//.test(navigator.userAgent) ? 0.65 : 0.12;
+const lagOf = el => el._lag ?? startLag;
+function warmUp(n){
+  const el = n.el, w = warm = {n, el, t0: performance.now(), moving: false};
+  if (el._gain){ el._gain.gain.cancelScheduledValues(0); el._gain.gain.value = 0; }
+  el.playbackRate = clamp(mapOf(n).rate(0), 0.0625, 16); el.preservesPitch = true;
+  if (Math.abs(el.currentTime - n.in) > 0.03) el.currentTime = n.in;
+  const from = n.in;
+  const started = () => { if (warm !== w || w.moving) return; w.moving = true;
+    el._lag = startLag = clamp(Math.max((performance.now() - w.t0)/1000, lagOf(el)*0.7), 0.02, 1.2); };
+  if (el.requestVideoFrameCallback){
+    const id = el._vfId = (el._vfId || 0) + 1; el._vf = null;
+    const cb = (now, m) => { if (el._vfId !== id) return;
+      if (m.mediaTime > from + 0.005 && m.mediaTime < from + 0.3 + el.playbackRate*(performance.now() - w.t0)/1000){ // önceki konumdan kalan kareyi sayma
+        el._vf = {t: m.mediaTime, at: performance.now()}; started(); }
+      if (!el.paused && performance.now() - w.t0 < 4000) el.requestVideoFrameCallback(cb); else el._vf = null; };
+    el.requestVideoFrameCallback(cb);
+  } else w.poll = () => { if (el.currentTime > from + 0.05) started(); };
+  const p = el.play(); if (p) p.catch(() => { if (warm === w) warm = null; });
+}
+// Safari'de yeni başlayan videonun saati görüntüden ileri gidip bekler; o sırada zamanı gelen karelerden oku.
+function vTime(el){
+  const f = el._vf; if (!f || el.paused) return el.currentTime;
+  const age = (performance.now() - f.at)/1000, t = f.t + Math.min(age, 0.1)*el.playbackRate;
+  if (Math.abs(el.currentTime - t) < 0.06 || age > 0.6 || Math.abs(el.currentTime - t) > 1){ el._vf = null; return el.currentTime; }
+  return t;
+}
+function coolDown(){ const w = warm; warm = null; if (w){ w.el._vf = null; w.el.pause(); w.el.currentTime = w.n.in; } }
+// true: sıradaki video henüz kare vermiyor, bu klipte kal
+function warmTick(c, rem){
+  const n = S.clips[S.cur + 1];
+  if (warm && (warm.n !== n || warm.el !== n.el)) coolDown();
+  if (!n || n.el.isPhoto || n.el === c.el) return false;
+  if (!warm){ if (rem > 0 && rem <= lagOf(n.el)) warmUp(n); return false; }
+  if (warm.poll) warm.poll();
+  if (!warm) return false;
+  if (warm.moving){ if (rem > 0.3) coolDown(); return false; } // çok erken hazır oldu: başa al, öğrenilen süreyle yeniden dene
+  return performance.now() - warm.t0 < 1800;
+}
 function startClip(i, local){
   S.cur = i; const c = S.clips[i];
+  const hot = !!warm && warm.n === c && warm.el === c.el && local === 0 && !c.el.paused;
+  if (warm && !hot) coolDown();
+  warm = null;
   for (const o of S.clips) if (o.el !== c.el && !o.el.paused) o.el.pause();
   applyClipGain(c);
   const m = mapOf(c), target = c.in + m.toSrc(local);
   if (!c.el.isPhoto){ c.el.playbackRate = clamp(m.rate(target - c.in), 0.0625, 16); c.el.preservesPitch = true; }
-  if (Math.abs(c.el.currentTime - target) > 0.03) c.el.currentTime = target;
+  if (!hot && Math.abs(c.el.currentTime - target) > 0.03) c.el.currentTime = target;
   // Dışa aktarmada yeni klip oynamaya başlayana kadar kaydı duraklat: donmuş kare yazılmasın
   const ex = S.exporting;
-  if (ex && ex.rec.state === 'recording' && local < 0.05){
+  if (ex && ex.rec.state === 'recording' && local < 0.05 && !hot){
     ex.rec.pause();
     const go = () => { if (S.exporting === ex && ex.rec.state === 'paused') ex.rec.resume(); };
     c.el.addEventListener('playing', go, {once:true}); setTimeout(go, 1500);
@@ -1233,7 +1277,7 @@ function play(){
   const {i, local} = locate(S.t);
   startClip(i, local); syncVO(); musicTick(true); updTransport();
 }
-function stop(){ S.playing = false; pauseAll(); updTransport(); }
+function stop(){ S.playing = false; coolDown(); pauseAll(); updTransport(); }
 function toggle(){ S.playing ? stop() : play(); }
 function seek(t){
   const T = total(); S.t = clamp(t, 0, T);
@@ -1276,10 +1320,12 @@ function tick(){
     const off = offsets(); let c = S.clips[S.cur];
     if (!c){ stop(); }
     else {
-      const mp = mapOf(c), sNow = c.el.currentTime - c.in;
+      const mp = mapOf(c), sNow = vTime(c.el) - c.in;
       S.t = off[S.cur] + mp.toLocal(sNow);
       if (!c.el.isPhoto && rampOf(c) !== 'none') c.el.playbackRate = clamp(mp.rate(sNow), 0.0625, 16);
-      if (c.el.currentTime >= c.out - 0.03 || c.el.ended){
+      const rem = len(c) - mp.toLocal(sNow), wait = warmTick(c, rem), done = c.el.currentTime >= c.out - 0.03 || c.el.ended;
+      if (done && wait){ if (!c.el.isPhoto && !c.el.paused) c.el.pause(); S.t = off[S.cur] + len(c) - 0.001; }
+      else if (done || (warm && warm.moving && rem <= 0.3)){
         if (S.cur < S.clips.length - 1){ startClip(S.cur + 1, 0); S.t = off[S.cur]; }
         else { S.t = total(); stop(); if (S.exporting) finishExport(); }
       }
@@ -1520,7 +1566,9 @@ const bgCv = document.createElement('canvas'), bgCtx = bgCv.getContext('2d');
 let photoT = null; // geçişte çıkan fotoğraf çizilirken onun zamanı
 function moveU(c, ct){
   let d = c.out - c.in;
-  if (c.el.isPhoto){ const n = S.clips.indexOf(c) + 1; if (n > 0 && n < S.clips.length && TRANS[trOf(n).split(':')[0]]) d += trDur(n)*spd(c); }
+  if (c.el.isPhoto){ const n = S.clips.indexOf(c) + 1; if (n > 0 && n < S.clips.length){
+    if (TRANS[trOf(n).split(':')[0]]) d += trDur(n)*spd(c);
+    else if (!S.clips[n].el.isPhoto) d += 0.8; } } // video beklenirken hareket sürsün
   return clamp((ct - c.in) / Math.max(0.1, d), 0, 1);
 }
 // Geçiş sürerken çıkan fotoğrafı hareketine devam ettirerek prevCv'ye çizer
