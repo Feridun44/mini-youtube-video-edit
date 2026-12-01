@@ -227,6 +227,10 @@ dialog dl{display:grid;grid-template-columns:auto 1fr;gap:7px 16px;margin:0;font
 .kfBox [data-ease] .row{flex-wrap:wrap;gap:4px} .kfBox [data-ease] button{flex:1 0 auto;padding:4px 6px;font-size:12px} .kfNav{gap:4px} .kfNav button{padding:4px 6px;min-width:0;white-space:nowrap;flex:1 0 auto}
 .lyD{margin-top:10px;border-top:1px solid var(--line);padding-top:8px} .lyD summary{cursor:pointer;font-weight:600}
 #lyPos button{padding:4px 2px;min-width:0}
+#gcCv,#gsCv{width:100%;display:block;margin-top:8px;border-radius:8px;background:#171a21;touch-action:none} .g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px} .g4 button{padding:4px 2px;min-width:0;font-size:12px}
+#gcCv{cursor:crosshair} #gcCv+.row{margin-top:8px} #glSel,#gmSel{min-width:0}
+#gwBox{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center} #gwBox canvas{width:100%;aspect-ratio:1;touch-action:none;cursor:grab} #gwBox label{margin:0;justify-content:center;text-align:center;display:block} #gwBox input{width:100%}
+#ghC{display:grid;grid-template-columns:repeat(8,1fr);gap:4px} #ghC button{min-height:28px;padding:0;border:2px solid transparent;border-radius:8px} #ghC button.on{border-color:var(--text)} #ghC button.has{box-shadow:inset 0 0 0 2px #fff}
 #ph{cursor:ew-resize}
 .zoomCtl{display:flex;align-items:center;gap:2px}
 .zoomCtl input{width:110px}
@@ -756,6 +760,34 @@ label.chk input{width:16px;flex:0 0 auto}
       <input type="range" id="sat" min="0" max="200" value="100">
       <button id="lookReset" style="margin-top:10px;width:100%">Renkleri sıfırla</button>
       </div></div>
+      <div class="sec" data-sec="gcv"><div class="secHd"><button class="secH" aria-expanded="false"><b>Eğriler</b><em data-d="Yok"></em></button></div><div class="secB">
+      <div id="gcCh" class="g4"><button data-c="m" class="on">Hepsi</button><button data-c="r">Kırmızı</button><button data-c="g">Yeşil</button><button data-c="b">Mavi</button></div>
+      <canvas id="gcCv" width="520" height="520" aria-label="Renk eğrisi"></canvas>
+      <div class="row"><button id="gcS">Hafif kontrast</button><button id="gcReset">Eğrileri sıfırla</button></div>
+      <p class="hint">Eğriye tıkla: nokta eklenir. Sürükle: yerini değiştir. Çift tıkla: sil. Sol alt karanlık, sağ üst aydınlık bölgedir.</p>
+      </div></div>
+      <div class="sec" data-sec="gwh"><div class="secHd"><button class="secH" aria-expanded="false"><b>Renk tekerlekleri</b><em data-d="Yok"></em></button></div><div class="secB">
+      <div id="gwBox"></div>
+      <button id="gwReset" style="margin-top:8px;width:100%">Tekerlekleri sıfırla</button>
+      <p class="hint">Noktayı bir renge sürükle: o bölge o renge kayar. Altındaki kaydırıcı ışığıdır. Çift tıklamak sıfırlar.</p>
+      </div></div>
+      <div class="sec" data-sec="ghsl"><div class="secHd"><button class="secH" aria-expanded="false"><b>Renge göre (HSL)</b><em data-d="Yok"></em></button></div><div class="secB">
+      <div id="ghC" role="group" aria-label="Renk"></div>
+      <label>Ton <span id="ghHV"></span></label><input type="range" id="ghH" min="-100" max="100"><label>Doygunluk <span id="ghSV"></span></label><input type="range" id="ghS" min="-100" max="100"><label>Işık <span id="ghLV"></span></label><input type="range" id="ghL" min="-100" max="100">
+      <button id="ghReset" style="margin-top:8px;width:100%">HSL'i sıfırla</button>
+      <p class="hint">Yalnız seçtiğin rengi değiştirir; ör. gökyüzü için Mavi, ten için Turuncu.</p>
+      </div></div>
+      <div class="sec" data-sec="glut"><div class="secHd"><button class="secH" aria-expanded="false"><b>LUT ve renk eşleme</b><em data-d="Yok"></em></button></div><div class="secB">
+      <label>LUT</label><div class="row"><select id="glSel" aria-label="LUT"></select><button id="glAdd" class="auto">.cube yükle</button></div><input type="file" id="fileLut" accept=".cube,text/plain" hidden>
+      <label>LUT gücü <span id="glAV">%100</span></label><input type="range" id="glA" min="0" max="100" value="100">
+      <label>Rengi başka klibe benzet</label><div class="row"><select id="gmSel" aria-label="Örnek klip"></select><button id="gmGo" class="auto">Benzet</button></div>
+      <p class="hint">Benzet, işaretli (yoksa seçili) kliplerin kırmızı, yeşil ve mavi eğrilerini örnek klibe göre ayarlar; sonra Eğriler'den ince ayar yapabilirsin.</p>
+      </div></div>
+      <div class="sec" data-sec="gsc"><div class="secHd"><button class="secH" aria-expanded="false"><b>Renk göstergeleri</b><em data-d=""></em></button></div><div class="secB">
+      <div id="gsM" class="g4"><button data-m="wave" class="on">Dalga</button><button data-m="parade">RGB</button><button data-m="vec">Vektör</button><button data-m="hist">Histogram</button></div>
+      <canvas id="gsCv" width="540" height="320" aria-label="Renk göstergesi"></canvas>
+      <p class="hint">Önizlemedeki görüntüyü ölçer (yazılar dahil). Dalga: altta siyah, üstte beyaz; üst çizgiye yapışıyorsa patlamış demektir. Vektör: merkezden uzaklık doygunluk, çizgi ten rengi yönüdür.</p>
+      </div></div>
       <div class="sec" data-sec="efx"><div class="secHd"><button class="secH" aria-expanded="false"><b>Görüntü efektleri</b><em data-d="Yok"></em></button></div><div class="secB">
       <p class="hint">Aynı anda birden fazlası açılabilir.</p>
       <div id="efxBox"></div>
@@ -1207,7 +1239,7 @@ const FORMATS = {'9:16':[1080,1920],'4:5':[1080,1350],'1:1':[1080,1080],'16:9':[
 
 const S = {
   clips: [], pool: [], texts: [], vo: null,
-  adj: null, efx: null, transType:'none', transDur:1, transDir:'l', transZoom:'in',
+  adj: null, efx: null, grade: null, transType:'none', transDur:1, transDir:'l', transZoom:'in',
   ofx:{grain:false, vhs:false, rgb:false, bars:false, prog:false, progPos:'top', progColor:'#ff2d55'}, music:null, filter:'none', filterAmt:1, vig:0,
   subs:{items:[], style:{preset:'karaoke', font:'Montserrat', size:76, color:'#ffffff', hl:'#ffd400', upper:true, words:4, x:0.5, y:0.72}},
   fmt:'9:16', fit:'blur', blurAmt:0.6, bgDim:0.2, safe:'', bg:'#000000', zoom:1, bright:100, contrast:100, sat:100, master:1, voVol:1,
@@ -1953,7 +1985,7 @@ function tick(){
   if (shut && !S.playing && !fixOn) shutTick();
   layTick();
   if (!recording && !fixOn) prepNext(); // Düzelt'te klibin konumunu değiştirmesin
-  draw();
+  draw(); scopeTick();
   requestAnimationFrame(tick);
 }
 
@@ -2306,7 +2338,7 @@ in vec2 p; out vec2 uv; void main(){ uv = vec2(p.x*.5+.5, .5-p.y*.5); gl_Positio
 precision highp float; in vec2 uv; out vec4 o; uniform sampler2D t;
 uniform vec4 crop, view; uniform vec2 rsz; uniform float tilt, tz; uniform int rot; uniform vec2 flip; uniform vec2 ssz; uniform float lod, soft;
 uniform float exp_, hi, sh, wh, bl, temp, tint, vib, sharp, clar, dehaze, dn, bri, con, sat;
-uniform float fk, fcon, fsat, fbri, fsep, fgray, fhue, flift; uniform vec3 fsh, fhi; uniform float dim;
+uniform float fk, fcon, fsat, fbri, fsep, fgray, fhue, flift; uniform vec3 fsh, fhi; uniform float dim, gr; uniform highp sampler3D lut3;
 const vec3 LW = vec3(.2126, .7152, .0722);
 vec2 src(vec2 q){
   vec2 d = (q - .5) * rsz; float c = cos(tilt), s = sin(tilt); d = mat2(c, -s, s, c) * d / tz; q = d / rsz + .5;
@@ -2360,6 +2392,7 @@ void main(){
     float l = clamp(dot(c, LW), 0., 1.); c += fsh*(1. - l)*(1. - l) + fhi*l*l;
     c = flift + c*(1. - flift);
   }
+  if (gr > 0.) c = textureLod(lut3, (clamp(c, 0., 1.)*32. + .5)/33., 0.).rgb;
   c = clamp(c*dim, 0., 1.); o = vec4(c * q.a, q.a);
 }`;
   let cv = null, gl = null, progs = {}, vid = {}, dead = false, tick = 0; const pics = new Map();
@@ -2367,7 +2400,7 @@ void main(){
     if (gl) return true; if (dead) return false;
     cv = document.createElement('canvas'); gl = cv.getContext('webgl2', {alpha: true, premultipliedAlpha: true, antialias: false, depth: false});
     if (!gl){ dead = true; return false; }
-    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; rt = null; progs = {}; vid = {}; pics.clear(); });
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; rt = null; progs = {}; vid = {}; pics.clear(); luts.clear(); });
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -2404,6 +2437,17 @@ void main(){
       for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, rt.tex, 0); }
   }
+  // renk derecelendirme tablosu (33³), ikinci doku biriminde; tablosuz karede 1³'lük boş doku bağlı durur
+  const luts = new Map();
+  function bindLut(g){
+    let T = luts.get(g || 0); gl.activeTexture(gl.TEXTURE1);
+    if (!T){ T = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, T); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, k, gl.CLAMP_TO_EDGE);
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, k, gl.LINEAR); const n = g ? 33 : 1; gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, n, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, g ? gradeTable(g) : new Uint8Array(4)); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); luts.set(g || 0, T);
+      if (luts.size > 9) for (const [k, v] of luts) if (k && k !== g){ gl.deleteTexture(v); luts.delete(k); break; } }
+    else gl.bindTexture(gl.TEXTURE_3D, T);
+    gl.activeTexture(gl.TEXTURE0);
+  }
   function pass(name, fs, src, still, mips, w, h, U, toRt){
     try {
       if (!init() || gl.isContextLost()) return null;
@@ -2413,8 +2457,8 @@ void main(){
       else if (src) upload(src, still, mips, name);
       gl.bindFramebuffer(gl.FRAMEBUFFER, toRt ? rt.fb : null);
       if (!toRt && (cv.width !== w || cv.height !== h)){ cv.width = w; cv.height = h; }
-      gl.viewport(0, 0, w, h); gl.useProgram(P.pr);
-      for (const k in U){ const v = U[k], l = loc(P, k); if (l === null) continue;
+      gl.viewport(0, 0, w, h); gl.useProgram(P.pr); if (name === 'look'){ gl.uniform1i(loc(P, 'lut3'), 1); bindLut(U._g); }
+      for (const k in U){ if (k === '_g') continue; const v = U[k], l = loc(P, k); if (l === null) continue;
         if (!Array.isArray(v)) k === 'rot' ? gl.uniform1i(l, v) : gl.uniform1f(l, v);
         else if (v.length === 2) gl.uniform2f(l, ...v); else if (v.length === 3) gl.uniform3f(l, ...v); else gl.uniform4f(l, ...v); }
       gl.drawArrays(gl.TRIANGLES, 0, 3); return cv;
@@ -2431,10 +2475,67 @@ void main(){
         crop: [s.sx/ow, s.sy/oh, s.sw/ow, s.sh/oh], rsz: [s.sw, s.sh], tilt: -ti, tz: Math.cos(Math.abs(ti)) + Math.sin(Math.abs(ti))*ar, rot: g.rot, flip: [g.fx ? 1 : 0, g.fy ? 1 : 0], ssz: [vw, vh], lod: lod > 0.25 ? lod : 0, soft: o.soft || 0,
         exp_: v('exp'), hi: v('hi'), sh: v('sh'), wh: v('wh'), bl: v('bl'), temp: v('temp') + (f.temp || 0)*k, tint: v('tint'), vib: v('vib') + (f.vib || 0)*k, sharp: v('sharp'), clar: v('clar') , dehaze: v('dehaze'), dn: v('dn'),
         bri: L.bright/100, con: L.contrast/100, sat: L.sat/100, fk: k, fcon: lerp(1, f.con ?? 1, k), fsat: lerp(1, f.sat ?? 1, k), fbri: lerp(1, f.bri ?? 1, k),
-        fsep: (f.sepia || 0)*k, fgray: (f.gray || 0)*k, fhue: (f.hue || 0)*k*Math.PI/180, flift: (f.lift || 0)*k, fsh: (f.ssh || [0,0,0]).map(x => x*k), fhi: (f.shi || [0,0,0]).map(x => x*k), dim: o.dim ?? 1, view: o.view || [0, 0, 1, 1]}, !!ex);
+        fsep: (f.sepia || 0)*k, fgray: (f.gray || 0)*k, fhue: (f.hue || 0)*k*Math.PI/180, flift: (f.lift || 0)*k, fsh: (f.ssh || [0,0,0]).map(x => x*k), fhi: (f.shi || [0,0,0]).map(x => x*k), dim: o.dim ?? 1, gr: gradeOn(L.grade) ? 1 : 0, _g: gradeOn(L.grade) ? gradeKey(L.grade) : null, view: o.view || [0, 0, 1, 1]}, !!ex);
       return ex && res ? pass('efx', EFS, 'rt', false, MIPFX.some(k => ex[k] > 0), w, h, efxU(ex, w, h)) : res;
     }};
 })();
+// ---------- renk derecelendirme ----------
+// look.grade = {cv: eğriler {m,r,g,b: [[x,y]…]}, wh: tekerlekler {s,m,h: [x,y,ışık]}, hsl: {renk: [ton,doygunluk,ışık]}, lut: {id, a}}
+// Hepsi tek bir 33³ tabloya pişirilir; gölgelendiricide tek okuma yeter. Nesneler yerinde değiştirilmez.
+const HSLC = [['r','Kırmızı',0,'#e5322d'], ['o','Turuncu',30,'#f08a3c'], ['y','Sarı',60,'#e8c400'], ['g','Yeşil',120,'#2f9e44'], ['a','Camgöbeği',180,'#12b5b0'], ['b','Mavi',220,'#3a6ff0'], ['p','Mor',270,'#8a3ffc'], ['m','Pembe',315,'#e0409a']];
+const LUTS = {}; // id → {name, n, d: Float32Array, min, max}
+const idCv = q => !q || q.length === 2 && q[0][0] === 0 && q[0][1] === 0 && q[1][0] === 1 && q[1][1] === 1;
+const gHas = {cv: g => !!g.cv && ['m','r','g','b'].some(k => !idCv(g.cv[k])), wh: g => !!g.wh && Object.values(g.wh).some(v => v.some(x => x)), hsl: g => !!g.hsl && Object.values(g.hsl).some(v => v.some(x => x)), lut: g => !!(g.lut && LUTS[g.lut.id] && g.lut.a > 0)};
+const gradeOn = g => !!g && (gHas.cv(g) || gHas.wh(g) || gHas.hsl(g) || gHas.lut(g));
+const gKeys = new WeakMap(); // aynı içerikli kopyalar tek tabloyu paylaşsın
+const gByTxt = new Map();
+function gradeKey(g){ let k = gKeys.get(g); if (k) return k; const t = JSON.stringify(g); k = gByTxt.get(t); if (!k){ k = g; gByTxt.set(t, k); if (gByTxt.size > 60) gByTxt.delete(gByTxt.keys().next().value); } gKeys.set(g, k); return k; }
+// tekdüze kübik eğri: noktalardan geçer, taşma yapmaz
+function cvFn(pts){
+  if (idCv(pts)) return x => x; const P = [...pts].sort((a, b) => a[0] - b[0]), n = P.length; if (n < 2) return x => x;
+  const d = [], m = []; for (let i = 0; i < n - 1; i++) d.push((P[i + 1][1] - P[i][1])/Math.max(1e-4, P[i + 1][0] - P[i][0]));
+  m.push(d[0]); for (let i = 1; i < n - 1; i++) m.push(d[i - 1]*d[i] <= 0 ? 0 : (d[i - 1] + d[i])/2); m.push(d[n - 2]);
+  for (let i = 0; i < n - 1; i++){ if (!d[i]){ m[i] = m[i + 1] = 0; continue; } const a = m[i]/d[i], b = m[i + 1]/d[i], q = a*a + b*b; if (q > 9){ const t = 3/Math.sqrt(q); m[i] = t*a*d[i]; m[i + 1] = t*b*d[i]; } }
+  return x => { if (x <= P[0][0]) return P[0][1]; if (x >= P[n - 1][0]) return P[n - 1][1]; let i = 0; while (P[i + 1][0] < x) i++;
+    const h = P[i + 1][0] - P[i][0], t = (x - P[i][0])/h, t2 = t*t, t3 = t2*t; return clamp((2*t3 - 3*t2 + 1)*P[i][1] + (t3 - 2*t2 + t)*h*m[i] + (3*t2 - 2*t3)*P[i + 1][1] + (t3 - t2)*h*m[i + 1], 0, 1); };
+}
+const whRgb = w => { const a = Math.atan2(w[1], w[0]), k = Math.min(1, Math.hypot(w[0], w[1])); return [0, -2, 2].map(j => k*Math.cos(a + j*Math.PI/3)); };
+function gradeTable(g){
+  const N = 33, out = new Uint8Array(N*N*N*4), c = g.cv || {}, fm = cvFn(c.m), tb = ['r','g','b'].map(k => { const f = cvFn(c[k]), t = new Float32Array(N); for (let i = 0; i < N; i++) t[i] = f(clamp(fm(i/(N - 1)), 0, 1)); return t; });
+  const W = {s: [0,0,0], m: [0,0,0], h: [0,0,0], ...(g.wh || {})}, useW = gHas.wh(g), rs = whRgb(W.s), rm = whRgb(W.m), rh = whRgb(W.h), lift = rs.map(v => v*0.22 + W.s[2]*0.25), gam = rm.map(v => Math.pow(2, -(v*0.7 + W.m[2]))), gain = rh.map(v => 1 + v*0.35 + W.h[2]*0.5);
+  const useH = gHas.hsl(g), H = HSLC.map(q => [q[2], ...(g.hsl && g.hsl[q[0]] || [0, 0, 0])]), L = gHas.lut(g) ? LUTS[g.lut.id] : null, a = L ? g.lut.a : 0, v = [0, 0, 0]; let o = 0;
+  for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++){
+    v[0] = tb[0][x]; v[1] = tb[1][y]; v[2] = tb[2][z];
+    if (useW) for (let k = 0; k < 3; k++) v[k] = Math.pow(clamp(v[k]*gain[k] + lift[k]*(1 - v[k]), 0, 1), gam[k]);
+    if (useH) hslShift(v, H);
+    if (L){ const q = lutAt(L, v); for (let k = 0; k < 3; k++) v[k] += (q[k] - v[k])*a; }
+    for (let k = 0; k < 3; k++) out[o++] = Math.round(clamp(v[k], 0, 1)*255); out[o++] = 255;
+  }
+  return out;
+}
+function hslShift(v, H){
+  const mx = Math.max(...v), mn = Math.min(...v), d = mx - mn; if (d < 0.004) return; let l = (mx + mn)/2, s = d/(1 - Math.abs(2*l - 1) + 1e-6);
+  let h = mx === v[0] ? ((v[1] - v[2])/d + 6) % 6 : mx === v[1] ? (v[2] - v[0])/d + 2 : (v[0] - v[1])/d + 4; h *= 60;
+  let i = H.length - 1; while (i > 0 && H[i][0] > h) i--; const j = (i + 1) % H.length, u = (h - H[i][0])/((H[j][0] - H[i][0] + 360) % 360), e = u*u*(3 - 2*u), A = H[i], B = H[j], w = Math.min(1, d*3); // gri tonlara dokunma
+  const D = [1, 2, 3].map(k => A[k] + (B[k] - A[k])*e); h += D[0]*0.3*w; s = clamp(s*(1 + (D[1] > 0 ? D[1]*1.2 : D[1])/100*w), 0, 1); l = clamp(l*(1 + D[2]/100*0.6*w), 0, 1);
+  h = ((h % 360) + 360) % 360; const C = (1 - Math.abs(2*l - 1))*s, X = C*(1 - Math.abs((h/60) % 2 - 1)), m = l - C/2, q = h < 60 ? [C, X, 0] : h < 120 ? [X, C, 0] : h < 180 ? [0, C, X] : h < 240 ? [0, X, C] : h < 300 ? [X, 0, C] : [C, 0, X];
+  for (let k = 0; k < 3; k++) v[k] = q[k] + m;
+}
+// .cube dosyası (Adobe/Resolve); 1B ve 3B tablo
+function parseCube(txt, name){
+  let n = 0, d1 = false, min = [0, 0, 0], max = [1, 1, 1]; const d = [];
+  for (const raw of txt.split(/\r?\n/)){ const l = raw.trim(); if (!l || l[0] === '#' || /^TITLE/i.test(l)) continue; const q = l.split(/\s+/);
+    if (/^LUT_3D_SIZE$/i.test(q[0])) n = +q[1]; else if (/^LUT_1D_SIZE$/i.test(q[0])){ n = +q[1]; d1 = true; } else if (/^DOMAIN_MIN$/i.test(q[0])) min = q.slice(1, 4).map(Number); else if (/^DOMAIN_MAX$/i.test(q[0])) max = q.slice(1, 4).map(Number);
+    else if (/^LUT_3D_INPUT_RANGE$|^LUT_1D_INPUT_RANGE$/i.test(q[0])){ min = [+q[1], +q[1], +q[1]]; max = [+q[2], +q[2], +q[2]]; } else if (/^[-+.\d]/.test(q[0]) && q.length >= 3) d.push(+q[0], +q[1], +q[2]); }
+  const want = (d1 ? n : n*n*n)*3; if (!(n >= 2) || n > (d1 ? 65536 : 129) || d.length !== want || d.some(x => !isFinite(x))) throw new Error('Geçerli bir .cube dosyası değil');
+  return {name, n, d1, d: Float32Array.from(d), min, max};
+}
+function lutAt(L, v){
+  const n = L.n, f = [0, 1, 2].map(k => clamp((v[k] - L.min[k])/((L.max[k] - L.min[k]) || 1), 0, 1)*(n - 1)), i = f.map(q => Math.min(n - 2, Math.floor(q))), u = f.map((q, k) => q - i[k]);
+  if (L.d1) return [0, 1, 2].map(k => L.d[i[k]*3 + k]*(1 - u[k]) + L.d[(i[k] + 1)*3 + k]*u[k]);
+  const r = [0, 0, 0]; for (let c = 0; c < 8; c++){ const x = c & 1, y = c >> 1 & 1, z = c >> 2, w = (x ? u[0] : 1 - u[0])*(y ? u[1] : 1 - u[1])*(z ? u[2] : 1 - u[2]); if (!w) continue; const b = ((i[2] + z)*n*n + (i[1] + y)*n + i[0] + x)*3; r[0] += L.d[b]*w; r[1] += L.d[b + 1]*w; r[2] += L.d[b + 2]*w; }
+  return r;
+}
 // ---------- görüntü efektleri ----------
 // Kare çizildikten sonra tek gölgelendiriciyle uygulanır; zaman S.t'den gelir, önizleme ve dışa aktarma aynıdır.
 const EFX = [
@@ -2533,8 +2634,8 @@ function drawOverlay(W, H, e){
 }
 const geoOf = c => ({rot: c.rot || 0, fx: !!c.fx, fy: !!c.fy, tilt: c.tilt || 0});
 const hasAdj = L => !!L.adj && Object.values(L.adj).some(v => v);
-const plainLook = L => !hasAdj(L) && L.bright === 100 && L.contrast === 100 && L.sat === 100 && (L.filter === 'none' || !L.filterAmt);
-const PLAIN = {filter: 'none', filterAmt: 1, vig: 0, bright: 100, contrast: 100, sat: 100, adj: null, efx: null};
+const plainLook = L => !hasAdj(L) && L.bright === 100 && L.contrast === 100 && L.sat === 100 && (L.filter === 'none' || !L.filterAmt) && !gradeOn(L.grade);
+const PLAIN = {filter: 'none', filterAmt: 1, vig: 0, bright: 100, contrast: 100, sat: 100, adj: null, efx: null, grade: null};
 let cmp = false; // "önce" görünümü: düzeltme ve filtre kapalı
 // ctx.filter olmayan tarayıcıda (Safari) bulanık çizim: küçültüp yumuşatarak büyüt
 const glassCv = document.createElement('canvas');
@@ -3933,7 +4034,7 @@ function setSub(key, v){
   draw();
 }
 function syncLook(){
-  syncAdj(); syncEfx(); syncOfxAmt();
+  syncGrade(); syncAdj(); syncEfx(); syncOfxAmt();
   const L = lookOf(cropClip()), act = document.activeElement;
   const sr = (id, v, txt) => { if (act !== $(id)) setRange(id, v, txt); };
   sr('zoom', Math.round(L.zoom*100), Math.round(L.zoom*100)+'%');
@@ -3949,7 +4050,7 @@ $('fxPreset').onclick = e => { const b = e.target.closest('button'); if (!b) ret
   $('fxPreset').querySelectorAll('button').forEach(o => o.classList.toggle('on', o === b)); draw(); };
 $('fxAmt').oninput = e => { setLook({filterAmt: e.target.value/100}); $('fxAmtV').textContent = e.target.value + '%'; };
 $('vig').oninput = e => { setLook({vig: e.target.value/100}); $('vigV').textContent = e.target.value + '%'; };
-$('lookReset').onclick = () => { setLook({adj:null, filter:'none', filterAmt:1, vig:0, bright:100, contrast:100, sat:100, zoom:1}); syncLook(); refresh(); toast(marked().length ? 'İşaretli kliplerin renkleri sıfırlandı' : 'Bu klibin renkleri sıfırlandı'); };
+$('lookReset').onclick = () => { setLook({adj:null, grade:null, filter:'none', filterAmt:1, vig:0, bright:100, contrast:100, sat:100, zoom:1}); syncLook(); refresh(); toast(marked().length ? 'İşaretli kliplerin renkleri sıfırlandı' : 'Bu klibin renkleri sıfırlandı'); };
 
 // ---------- düzeltme paneli ----------
 $('adjBox').className = 'pair'; $('adjBox').innerHTML = ADJ.map(([k, n, lo]) => `<div><label>${n} <span id="adj_${k}V">0</span></label><input type="range" id="adj_${k}" min="${lo}" max="100" value="0" aria-label="${n}"></div>`).join('');
@@ -4780,6 +4881,10 @@ function changes(c = cropClip()){
     if (L.filter !== 'none') add('clip', 'filter', chgBtn('fxPreset', 'f', L.filter) + (L.filterAmt < 1 ? ' ' + chgPct(L.filterAmt) : ''), 'pLook', 'fxPreset', () => set({filter: 'none', filterAmt: 1}), own('filter') || own('filterAmt'));
     for (const [k, n] of ADJ){ const v = L.adj?.[k] || 0; if (v) add('clip', 'adj.' + k, n.replace(/ \(.*/, '') + ' ' + chgSgn(v), 'pLook', 'adj_' + k, () => set({adj: {...L.adj, [k]: 0}}), ownIn('adj', k)); }
     for (const [k, n] of [['bright', 'Parlaklık'], ['contrast', 'Kontrast'], ['sat', 'Doygunluk']]) if (L[k] !== 100) add('clip', k, n + ' ' + chgSgn(L[k] - 100), 'pLook', k, () => set({[k]: 100}), own(k));
+    { const g = L.grade || {}, gs = (k, v) => set({grade: {...g, [k]: v}}); if (gHas.cv(g)) add('clip', 'gcv', 'Eğri: ' + [['m','hepsi'],['r','kırmızı'],['g','yeşil'],['b','mavi']].filter(([k]) => !idCv((g.cv || {})[k])).map(q => q[1]).join(', '), 'pLook', 'gcCv', () => gs('cv', {}));
+      if (gHas.wh(g)) add('clip', 'gwh', 'Tekerlek: ' + GWH.filter(([k]) => ((g.wh || {})[k] || []).some(x => x)).map(q => q[1].toLocaleLowerCase('tr')).join(', '), 'pLook', 'gwBox', () => gs('wh', {}));
+      if (gHas.hsl(g)) add('clip', 'ghsl', 'HSL: ' + HSLC.filter(([k]) => ((g.hsl || {})[k] || []).some(x => x)).map(q => q[1].toLocaleLowerCase('tr')).join(', '), 'pLook', 'ghC', () => gs('hsl', {}));
+      if (gHas.lut(g)) add('clip', 'glut', 'LUT ' + LUTS[g.lut.id].name + (g.lut.a < 1 ? ' ' + chgPct(g.lut.a) : ''), 'pLook', 'glSel', () => gs('lut', null)); }
     if (L.vig > 0) add('clip', 'vig', 'Vinyet ' + chgPct(L.vig), 'pLook', 'vig', () => set({vig: 0}), own('vig'));
     for (const [, l] of EFX) for (const [k, n] of l) if (L.efx?.[k] > 0) add('clip', 'efx.' + k, n + ' %' + L.efx[k], 'pLook', 'efx_' + k, () => set({efx: {...L.efx, [k]: 0}}), ownIn('efx', k));
     if (L.zoom !== 1) add('clip', 'zoom', 'Yakınlaştırma ' + chgPct(L.zoom), 'pLook', 'zoom', () => set({zoom: 1}), own('zoom'));
@@ -4903,10 +5008,103 @@ $('btnReset').onclick = () => {
   Object.assign(S, {clips:[], pool:[], texts:[], vo:null, music:null, sel:null, selText:null, t:0, cur:0});
   if (S.music) S.music.el.pause(); S.music = null;
   for (const k in LAY) LAY[k].el.remove(); AUX.clear(); AUDS.clear();
-  for (const o of [LAY, MEDIA, CLIPS, VOS, MUS, IMGS]) for (const k in o) delete o[k];
+  for (const o of [LUTS, LAY, MEDIA, CLIPS, VOS, MUS, IMGS]) for (const k in o) delete o[k];
   store.clear(); hist.length = 0; hIdx = -1; lastSaved = '';
   $('btnReset').textContent = 'Sıfırla'; resetArm = 0; syncControls(); refresh(); if (wasFix) setFix(true); toast('Proje sıfırlandı');
 };
+
+// ---------- renk derecelendirme paneli ----------
+const gOf = c => lookOf(c).grade || {};
+function setG(fn){ const c = cropClip(), l = marked().length ? marked() : c ? [c] : []; if (!l.length) return false; for (const o of l) o.look = {...(o.look || {}), grade: {...gOf(o), ...fn(gOf(o))}}; draw(); return true; }
+const gSg = n => n ? chgSgn(n) : '0';
+const gHold = e => { captureNow(); rangeHold = true; };
+// eğriler
+let gcCh = 'm', gcD = null; const gcC = $('gcCv'), gcG = gcC.getContext('2d'), GCOL = {m: '#ffffff', r: '#ff5a52', g: '#4cd964', b: '#5b9bff'};
+const gcPts = () => (gOf(cropClip()).cv || {})[gcCh] || [[0, 0], [1, 1]];
+const gcSet = q => setG(g => ({cv: {...(g.cv || {}), [gcCh]: q}}));
+function drawCv(){
+  const W = gcC.width, g = gcG, P = 14, Z = W - 2*P, X = v => P + v*Z, Y = v => W - P - v*Z; g.clearRect(0, 0, W, W); g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 1;
+  for (let i = 0; i <= 4; i++){ g.beginPath(); g.moveTo(X(i/4), Y(0)); g.lineTo(X(i/4), Y(1)); g.moveTo(X(0), Y(i/4)); g.lineTo(X(1), Y(i/4)); g.stroke(); }
+  const cv = gOf(cropClip()).cv || {}; for (const k of ['r', 'g', 'b', 'm'].filter(k => k !== gcCh).concat(gcCh)){ if (k !== gcCh && idCv(cv[k])) continue; const f = cvFn(cv[k]); g.strokeStyle = GCOL[k]; g.globalAlpha = k === gcCh ? 1 : 0.35; g.lineWidth = k === gcCh ? 4 : 2; g.beginPath(); for (let i = 0; i <= 80; i++) g.lineTo(X(i/80), Y(f(i/80))); g.stroke(); }
+  g.globalAlpha = 1; for (const q of gcPts()){ g.fillStyle = GCOL[gcCh]; g.strokeStyle = '#171a21'; g.lineWidth = 3; g.beginPath(); g.arc(X(q[0]), Y(q[1]), 10, 0, 7); g.fill(); g.stroke(); }
+}
+const gcXY = e => { const r = gcC.getBoundingClientRect(), p = 14/gcC.width; return [clamp(((e.clientX - r.left)/r.width - p)/(1 - 2*p), 0, 1), clamp((1 - (e.clientY - r.top)/r.height - p)/(1 - 2*p), 0, 1), r.width]; };
+gcC.addEventListener('pointerdown', e => { if (e.button || !cropClip()) return; e.preventDefault(); gcC.setPointerCapture(e.pointerId); gHold(); const [x, y, w] = gcXY(e); let q = gcPts().map(p => [...p]), i = q.findIndex(p => Math.hypot(p[0] - x, p[1] - y)*w < 16);
+  if (i >= 0 && gcD && gcD.i === i && performance.now() - gcD.at < 350 && q.length > 2 && i > 0 && i < q.length - 1){ q.splice(i, 1); gcD = null; gcSet(q); drawCv(); return; }
+  if (i < 0){ if (q.length >= 10) return toast('En çok 10 nokta'); q.push([x, y]); q.sort((a, b) => a[0] - b[0]); i = q.findIndex(p => p[0] === x && p[1] === y); gcSet(q); drawCv(); } gcD = {i, at: performance.now(), on: true, x0: e.clientX, y0: e.clientY}; });
+gcC.addEventListener('pointermove', e => { if (!gcD || !gcD.on) return; if (!gcD.mv && Math.hypot(e.clientX - gcD.x0, e.clientY - gcD.y0) < 3) return; gcD.mv = true; const [x, y] = gcXY(e), q = gcPts().map(p => [...p]), i = gcD.i; if (!q[i]) return;
+  q[i] = [clamp(x, i ? q[i - 1][0] + 0.02 : 0, i < q.length - 1 ? q[i + 1][0] - 0.02 : 1), y]; gcSet(q); drawCv(); });
+const gcUp = () => { if (gcD){ gcD.on = false; if (gcD.mv) gcD.at = 0; gcD.mv = false; } setTimeout(refresh, 20); }; gcC.addEventListener('pointerup', gcUp); gcC.addEventListener('pointercancel', gcUp);
+$('gcCh').onclick = e => { const b = e.target.closest('button'); if (!b) return; gcCh = b.dataset.c; gcD = null; syncGrade(); };
+const gDo = fn => () => { if (!cropClip()) return toast('Önce video ekle'); captureNow(); setG(fn); refresh(); captureNow(); };
+$('gcReset').onclick = gDo(() => ({cv: {}})); $('gcS').onclick = gDo(g => ({cv: {...(g.cv || {}), m: [[0, 0], [.25, .2], [.75, .81], [1, 1]]}}));
+// tekerlekler
+const GWH = [['s', 'Gölgeler'], ['m', 'Ortalar'], ['h', 'Parlaklar']];
+$('gwBox').innerHTML = GWH.map(([k, n]) => `<div data-w="${k}"><label>${n}</label><canvas width="160" height="160" aria-label="${n} renk tekerleği"></canvas><input type="range" min="-100" max="100" value="0" aria-label="${n} ışığı"></div>`).join('');
+const gwV = k => (gOf(cropClip()).wh || {})[k] || [0, 0, 0], gwSet = (k, fn) => setG(g => { const o = (g.wh || {})[k] || [0, 0, 0]; return {wh: {...(g.wh || {}), [k]: fn(o)}}; });
+function drawWh(){ for (const d of $('gwBox').children){ const c = d.querySelector('canvas'), g = c.getContext('2d'), R = 80, v = gwV(d.dataset.w); g.clearRect(0, 0, 160, 160);
+    if (!c._bg){ const b = c._bg = document.createElement('canvas'); b.width = b.height = 160; const q = b.getContext('2d'), im = q.createImageData(160, 160); for (let y = 0; y < 160; y++) for (let x = 0; x < 160; x++){ const dx = (x - R)/76, dy = (R - y)/76, m = Math.hypot(dx, dy); if (m > 1) continue; const w = whRgb([dx, dy]), i = (y*160 + x)*4; for (let k = 0; k < 3; k++) im.data[i + k] = 120 + w[k]*110; im.data[i + 3] = m > .97 ? 255*(1 - m)/.03 : 255; } q.putImageData(im, 0, 0); }
+    g.drawImage(c._bg, 0, 0); g.strokeStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.moveTo(R - 6, R); g.lineTo(R + 6, R); g.moveTo(R, R - 6); g.lineTo(R, R + 6); g.stroke(); g.fillStyle = '#fff'; g.strokeStyle = '#171a21'; g.lineWidth = 3; g.beginPath(); g.arc(R + v[0]*76, R - v[1]*76, 9, 0, 7); g.fill(); g.stroke();
+    const i = d.querySelector('input'); if (!(rangeHold && document.activeElement === i)) i.value = Math.round(v[2]*100); } }
+for (const d of $('gwBox').children){ const c = d.querySelector('canvas'), k = d.dataset.w; let on = false; const mv = e => { const r = c.getBoundingClientRect(); let x = ((e.clientX - r.left)/r.width - .5)*160/76, y = (.5 - (e.clientY - r.top)/r.height)*160/76; const m = Math.hypot(x, y); if (m > 1){ x /= m; y /= m; } if (m < 0.04) x = y = 0; gwSet(k, o => [+x.toFixed(3), +y.toFixed(3), o[2]]); drawWh(); };
+  c.addEventListener('pointerdown', e => { if (e.button || !cropClip()) return; e.preventDefault(); c.setPointerCapture(e.pointerId); gHold(); on = true; mv(e); }); c.addEventListener('pointermove', e => { if (on) mv(e); });
+  for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, () => { if (on){ on = false; setTimeout(refresh, 20); } });
+  c.addEventListener('dblclick', () => { gwSet(k, o => [0, 0, o[2]]); refresh(); captureNow(); });
+  const i = d.querySelector('input'); i.oninput = () => gwSet(k, o => [o[0], o[1], i.value/100]); i.onchange = () => refresh(); i.ondblclick = () => { gwSet(k, o => [o[0], o[1], 0]); refresh(); }; }
+$('gwReset').onclick = gDo(() => ({wh: {}}));
+// HSL
+let ghK = 'r'; $('ghC').innerHTML = HSLC.map(([k, n, , c]) => `<button data-k="${k}" style="background:${c}" title="${n}" aria-label="${n}"></button>`).join('');
+$('ghC').onclick = e => { const b = e.target.closest('button'); if (b){ ghK = b.dataset.k; syncGrade(); } };
+for (const [id, i] of [['ghH', 0], ['ghS', 1], ['ghL', 2]]){ $(id).oninput = e => { setG(g => { const v = [...((g.hsl || {})[ghK] || [0, 0, 0])]; v[i] = +e.target.value; return {hsl: {...(g.hsl || {}), [ghK]: v}}; }); $(id + 'V').textContent = gSg(+e.target.value); }; $(id).onchange = () => refresh(); $(id).ondblclick = e => { e.target.value = 0; e.target.oninput(e); refresh(); }; }
+$('ghReset').onclick = gDo(() => ({hsl: {}}));
+// LUT
+$('glAdd').onclick = () => $('fileLut').click();
+$('fileLut').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 40e6) return toast('LUT dosyası çok büyük');
+  try { const L = parseCube(await f.text(), f.name), id = uid++; LUTS[id] = L; store.put('l:' + id, f); captureNow(); if (!setG(() => ({lut: {id, a: 1}}))) toast('LUT yüklendi; önce video ekle'); else toast('LUT uygulandı'); refresh(); captureNow(); } catch(err){ toast(err.message); } };
+$('glSel').onchange = e => { const id = +e.target.value; captureNow(); setG(g => ({lut: id ? {id, a: g.lut ? g.lut.a : 1} : null})); refresh(); captureNow(); };
+$('glA').oninput = e => { setG(g => g.lut ? {lut: {...g.lut, a: e.target.value/100}} : {}); $('glAV').textContent = '%' + e.target.value; }; $('glA').onchange = () => refresh();
+// renk eşleme: kanal dağılımlarının yüzdelikleri eğriye çevrilir
+async function clipFrame(c){
+  if (c.el.isPhoto) return c.el.img; const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous'; v.src = MEDIA[c.mid].el.src; $('hiddenMedia').append(v);
+  try { await Promise.race([new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('Video okunamadı')); }), new Promise((_, no) => setTimeout(() => no(new Error('Video hazırlanamadı')), 8000))]); v.currentTime = c.in + (c.out - c.in)/2; await Promise.race([new Promise(r => v.onseeked = r), new Promise(r => setTimeout(r, 4000))]); await new Promise(r => setTimeout(r, 80));
+    const t = document.createElement('canvas'), k = Math.min(1, 640/Math.max(v.videoWidth, v.videoHeight)); t.width = Math.max(2, Math.round(v.videoWidth*k)); t.height = Math.max(2, Math.round(v.videoHeight*k)); t.getContext('2d').drawImage(v, 0, 0, t.width, t.height); return t; } finally { v.removeAttribute('src'); v.load(); v.remove(); }
+}
+function clipQuant(c, img, L){
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, k = cropOf(c), g = geoOf(c), odd = g.rot % 2 && GFX.ok(), vw = odd ? ih : iw, vh = odd ? iw : ih, s = {sx: vw*k.l, sy: vh*k.t, sw: Math.max(1, vw*(1 - k.l - k.r)), sh: Math.max(1, vh*(1 - k.t - k.b))}, t = document.createElement('canvas'); t.width = t.height = 96; const q = t.getContext('2d');
+  const out = GFX.look(img, false, iw, ih, s, g, L, 192, 192, {}); if (out) q.drawImage(out, 0, 0, 96, 96); else blit(q, img, s, 0, 0, 96, 96);
+  const d = q.getImageData(0, 0, 96, 96).data; return [0, 1, 2].map(ch => { const a = []; for (let i = ch; i < d.length; i += 4) a.push(d[i]/255); a.sort((x, y) => x - y); return [.02, .15, .35, .5, .65, .85, .98].map(p => a[Math.floor(p*(a.length - 1))]); });
+}
+let gmBusy = false;
+$('gmGo').onclick = async () => { const ref = S.clips.find(c => c.id === +$('gmSel').value), E = cropClip(), l = (marked().length ? marked() : E ? [E] : []).filter(c => c !== ref && !c.el.missing); if (!ref) return toast('Örnek klip seç'); if (!l.length) return toast('Başka bir klip seç ya da işaretle'); if (!GFX.ok()) return toast('Bu tarayıcı renk işlemeyi desteklemiyor'); if (gmBusy) return;
+  gmBusy = true; $('gmGo').disabled = true; stop(); toast('Renkler inceleniyor…');
+  try { const R = clipQuant(ref, await clipFrame(ref), {...lookOf(ref), efx: null}), res = []; for (const c of l){ const g = gOf(c), Q = clipQuant(c, await clipFrame(c), {...lookOf(c), efx: null, grade: {...g, cv: {m: (g.cv || {}).m}, wh: null, hsl: null, lut: null}}); res.push([c, Q]); }
+    captureNow(); for (const [c, Q] of res){ if (!S.clips.includes(c)) continue; const g = gOf(c), cv = {...(g.cv || {})}; ['r', 'g', 'b'].forEach((k, i) => { const p = []; Q[i].forEach((x, j) => { const y = x + (R[i][j] - x)*0.9; if (!p.length || x - p[p.length - 1][0] > 0.04) p.push([+x.toFixed(3), +Math.max(p.length ? p[p.length - 1][1] : 0, y).toFixed(3)]); });
+        if (p[0][0] > 0.03) p.unshift([0, +clamp(p[0][1] - p[0][0]*0.8, 0, 1).toFixed(3)]); const z = p[p.length - 1]; if (z[0] < 0.97) p.push([1, +clamp(z[1] + (1 - z[0])*0.8, 0, 1).toFixed(3)]); cv[k] = p; }); c.look = {...(c.look || {}), grade: {...g, cv, wh: null, hsl: null, lut: null}}; }
+    refresh(); draw(); captureNow(); toast(`${res.length} klibin rengi benzetildi`); } catch(e){ console.error(e); toast(e.message || 'Renk benzetilemedi'); } finally { gmBusy = false; $('gmGo').disabled = false; } };
+// göstergeler: yalnız bölüm açıkken, oynarken saniyede 5 kez
+let gsM = 'wave', gsAt = 0; const gsC = $('gsCv'), gsG = gsC.getContext('2d'), gsT = document.createElement('canvas'), gsTG = gsT.getContext('2d', {willReadFrequently: true}); gsT.width = 180; gsT.height = 120;
+$('gsM').onclick = e => { const b = e.target.closest('button'); if (!b) return; gsM = b.dataset.m; $('gsM').querySelectorAll('button').forEach(o => o.classList.toggle('on', o === b)); gsAt = 0; scopeTick(); };
+function scopeTick(){
+  if (fixOn || S.exporting || !gsC.offsetParent || performance.now() - gsAt < (S.playing ? 200 : 100) || !cv.width) return; gsAt = performance.now();
+  gsTG.drawImage(cv, 0, 0, 180, 120); const d = gsTG.getImageData(0, 0, 180, 120).data, W = gsC.width, H = gsC.height, im = gsG.createImageData(W, H), o = im.data; for (let i = 3; i < o.length; i += 4) o[i] = 255;
+  const add = (x, y, r, g, b) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W - 1 || y >= H) return; for (let q = 0; q < 2; q++){ const i = (y*W + x + q)*4; o[i] = Math.min(255, o[i] + r); o[i + 1] = Math.min(255, o[i + 1] + g); o[i + 2] = Math.min(255, o[i + 2] + b); } };
+  const Y = v => 8 + (1 - v/255)*(H - 16);
+  if (gsM === 'hist'){ const h = [0, 1, 2].map(() => new Float32Array(128)); for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) h[k][d[i + k] >> 1]++; const mx = Math.max(1, ...h.flatMap(a => [...a].sort((x, y) => y - x).slice(2, 3))); for (let x = 0; x < W; x++) for (let k = 0; k < 3; k++){ const t = Math.min(1, h[k][Math.min(127, Math.floor(x/W*128))]/mx)*(H - 10); for (let y = H - 1; y > H - t; y--) o[(y*W + x)*4 + k] = 210; } }
+  else if (gsM === 'vec'){ const cx = W/2, cy = H/2, R = H/2 - 8; for (let i = 0; i < d.length; i += 4){ const r = d[i]/255, g = d[i + 1]/255, b = d[i + 2]/255; add(cx + (-.1146*r - .3854*g + .5*b)*2*R, cy - (.5*r - .4542*g - .0458*b)*2*R, 20 + r*90, 20 + g*90, 20 + b*90); } }
+  else for (let i = 0, n = 0; i < d.length; i += 4, n++){ const x = (n % 180)/180; if (gsM === 'wave') add(x*W, Y(.2126*d[i] + .7152*d[i + 1] + .0722*d[i + 2]), 40, 60, 45); else for (let k = 0; k < 3; k++) add((k + x)*W/3, Y(d[i + k]), k === 0 ? 90 : 12, k === 1 ? 90 : 12, k === 2 ? 110 : 12); }
+  gsG.putImageData(im, 0, 0); gsG.strokeStyle = 'rgba(255,255,255,.22)'; gsG.lineWidth = 1; gsG.beginPath();
+  if (gsM === 'vec'){ const cx = W/2, cy = H/2, R = H/2 - 8; gsG.arc(cx, cy, R, 0, 7); gsG.moveTo(cx - R, cy); gsG.lineTo(cx + R, cy); gsG.moveTo(cx, cy - R); gsG.lineTo(cx, cy + R); gsG.stroke(); gsG.beginPath(); gsG.strokeStyle = 'rgba(255,190,150,.7)'; gsG.moveTo(cx, cy); gsG.lineTo(cx - R*.55, cy - R*.83); } else if (gsM !== 'hist') for (const v of [0, 64, 128, 191, 255]){ gsG.moveTo(0, Y(v)); gsG.lineTo(W, Y(v)); }
+  gsG.stroke();
+}
+function syncGrade(){
+  const c = cropClip(), g = c ? gOf(c) : {}; $('gcCh').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.c === gcCh));
+  if (gcC.offsetParent) drawCv(); if ($('gwBox').offsetParent) drawWh();
+  $('ghC').querySelectorAll('button').forEach(b => { const v = (g.hsl || {})[b.dataset.k]; b.classList.toggle('on', b.dataset.k === ghK); b.classList.toggle('has', !!v && v.some(x => x)); }); const v = (g.hsl || {})[ghK] || [0, 0, 0]; ['ghH', 'ghS', 'ghL'].forEach((id, i) => { if (!(rangeHold && document.activeElement === $(id))) setRange(id, v[i], gSg(v[i])); });
+  const opt = (sel, l, val) => { const k = JSON.stringify([l, val]); if (sel._k === k) return; sel._k = k; sel.replaceChildren(...l.map(([v, t]) => new Option(t, v))); sel.value = val; };
+  opt($('glSel'), [[0, 'Yok'], ...Object.entries(LUTS).map(([i, L]) => [+i, L.name])], g.lut && LUTS[g.lut.id] ? g.lut.id : 0); $('glA').disabled = !g.lut; if (!(rangeHold && document.activeElement === $('glA'))) setRange('glA', Math.round((g.lut ? g.lut.a : 1)*100), '%' + Math.round((g.lut ? g.lut.a : 1)*100));
+  const pv = +$('gmSel').value; opt($('gmSel'), [[0, 'Klip seç'], ...S.clips.map((q, i) => [q.id, `${i + 1}. ${q.name}`])], S.clips.some(q => q.id === pv) ? pv : 0);
+}
+for (const k of ['gcv', 'gwh', 'ghsl', 'glut']) new MutationObserver(() => syncGrade()).observe(document.querySelector(`#pLook .sec[data-sec="${k}"]`), {attributes: true, attributeFilter: ['class']});
 
 // ---------- anahtar kare paneli ----------
 const KBOX = [['kfC', 'c'], ['kfT', 't'], ['kfI', 't'], ['kfM', 'm']];
@@ -5187,8 +5385,8 @@ const store = (() => {
 })();
 
 // ---------- proje durumu: kaydet / geri yükle / geri al ----------
-const LK = ['efx','adj','filter','filterAmt','vig','bright','contrast','sat','zoom'];
-const LOOK = ['flags','beat','ofx','efx','adj','filter','filterAmt','vig','transType','transDur','transDir','transZoom','fmt','fit','blurAmt','bgDim','safe','bg','zoom','bright','contrast','sat','master','voVol'];
+const LK = ['efx','adj','grade','filter','filterAmt','vig','bright','contrast','sat','zoom'];
+const LOOK = ['flags','beat','ofx','efx','adj','grade','filter','filterAmt','vig','transType','transDur','transDir','transZoom','fmt','fit','blurAmt','bgDim','safe','bg','zoom','bright','contrast','sat','master','voVol'];
 const lost = {music: null, vo: null}; // geri yüklenemeyen ses: yenisi eklenene kadar kayıtta kalsın
 function snapshot(){
   const o = {v:1};
@@ -5277,6 +5475,7 @@ setInterval(async () => {
   lastSaved = j; await store.put('project', j);
   $('saveState').textContent = !mine ? 'Kaydedilmiyor' : S.clips.length || S.pool.length || editClips().length || S.texts.length || S.music || S.vo ? 'Kaydedildi' : '';
 }, 1500);
+const lutIds = o => [...new Set([o, ...o.clips.map(c => c.look || {}), ...(o.pool || []).map(c => c.look || {})].map(l => l.grade && l.grade.lut && l.grade.lut.id).filter(i => i != null))];
 async function restoreProject(){
   const j = await store.get('project');
   let o = null; try { o = j && JSON.parse(j); } catch(e){}
@@ -5290,7 +5489,7 @@ async function restoreProject(){
     if (!MEDIA[mid]){ missingMedia(mid, blob && blob.name || 'kayıp dosya'); bad++; }
   }
   for (const x of o.texts) if (x.kind === 'img'){ const b = await store.get('i:' + x.imgId); if (b) try { await loadImgBlob(b, x.imgId); } catch(e){} }
-  uid = Math.max(uid, ...((o.subs && o.subs.items) || []).map(c => c.id + 1), ...o.texts.filter(x => x.kind === 'img').map(x => x.imgId + 1), ...allC.map(c => c.id + 1), ...mids.map(m => m + 1), ...o.texts.map(x => x.id + 1), o.vo ? o.vo.vid + 1 : 0, o.music ? o.music.aid + 1 : 0);
+  uid = Math.max(uid, ...lutIds(o).map(i => i + 1), ...((o.subs && o.subs.items) || []).map(c => c.id + 1), ...o.texts.filter(x => x.kind === 'img').map(x => x.imgId + 1), ...allC.map(c => c.id + 1), ...mids.map(m => m + 1), ...o.texts.map(x => x.id + 1), o.vo ? o.vo.vid + 1 : 0, o.music ? o.music.aid + 1 : 0);
   if (o.music){
     const mb = await store.get('a:' + o.music.aid);
     if (mb){ const {aid, name, ...props} = o.music; await setMusic(mb, name, {aid, restoring:true, props}); }
@@ -5299,13 +5498,14 @@ async function restoreProject(){
     const vb = await store.get('v:' + o.vo.vid);
     if (vb) await setVO(vb, o.vo.name, o.vo.offset, {vid:o.vo.vid, restoring:true, props:{in:o.vo.in, out:o.vo.out, fadeIn:o.vo.fadeIn, fadeOut:o.vo.fadeOut}});
   }
+  for (const id of lutIds(o)){ const b = await store.get('l:' + id); if (b) try { LUTS[id] = parseCube(await b.text(), b.name || 'LUT'); } catch(e){ console.warn(e); } }
   if (o.music && !S.music){ lost.music = o.music; bad++; }
   if (o.vo && !S.vo){ lost.vo = o.vo; bad++; }
   applySnap(j);
   if (S.vo) await renderVO();
   hist.length = 0; hist.push(snapshot()); hIdx = 0; lastSaved = j; updUndo();
   // artık kullanılmayan dosyaları temizle
-  const used = new Set(['project', ...mids.map(m => 'm:' + m), ...(o.vo ? ['v:' + o.vo.vid] : []), ...(o.music ? ['a:' + o.music.aid] : []), ...o.texts.filter(x => x.kind === 'img').map(x => 'i:' + x.imgId)]);
+  const used = new Set(['project', ...lutIds(o).map(i => 'l:' + i), ...mids.map(m => 'm:' + m), ...(o.vo ? ['v:' + o.vo.vid] : []), ...(o.music ? ['a:' + o.music.aid] : []), ...o.texts.filter(x => x.kind === 'img').map(x => 'i:' + x.imgId)]);
   for (const k of await store.keys()) if (!used.has(k)) store.del(k);
   ready = true;
   $('saveState').textContent = 'Kaydedildi';
