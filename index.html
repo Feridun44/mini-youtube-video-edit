@@ -799,7 +799,13 @@ label.chk input{width:16px;flex:0 0 auto}
         <div><label>Çubuk konumu</label><select id="progPos"><option value="top">Üstte</option><option value="bottom">Altta</option></select></div>
         <div><label>Renk</label><input type="color" id="progColor" value="#ff2d55"></div>
       </div>
+      <div id="ofxAmt"></div>
       <p class="hint">İstediğin kadarını aç. Önizlemede ve dışa aktarılan videoda görünür.</p>
+      <h3 style="margin-top:12px" id="efxHead">Görüntü efektleri</h3>
+      <p class="hint" style="margin-top:0">Yukarıdaki seçime göre seçili klibe ya da tüm kliplere uygulanır. Aynı anda birden fazlası açılabilir.</p>
+      <div id="efxBox"></div>
+      <div id="efxOpt"></div>
+      <button id="efxReset" style="margin-top:10px;width:100%">Efektleri kaldır</button>
       <h3 style="margin-top:12px">Güvenli alan</h3>
       <select id="safeZone">
         <option value="">Kapalı</option>
@@ -916,7 +922,7 @@ const FORMATS = {'9:16':[1080,1920],'4:5':[1080,1350],'1:1':[1080,1080],'16:9':[
 
 const S = {
   clips: [], texts: [], vo: null,
-  adj: null, transType:'none', transDur:1, transDir:'l', transZoom:'in',
+  adj: null, efx: null, transType:'none', transDur:1, transDir:'l', transZoom:'in',
   ofx:{grain:false, vhs:false, rgb:false, bars:false, prog:false, progPos:'top', progColor:'#ff2d55'}, music:null, filter:'none', filterAmt:1, vig:0,
   subs:{items:[], style:{preset:'karaoke', font:'Montserrat', size:76, color:'#ffffff', hl:'#ffd400', upper:true, words:4, x:0.5, y:0.72}},
   fmt:'9:16', fit:'blur', blurAmt:0.6, bgDim:0.2, safe:'', bg:'#000000', zoom:1, bright:100, contrast:100, sat:100, master:1, voVol:1,
@@ -1082,7 +1088,7 @@ function syncOfx(){ const o = S.ofx;
   $('ofxBtns').querySelectorAll('button').forEach(b => b.classList.toggle('on', !!o[b.dataset.o]));
   $('progOpts').style.display = o.prog ? 'flex' : 'none'; $('progPos').value = o.progPos; $('progColor').value = o.progColor; }
 $('ofxBtns').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.o;
-  S.ofx = {...S.ofx, [k]: !S.ofx[k]}; syncOfx(); draw(); };
+  S.ofx = {...S.ofx, [k]: !S.ofx[k]}; syncOfx(); syncOfxAmt(); draw(); };
 $('progPos').onchange = e => { S.ofx = {...S.ofx, progPos: e.target.value}; draw(); };
 $('progColor').oninput = e => { S.ofx = {...S.ofx, progColor: e.target.value}; draw(); };
 // ---------- fotoğraflardan video ----------
@@ -1423,7 +1429,9 @@ function twin(m, el){
   }
   return m.alt || null;
 }
+let fxOff = 0, holdAt = 0; // video beklenirken zaman durur; efektler durmasın
 function tick(){
+  if (!S.playing) fxOff = holdAt = 0; else if (holdAt && performance.now() - holdAt > 100) holdAt = 0;
   if (S.playing && S.clips.length){
     const off = offsets(); let c = S.clips[S.cur];
     if (!c){ stop(); }
@@ -1432,7 +1440,7 @@ function tick(){
       S.t = off[S.cur] + mp.toLocal(sNow);
       if (!c.el.isPhoto && rampOf(c) !== 'none') c.el.playbackRate = clamp(mp.rate(sNow), 0.0625, 16);
       const rem = len(c) - mp.toLocal(sNow), wait = warmTick(c, rem), done = c.el.currentTime >= c.out - 0.03 || c.el.ended;
-      if (done && wait){ if (!c.el.isPhoto && !c.el.paused) c.el.pause(); S.t = off[S.cur] + len(c) - 0.001; }
+      if (done && wait){ if (!c.el.isPhoto && !c.el.paused) c.el.pause(); S.t = off[S.cur] + len(c) - 0.001; const n = performance.now(); if (holdAt) fxOff += (n - holdAt)/1000; holdAt = n; }
       else if (done || (warm && warm.moving && rem <= 0.3)){
         if (S.cur < S.clips.length - 1){ startClip(S.cur + 1, 0); S.t = off[S.cur]; }
         else { S.t = total(); stop(); if (S.exporting) finishExport(); }
@@ -1695,7 +1703,7 @@ function drawVideo(c, W, H){
   const gaps = !!frame || r.x > 0.5 || r.y > 0.5 || r.x + r.w < W - 0.5 || r.y + r.h < H - 0.5;
   let src = c.el.img || c.el, s = srcRect(c), gl = false;
   const src0 = src, s0 = s, geo = geoOf(c), still = !!c.el.isPhoto, px = cv.width / W, vw0 = c.el.videoWidth, vh0 = c.el.videoHeight, r0 = r;
-  const useGl = (!plainLook(LKc) || geo.rot || geo.fx || geo.fy || geo.tilt) && GFX.ok();
+  const useGl = (!plainLook(LKc) || hasPict(LKc.efx) || geo.rot || geo.fx || geo.fy || geo.tilt) && GFX.ok();
   const mv = c.move || 'none';
   if (mv !== 'none'){ // kamera hareketi: klip ilerledikçe yakınlaş / kay / salla
     const ct = photoT ?? c.el.currentTime, u = moveU(c, ct), ease = c.el.isPhoto ? v => v : easeIO, sec = Math.max(0, ct - c.in) / spd(c);
@@ -1718,7 +1726,7 @@ function drawVideo(c, W, H){
     const div = 6 + Math.round(S.blurAmt * 26), bw = Math.max(8, Math.round(W/div)), bh = Math.max(8, Math.round(H/div));
     if (bgCv.width !== bw || bgCv.height !== bh){ bgCv.width = bw; bgCv.height = bh; }
     const vw = s.sw, vh = s.sh, cs = Math.max(bw/vw, bh/vh) * 1.1;
-    const bgGl = (useGl || !HAS_FILTER) && GFX.look(src0, still, vw0, vh0, s0, geo, LKc, bw, bh, {soft: Math.max(0.1, Math.log2(Math.max(1, Math.min(s0.sw/bw, s0.sh/bh)))) + 0.6 + S.blurAmt, dim: 1 - S.bgDim});
+    const bgGl = (useGl || !HAS_FILTER) && GFX.look(src0, still, vw0, vh0, s0, geo, LKc, bw, bh, {efx: LKc.efx && {duo: LKc.efx.duo, ca: LKc.efx.ca, cb: LKc.efx.cb, film: LKc.efx.film}, soft: Math.max(0.1, Math.log2(Math.max(1, Math.min(s0.sw/bw, s0.sh/bh)))) + 0.6 + S.blurAmt, dim: 1 - S.bgDim});
     if (bgGl){ const cs2 = Math.max(bw/s0.sw, bh/s0.sh)*1.1; bgCtx.drawImage(bgGl, (bw - s0.sw*cs2)/2, (bh - s0.sh*cs2)/2, s0.sw*cs2, s0.sh*cs2); }
     else { bgCtx.filter = `blur(${(1 + S.blurAmt*2).toFixed(1)}px) ${look} brightness(${Math.round(100 - S.bgDim*100)}%)`;
     blit(bgCtx, src, s, (bw - vw*cs)/2, (bh - vh*cs)/2, vw*cs, vh*cs);
@@ -1726,7 +1734,11 @@ function drawVideo(c, W, H){
     ctx.drawImage(bgCv, 0, 0, W, H);
   }
   if (useGl){ // işlenmiş kare: hareket sırasında boyu değişmesin diye hareketsiz boya göre
-    const k = Math.min(1, r0.w*px*1.15/s0.sw), out = GFX.look(src0, still, vw0, vh0, s0, geo, LKc, s0.sw*k, s0.sh*k);
+    const full = !gaps && r.x <= 0.5 && r.y <= 0.5 && r.x + r.w >= W - 0.5 && r.y + r.h >= H - 0.5; // kareyi kaplıyor: doğrudan kare boyunda işle
+    const k = Math.min(1, r0.w*px*1.15/s0.sw), kv = hasPict(LKc.efx) ? 1 : Math.min(1, Math.ceil(s0.sw*(W/r0.w)/cv.width*20)/20); // efekt yoksa kaynaktan büyük işleme
+    const out = full ? GFX.look(src0, still, vw0, vh0, s0, geo, LKc, cv.width*kv, cv.height*kv, {efx: LKc.efx, view: [-r.x/r.w, -r.y/r.h, W/r.w, H/r.h]})
+      : GFX.look(src0, still, vw0, vh0, s0, geo, LKc, s0.sw*k, s0.sh*k, {efx: LKc.efx});
+    if (out && full) r = {...r, x: 0, y: 0, w: W, h: H};
     if (out){ src = out; s = {sx: 0, sy: 0, sw: out.width, sh: out.height}; gl = true; }
   }
   const lookF = gl ? 'none' : look;
@@ -1746,6 +1758,7 @@ function drawVideo(c, W, H){
   else { ctx.filter = lookF; blit(ctx, src, s, r.x, r.y, r.w, r.h); }
   ctx.filter = 'none';
   filterOverlay(W, H, LKc);
+  drawOverlay(W, H, LKc.efx);
   drawOfx(W, H);
   if (gaps && !frame && (S.fit === 'blur' || S.fit === 'mirror')){
     // video kenarına ince gölge: arka plandan ayrışsın
@@ -1766,7 +1779,7 @@ const GFX = (() => {
 in vec2 p; out vec2 uv; void main(){ uv = vec2(p.x*.5+.5, .5-p.y*.5); gl_Position = vec4(p, 0., 1.); }`;
   const FS = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o; uniform sampler2D t;
-uniform vec4 crop; uniform vec2 rsz; uniform float tilt, tz; uniform int rot; uniform vec2 flip; uniform vec2 ssz; uniform float lod, soft;
+uniform vec4 crop, view; uniform vec2 rsz; uniform float tilt, tz; uniform int rot; uniform vec2 flip; uniform vec2 ssz; uniform float lod, soft;
 uniform float exp_, hi, sh, wh, bl, temp, tint, vib, sharp, clar, dehaze, dn, bri, con, sat;
 uniform float fk, fcon, fsat, fbri, fsep, fgray, fhue, flift; uniform vec3 fsh, fhi; uniform float dim;
 const vec3 LW = vec3(.2126, .7152, .0722);
@@ -1787,7 +1800,7 @@ vec3 hue(vec3 c, float a){ float s = sin(a), k = cos(a); vec3 w = vec3(.213, .71
     dot(c, vec3(w.x-k*w.x+s*.143, w.y+k*(1.-w.y)+s*.14, w.z-k*w.z-s*.283)),
     dot(c, vec3(w.x-k*w.x-s*(1.-w.x), w.y-k*w.y+s*w.y, w.z+k*(1.-w.z)+s*w.z))); }
 void main(){
-  vec2 u = src(uv); vec4 q = at(u, lod); vec3 c = q.rgb;
+  vec2 u = src(view.xy + uv*view.zw); vec4 q = at(u, lod); vec3 c = q.rgb;
   if (soft > 0.) c = wide(u, soft);
   vec2 e = exp2(max(lod, 0.)) / ssz;
   if (dn > 0.){
@@ -1824,12 +1837,12 @@ void main(){
   }
   c = clamp(c*dim, 0., 1.); o = vec4(c * q.a, q.a);
 }`;
-  let cv = null, gl = null, progs = {}, vid = null, dead = false, tick = 0; const pics = new Map();
+  let cv = null, gl = null, progs = {}, vid = {}, dead = false, tick = 0; const pics = new Map();
   function init(){
     if (gl) return true; if (dead) return false;
     cv = document.createElement('canvas'); gl = cv.getContext('webgl2', {alpha: true, premultipliedAlpha: true, antialias: false, depth: false});
     if (!gl){ dead = true; return false; }
-    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; progs = {}; vid = null; pics.clear(); });
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; rt = null; progs = {}; vid = {}; pics.clear(); });
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -1844,13 +1857,13 @@ void main(){
     return progs[name] = {pr, u: {}};
   }
   const loc = (P, n) => n in P.u ? P.u[n] : (P.u[n] = gl.getUniformLocation(P.pr, n));
-  function upload(src, still, mips){
-    let T = still ? pics.get(src) : vid;
+  function upload(src, still, mips, name){
+    let T = still ? pics.get(src) : vid[name];
     if (!T){ T = {tex: gl.createTexture()}; gl.bindTexture(gl.TEXTURE_2D, T.tex);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       if (still){ pics.set(src, T); if (pics.size > 4){ let old = null; for (const [k, v] of pics) if (k !== src && (!old || v.used < old[1].used)) old = [k, v]; gl.deleteTexture(old[1].tex); pics.delete(old[0]); } }
-      else vid = T; T.fresh = true;
+      else vid[name] = T; T.fresh = true;
     } else gl.bindTexture(gl.TEXTURE_2D, T.tex);
     T.used = ++tick;
     if (T.fresh || !still){ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); T.mips = false; T.fresh = false; }
@@ -1858,11 +1871,23 @@ void main(){
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, T.mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
   }
   // src: video/görsel/tuval, w/h: çıktı boyu, U: uniform'lar. Sonuç aynı görev içinde çizilmelidir.
-  function pass(name, fs, src, still, mips, w, h, U){
+  let rt = null;
+  function target(w, h){
+    if (!rt){ rt = {tex: gl.createTexture(), fb: gl.createFramebuffer(), w: 0, h: 0}; }
+    gl.bindTexture(gl.TEXTURE_2D, rt.tex);
+    if (rt.w !== w || rt.h !== h){ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); rt.w = w; rt.h = h;
+      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, rt.tex, 0); }
+  }
+  function pass(name, fs, src, still, mips, w, h, U, toRt){
     try {
       if (!init() || gl.isContextLost()) return null;
-      const P = prog(name, fs); upload(src, still, mips);
-      if (cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
+      const P = prog(name, fs);
+      if (toRt) target(w, h);
+      if (src === 'rt'){ gl.bindTexture(gl.TEXTURE_2D, rt.tex); if (mips) gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); }
+      else if (src) upload(src, still, mips, name);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, toRt ? rt.fb : null);
+      if (!toRt && (cv.width !== w || cv.height !== h)){ cv.width = w; cv.height = h; }
       gl.viewport(0, 0, w, h); gl.useProgram(P.pr);
       for (const k in U){ const v = U[k], l = loc(P, k); if (l === null) continue;
         if (!Array.isArray(v)) k === 'rot' ? gl.uniform1i(l, v) : gl.uniform1f(l, v);
@@ -1874,19 +1899,117 @@ void main(){
     look(src, still, vw, vh, s, g, L, w, h, o = {}){ // s: yönlü kaynakta kırpım, g: döndürme/çevirme/eğim
       const a = L.adj || {}, f = FILTERS[L.filter] || {}, k = L.filter === 'none' ? 0 : L.filterAmt, odd = g.rot % 2, ow = odd ? vh : vw, oh = odd ? vw : vh;
       w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h));
-      const lod = Math.max(0, Math.log2(Math.max(s.sw / w, s.sh / h))), v = n => (a[n] || 0) / 100;
+      const vz = o.view || [0, 0, 1, 1], lod = Math.max(0, Math.log2(Math.max(s.sw*vz[2] / w, s.sh*vz[3] / h))), v = n => (a[n] || 0) / 100;
       const ti = (g.tilt || 0) * Math.PI/180, ar = Math.max(s.sw/s.sh, s.sh/s.sw);
-      return pass('look', FS, src, still, lod > 0.25 || !!o.soft || !!(v('clar') || v('dehaze') || v('hi') || v('sh')), w, h, {
+      const ex = hasPict(o.efx) ? o.efx : null;
+      const res = pass('look', FS, src, still, lod > 0.25 || !!o.soft || !!(v('clar') || v('dehaze') || v('hi') || v('sh')), w, h, {
         crop: [s.sx/ow, s.sy/oh, s.sw/ow, s.sh/oh], rsz: [s.sw, s.sh], tilt: -ti, tz: Math.cos(Math.abs(ti)) + Math.sin(Math.abs(ti))*ar, rot: g.rot, flip: [g.fx ? 1 : 0, g.fy ? 1 : 0], ssz: [vw, vh], lod: lod > 0.25 ? lod : 0, soft: o.soft || 0,
         exp_: v('exp'), hi: v('hi'), sh: v('sh'), wh: v('wh'), bl: v('bl'), temp: v('temp') + (f.temp || 0)*k, tint: v('tint'), vib: v('vib') + (f.vib || 0)*k, sharp: v('sharp'), clar: v('clar') , dehaze: v('dehaze'), dn: v('dn'),
         bri: L.bright/100, con: L.contrast/100, sat: L.sat/100, fk: k, fcon: lerp(1, f.con ?? 1, k), fsat: lerp(1, f.sat ?? 1, k), fbri: lerp(1, f.bri ?? 1, k),
-        fsep: (f.sepia || 0)*k, fgray: (f.gray || 0)*k, fhue: (f.hue || 0)*k*Math.PI/180, flift: (f.lift || 0)*k, fsh: (f.ssh || [0,0,0]).map(x => x*k), fhi: (f.shi || [0,0,0]).map(x => x*k), dim: o.dim ?? 1});
+        fsep: (f.sepia || 0)*k, fgray: (f.gray || 0)*k, fhue: (f.hue || 0)*k*Math.PI/180, flift: (f.lift || 0)*k, fsh: (f.ssh || [0,0,0]).map(x => x*k), fhi: (f.shi || [0,0,0]).map(x => x*k), dim: o.dim ?? 1, view: o.view || [0, 0, 1, 1]}, !!ex);
+      return ex && res ? pass('efx', EFS, 'rt', false, MIPFX.some(k => ex[k] > 0), w, h, efxU(ex, w, h)) : res;
     }};
 })();
+// ---------- görüntü efektleri ----------
+// Kare çizildikten sonra tek gölgelendiriciyle uygulanır; zaman S.t'den gelir, önizleme ve dışa aktarma aynıdır.
+const EFX = [
+  ['Işık', [['bloom','Parlama'],['leak','Işık sızması'],['bokeh','Bokeh'],['flare','Lens parlaması']]],
+  ['Retro', [['glitch','Glitch'],['film','Eski film'],['half','Yarım ton']]],
+  ['Stil', [['pixel','Piksel'],['mirror','Ayna'],['kal','Kaleydoskop'],['duo','Duotone'],['toon','Çizgi film'],['sketch','Çizim'],['fish','Balık gözü']]],
+  ['Odak', [['focus','Yuvarlak odak'],['band','Şerit odak'],['tilts','Tilt-shift'],['motion','Hareket bulanıklığı']]],
+  ['Hava', [['snow','Kar'],['rain','Yağmur'],['motes','Toz'],['conf','Konfeti'],['spark','Kıvılcım']]]];
+const EFX_KEYS = EFX.flatMap(g => g[1].map(x => x[0]));
+const hasEfx = e => !!e && EFX_KEYS.some(k => e[k] > 0);
+const hex3 = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)/255);
+const EFS = `#version 300 es
+precision highp float; in vec2 uv; out vec4 o; uniform sampler2D t; uniform vec2 ssz, ctr; uniform float T; uniform vec3 ca, cb;
+uniform float ${EFX_KEYS.map(k => 'e_' + k).join(', ')};
+const vec3 LW = vec3(.2126, .7152, .0722);
+float h1(float n){ return fract(sin(n*127.1)*43758.5453); }
+float h2(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y)*q.z); }
+float no(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
+vec3 at(vec2 u, float l){ return textureLod(t, clamp(vec2(u.x, 1.-u.y), .5/ssz, 1.-.5/ssz), l).rgb; }
+vec3 wide(vec2 u, float l){ vec2 e = exp2(l)/ssz*.75; vec3 a = at(u,l)*4.;
+  a += (at(u+vec2(e.x,0.),l)+at(u-vec2(e.x,0.),l)+at(u+vec2(0.,e.y),l)+at(u-vec2(0.,e.y),l))*2.;
+  a += at(u+e,l)+at(u-e,l)+at(u+vec2(e.x,-e.y),l)+at(u+vec2(-e.x,e.y),l); return a/16.; }
+vec3 scr(vec3 a, vec3 b){ return 1.-(1.-a)*(1.-clamp(b,0.,1.)); }
+void main(){
+  vec2 u = uv; float ar = ssz.x/ssz.y, sc = min(ssz.x, ssz.y); vec2 asp = vec2(ar, 1.), P = uv*asp; // P: yükseklik = 1
+  if (e_fish > 0.){ vec2 d = (u-.5)*2.; float r2 = dot(d, d)*.5; u = .5 + d*.5*mix(1., (.55 + .45*r2), e_fish); }
+  if (e_mirror > 0.){ float m = mix(.95, .5, e_mirror); if (u.x > m) u.x = 2.*m - u.x; }
+  if (e_kal > 0.){ vec2 d = (u-.5)*asp; float n = floor(mix(3., 10., e_kal)), a = atan(d.y, d.x) + T*.12, w = 6.28318/n; a = abs(mod(a, w) - w*.5); float l = length(d);
+    u = abs(mod(.5 + vec2(cos(a), sin(a))*l/asp*.9 + 1., 2.) - 1.); }
+  float gq = 0.;
+  if (e_glitch > 0.){ float tt = floor(T*12.); gq = step(.45, h1(tt*1.7))*e_glitch; float row = floor(u.y*mix(14., 40., h1(tt))); float k = step(.72, h2(vec2(row, tt)));
+    u.x = fract(u.x + (h2(vec2(row, tt+9.))-.5)*.22*k*gq); }
+  if (e_pixel > 0.){ float n = mix(220., 22., e_pixel)*max(1., ssz.x/sc); vec2 g = vec2(n, n/ar); u = (floor(u*g)+.5)/g; }
+  float pl = e_pixel > 0. ? log2(ssz.x/(mix(220., 22., e_pixel)*max(1., ssz.x/sc))) : 0.;
+  vec3 c = at(u, max(0., pl - 1.));
+  if (e_motion > 0.){ vec3 a = vec3(0.); float L = .11*e_motion; for (int i = 0; i < 15; i++) a += at(u + vec2((float(i)/14.-.5)*L, 0.), log2(max(1., ssz.x*L/15.))); c = a/15.; }
+  float fo = 0.; vec2 fd = (uv-ctr)*asp;
+  if (e_focus > 0.) fo = max(fo, smoothstep(.16, .42, length(fd)*min(1., 1./ar)*1.15)*e_focus);
+  if (e_band > 0.) fo = max(fo, smoothstep(.1, .34, abs(uv.y-ctr.y))*e_band);
+  if (e_tilts > 0.) fo = max(fo, smoothstep(.05, .38, abs(uv.y-ctr.y))*e_tilts);
+  if (fo > .004){ float px = fo*sc*.022; float l = log2(1. + px*.55); vec3 b = wide(u, l), b2 = wide(u + vec2(.7, .4)*px/ssz, l) + wide(u - vec2(.7, .4)*px/ssz, l); c = mix(c, (b + b2)/3., smoothstep(0., .08, fo)); }
+  if (e_tilts > 0.){ c = mix(vec3(dot(c, LW)), c, 1. + .45*e_tilts); c = clamp((c-.5)*(1. + .12*e_tilts)+.5, 0., 1.); }
+  if (gq > 0.){ float d = .012*gq; c.r = at(u+vec2(d,0.), 0.).r; c.b = at(u-vec2(d,0.), 0.).b; c += (h2(floor(uv*ssz/sc*vec2(180.,360.)) + floor(T*24.))-.5)*.12*gq; }
+  if (e_toon > 0. || e_sketch > 0.){
+    float l0 = log2(max(1., sc/720.)); vec2 e = exp2(l0)/ssz*1.2; float g[9]; int k = 0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) g[k++] = dot(at(u+e*vec2(float(x),float(y)), l0+.6), LW);
+    float gx = g[2]+2.*g[5]+g[8]-g[0]-2.*g[3]-g[6], gy = g[6]+2.*g[7]+g[8]-g[0]-2.*g[1]-g[2], ed = length(vec2(gx, gy));
+    if (e_toon > 0.){ vec3 b = wide(u, log2(max(1., sc/360.))); float l = dot(b, LW), q = (floor(l*6.)+.5)/6.; vec3 tn = clamp(mix(vec3(q), b*(q/max(l,.02)), 1.35), 0., 1.); tn *= 1.-smoothstep(.22, .5, ed)*.9; c = mix(c, tn, e_toon); }
+    if (e_sketch > 0.){ float l = dot(at(u, l0+1.), LW), ht = .5+.5*sin((uv.x*ssz.x+uv.y*ssz.y)/sc*520.); float ink = 1.-smoothstep(.08, .4, ed); ink *= mix(1., .55+.45*ht, smoothstep(.42, .1, l)); c = mix(c, vec3(.97,.96,.93)*ink, e_sketch); } }
+  if (e_duo > 0.){ float l = smoothstep(.02, .95, dot(c, LW)); c = mix(c, mix(ca, cb, l), e_duo); }
+  if (e_half > 0.){ float n = mix(150., 60., e_half); mat2 m = mat2(.866,-.5,.5,.866); vec2 q = m*(uv*ssz/sc)*n, f = fract(q)-.5; vec2 cu = (transpose(m)*((floor(q)+.5)/n))*sc/ssz;
+    vec3 k = at(cu, log2(max(1., sc/n))); float rd = sqrt(1.-dot(k, LW))*.72; float a = smoothstep(rd+.06, rd-.06, length(f)); c = mix(c, mix(vec3(.98,.96,.92), k*.75, a), min(1., e_half*1.6)); }
+  if (e_bloom > 0.){ float b = log2(sc); vec3 g = max(wide(u, b-6.8)-.5, 0.)*1.0 + max(wide(u, b-5.2)-.45, 0.)*.9; c = scr(c, g*1.5*e_bloom); }
+  if (e_film > 0.){ float fr = floor(T*14.); c = mix(c, vec3(dot(c, LW))*vec3(1.06,.96,.78), .75*e_film); c *= 1.-(.12*h1(fr))*e_film; float sx = h1(fr*.37+floor(T*.7)); for (int i = 0; i < 2; i++){ float x = fract(sx+float(i)*.41+h1(fr)*.004); c += (smoothstep(.0016, 0., abs(uv.x-x))*.35*step(.35, h1(fr+float(i))))*e_film; }
+    for (int i = 0; i < 4; i++){ float f = float(i)+fr*1.31; vec2 d = P-vec2(h1(f)*ar, h1(f+2.)); c -= smoothstep(.007*h1(f+7.)+.001, 0., length(d*vec2(1.,1.+2.*h1(f+3.)))-.001)*.6*step(.5, h1(f+11.))*e_film; }
+    c += (h2(floor(uv*ssz/sc*540.)+fr*17.)-.5)*.16*e_film; c *= 1.-.45*e_film*smoothstep(.35, .95, length(uv-.5)*1.3); }
+  o = vec4(clamp(c, 0., 1.), 1.);
+}`;
+const EOS = `#version 300 es
+precision highp float; in vec2 uv; out vec4 o; uniform vec2 ssz; uniform float T;
+uniform float ${EFX_KEYS.map(k => 'e_' + k).join(', ')};
+float h1(float n){ return fract(sin(n*127.1)*43758.5453); }
+float h2(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y)*q.z); }
+float no(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
+vec3 scr(vec3 a, vec3 b){ return 1.-(1.-a)*(1.-clamp(b,0.,1.)); }
+void main(){
+  float ar = ssz.x/ssz.y, al = 0.; vec2 P = uv*vec2(ar, 1.); vec3 c = vec3(0.);
+  if (e_leak > 0.){ float n = no(uv*vec2(1.6,1.1)+vec2(T*.22,-T*.13)), m = no(uv*vec2(.9,1.8)+vec2(-T*.17,T*.1)+7.); float sd = smoothstep(.55, 0., uv.x)+smoothstep(.45, 1., uv.x)*m; c = scr(c, (vec3(1.,.42,.12)*n + vec3(1.,.15,.3)*m*.7)*sd*n*1.6*e_leak); }
+  if (e_bokeh > 0.){ vec3 a = vec3(0.); for (int i = 0; i < 16; i++){ float f = float(i); vec2 q = vec2(h1(f+.3)*ar, fract(h1(f+5.1)-T*(.012+.02*h1(f+2.)))*1.3-.15); q.x += sin(T*.3+f*2.)*.02; float rr = mix(.025,.075,h1(f+9.))*min(1.,ar*1.4), d = length(P-q);
+      float k = smoothstep(rr, rr*.88, d)*(.35+.65*smoothstep(rr*.5, rr, d)); a += mix(vec3(1.,.75,.4), vec3(.6,.8,1.), h1(f+3.))*k*(.28+.14*sin(T*.9+f*1.7)); } c = scr(c, a*2.4*e_bokeh); }
+  if (e_flare > 0.){ vec2 s = vec2((.18+.1*sin(T*.25))*ar, .14+.03*sin(T*.4)), d = P-s; float l = length(d); vec3 a = vec3(1.,.85,.6)*(.055/(l+.06)) + vec3(.5,.7,1.)*exp(-abs(d.y)*70.)*.4*exp(-abs(d.x)*2.2);
+    vec2 cc = vec2(ar*.5,.5), v = cc-s; for (int i = 1; i < 6; i++){ float f = float(i); vec2 q = s+v*(.45*f); float rr = .02+.03*h1(f)*1.5; float k = smoothstep(rr, rr*.8, length(P-q)); a += mix(vec3(.4,.9,.6), vec3(.9,.5,.9), h1(f+4.))*k*.12; } c = scr(c, a*e_flare); }
+  if (e_snow > 0. || e_motes > 0.){ float sn = 0., mo = 0.; for (int i = 0; i < 5; i++){ float f = float(i), z = mix(5., 18., f/4.);
+      if (e_snow > 0.){ vec2 q = P*z+vec2(sin(T*.5+f)*.5+f*3.7, -T*(1.1+.25*f)*1.6); vec2 id = floor(q); vec2 of = vec2(h2(id+f*13.), h2(id+f*7.+3.))*.6+.2; of.x += sin(T*1.3+h2(id)*6.28)*.12; float rr = mix(.05,.16,h2(id+5.)); sn += smoothstep(rr, rr*.25, length(fract(q)-of))*step(.45, h2(id+f+21.))*(1.-f*.13); }
+      if (e_motes > 0.){ vec2 q = P*(z*.7+2.)+vec2(T*.13+f*5.1, -T*.08*(f+1.)+sin(T*.2+f)); vec2 id = floor(q); vec2 of = vec2(h2(id+f*3.), h2(id+f*17.))*.6+.2; mo += smoothstep(.15, .0, length(fract(q)-of))*step(.45, h2(id+f+2.))*(.4+.6*sin(T*1.2+h2(id)*6.28)*.5+.3); } }
+    c = scr(c, vec3(sn)*.9*e_snow); c = scr(c, vec3(1.,.88,.65)*max(0.,mo)*1.1*e_motes); }
+  if (e_rain > 0.){ float a = 0.; for (int i = 0; i < 4; i++){ float f = float(i), z = 14.+f*11.; vec2 q = P; q.x += q.y*.12; q *= vec2(z, z*.16); q.y -= T*(5.+f*1.1); float col = floor(q.x); q.y += h1(col+f*31.)*9.; vec2 id = vec2(col, floor(q.y)), fr = fract(q); float k = smoothstep(.09, 0., abs(fr.x-.5))*smoothstep(0.,.2,fr.y)*smoothstep(.75,.3,fr.y)*step(.5, h2(id+f*5.)); a += k*(.5-.08*f); } c = scr(c, vec3(.75,.85,1.)*a*e_rain); }
+  if (e_conf > 0.){ for (int i = 0; i < 4; i++){ float f = float(i), z = 7.+f*3.; vec2 q = P*z+vec2(sin(T*.8+f*2.)*.4+f*9.3, -T*(1.5+.3*f)); vec2 id = floor(q); float rn = h2(id+f*11.); if (rn < .62) continue; vec2 d = fract(q)-vec2(.5)-vec2(h2(id+1.)-.5, h2(id+2.)-.5)*.4; float an = T*(2.+4.*rn)+rn*40.; d = mat2(cos(an),-sin(an),sin(an),cos(an))*d; d.y /= max(.18, abs(cos(T*5.*rn+rn*20.))); float k = smoothstep(.02, 0., max(abs(d.x)-.1, abs(d.y)-.065)); vec3 cl = .55+.45*cos(6.28318*(h2(id+7.)+vec3(0.,.33,.67))); c = mix(c, cl, k*e_conf); al = max(al, k*e_conf); } }
+  if (e_spark > 0.){ float a = 0.; for (int i = 0; i < 5; i++){ float f = float(i), z = 8.+f*4.; vec2 q = P*z+vec2(sin(T*.9+P.y*5.+f)*.35+f*4.3, T*(1.4+.35*f)); vec2 id = floor(q); vec2 of = vec2(h2(id+f*3.), h2(id+f*9.))*.6+.2; vec2 d = fract(q)-of; a += (smoothstep(.13, 0., length(d*vec2(1.6,.8)))+.03/(length(d)+.06)*smoothstep(.4,.1,length(d)))*step(.6, h2(id+f+4.))*(.6+.4*sin(T*9.+h2(id)*30.))*smoothstep(-.1,.7,uv.y); } c = scr(c, vec3(1.,.5,.12)*a*1.3*e_spark); }
+  c = clamp(c, 0., 1.); o = vec4(c, max(al, max(c.r, max(c.g, c.b)))); // önçarpımlı: alttaki görüntüyle 'screen' benzeri karışır
+}`;
+// Safari'de 2B tuvali dokuya yüklemek kare başına ~16 ms; bu yüzden kaynağa bağlı efektler renk işlemesinin
+// GPU'daki çıktısına zincirlenir, hava/ışık efektleri ise kaynaktan bağımsız saydam katman olarak çizilir.
+const OVER = ['leak','bokeh','flare','snow','rain','motes','conf','spark'], PICT = EFX_KEYS.filter(k => !OVER.includes(k));
+const MIPFX = ['bloom','focus','band','tilts','motion','toon','sketch','half','pixel'];
+const hasPict = e => !!e && PICT.some(k => e[k] > 0);
+function efxU(e, w, h){
+  const U = {ssz: [w, h], ctr: [e.cx ?? 0.5, e.cy ?? 0.5], T: S.t + fxOff, ca: hex3(e.ca || '#2b0a5c'), cb: hex3(e.cb || '#ffd166')};
+  for (const k of EFX_KEYS) U['e_' + k] = (e[k] || 0)/100;
+  return U;
+}
+function drawOverlay(W, H, e){
+  if (!e || !OVER.some(k => e[k] > 0)) return;
+  const out = GFX.pass('over', EOS, null, false, false, cv.width, cv.height, efxU(e, cv.width, cv.height));
+  if (out) ctx.drawImage(out, 0, 0, W, H);
+}
 const geoOf = c => ({rot: c.rot || 0, fx: !!c.fx, fy: !!c.fy, tilt: c.tilt || 0});
 const hasAdj = L => !!L.adj && Object.values(L.adj).some(v => v);
 const plainLook = L => !hasAdj(L) && L.bright === 100 && L.contrast === 100 && L.sat === 100 && (L.filter === 'none' || !L.filterAmt);
-const PLAIN = {filter: 'none', filterAmt: 1, vig: 0, bright: 100, contrast: 100, sat: 100, adj: null};
+const PLAIN = {filter: 'none', filterAmt: 1, vig: 0, bright: 100, contrast: 100, sat: 100, adj: null, efx: null};
 let cmp = false; // "önce" görünümü: düzeltme ve filtre kapalı
 // ctx.filter olmayan tarayıcıda (Safari) bulanık çizim: küçültüp yumuşatarak büyüt
 const glassCv = document.createElement('canvas');
@@ -1949,12 +2072,13 @@ function rgbSplit(W, H, off){ // kırmızı kanalı yana kaydır
 }
 function drawOfx(W, H){
   const o = S.ofx; if (!o) return;
-  if (o.rgb) rgbSplit(W, H, W*0.007*(1 + 0.4*Math.sin(S.t*9)));
+  const am = k => o.amt?.[k] ?? 1;
+  if (o.rgb) rgbSplit(W, H, W*0.007*am('rgb')*(1 + 0.4*Math.sin(S.t*9)));
   if (o.vhs){
-    rgbSplit(W, H, W*0.004);
+    rgbSplit(W, H, W*0.004*am('vhs'));
     ctx.save();
-    ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.35; ctx.fillStyle = '#ffb36b'; ctx.fillRect(0, 0, W, H);
-    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.35;
+    ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = Math.min(1, 0.35*am('vhs')); ctx.fillStyle = '#ffb36b'; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, 0.35*am('vhs'));
     const pat = ctx.createPattern(scanCv, 'repeat'); ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H);
     // kayan bozuk şerit
     const by = ((S.t * 0.23) % 1.2 - 0.1) * H, bh = H*0.035;
@@ -1968,7 +2092,7 @@ function drawOfx(W, H){
     ctx.restore();
   }
   if (o.grain){
-    ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.22;
+    ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = Math.min(1, 0.22*am('grain'));
     const pat = ctx.createPattern(GRAINS[Math.floor(Math.random()*4)], 'repeat');
     const sc = W/540; pat.setTransform(new DOMMatrix([sc, 0, 0, sc, Math.random()*160, Math.random()*160]));
     ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H); ctx.restore();
@@ -2994,7 +3118,7 @@ function setLook(vals){
   draw();
 }
 function syncLook(){
-  syncAdj();
+  syncAdj(); syncEfx(); syncOfxAmt();
   const L = lookOf(cropClip()), act = document.activeElement;
   const sr = (id, v, txt) => { if (act !== $(id)) setRange(id, v, txt); };
   sr('zoom', Math.round(L.zoom*100), Math.round(L.zoom*100)+'%');
@@ -3066,6 +3190,34 @@ $('adjAuto').onclick = () => {
   for (const c of list){ if (c.el.readyState < 2) continue; let a = null; try { a = autoAdj(c); } catch(e){ console.warn(e); } if (a){ c.look = {...(c.look || {}), adj: a}; ok++; } }
   syncAdj(true); refresh(); draw(); captureNow(); toast(ok ? (ok > 1 ? ok + ' klip düzeltildi' : 'Klip otomatik düzeltildi') : 'Görüntü henüz hazır değil');
 };
+
+// ---------- görüntü efektleri paneli ----------
+$('efxBox').innerHTML = EFX.map(([g, l]) => `<label>${g}</label><div class="opts opts3">` + l.map(([k, n]) => `<button data-e="${k}"><b>${n}</b></button>`).join('') + '</div>').join('');
+$('efxOpt').innerHTML = EFX.flatMap(g => g[1]).map(([k, n]) => `<div id="efx_${k}B" style="display:none"><label>${n} gücü <span id="efx_${k}V">70%</span></label><input type="range" id="efx_${k}" min="1" max="100" value="70" aria-label="${n} gücü"></div>`).join('')
+  + `<div id="efxDuo" class="row" style="display:none;align-items:flex-end"><div><label>Koyu renk</label><input type="color" id="efxCa" value="#2b0a5c"></div><div><label>Açık renk</label><input type="color" id="efxCb" value="#ffd166"></div></div>`
+  + `<div id="efxCtr" style="display:none"><label>Odak yatay <span id="efxCxV">50%</span></label><input type="range" id="efxCx" min="0" max="100" value="50"><label>Odak dikey <span id="efxCyV">50%</span></label><input type="range" id="efxCy" min="0" max="100" value="50"></div>`;
+const efxNow = () => ({...(lookOf(cropClip()).efx || {})});
+const setEfx = v => { setLook({efx: {...efxNow(), ...v}}); };
+$('efxBox').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.e, on = efxNow()[k] > 0;
+  if (!on && !GFX.ok()) return toast('Bu tarayıcı WebGL2 desteklemiyor');
+  captureNow(); setEfx({[k]: on ? 0 : 70}); syncEfx(); captureNow(); };
+for (const k of EFX_KEYS) $('efx_' + k).oninput = e => { setEfx({[k]: +e.target.value}); $('efx_' + k + 'V').textContent = e.target.value + '%'; };
+$('efxCa').oninput = e => setEfx({ca: e.target.value}); $('efxCb').oninput = e => setEfx({cb: e.target.value});
+for (const [id, k] of [['efxCx','cx'],['efxCy','cy']]) $(id).oninput = e => { setEfx({[k]: e.target.value/100}); $(id + 'V').textContent = e.target.value + '%'; };
+$('efxReset').onclick = () => { captureNow(); setLook({efx: null}); syncEfx(); captureNow(); toast('Görüntü efektleri kaldırıldı'); };
+function syncEfx(){
+  const e = lookOf(cropClip()).efx || {}, act = document.activeElement;
+  $('efxBox').querySelectorAll('button').forEach(b => b.classList.toggle('on', e[b.dataset.e] > 0));
+  for (const k of EFX_KEYS){ $('efx_' + k + 'B').style.display = e[k] > 0 ? 'block' : 'none'; if (e[k] > 0 && act !== $('efx_' + k)) setRange('efx_' + k, e[k], e[k] + '%'); }
+  $('efxDuo').style.display = e.duo > 0 ? 'flex' : 'none'; $('efxCa').value = e.ca || '#2b0a5c'; $('efxCb').value = e.cb || '#ffd166';
+  $('efxCtr').style.display = e.focus > 0 || e.band > 0 || e.tilts > 0 ? 'block' : 'none';
+  for (const [id, k] of [['efxCx','cx'],['efxCy','cy']]) if (act !== $(id)){ const v = Math.round((e[k] ?? 0.5)*100); setRange(id, v, v + '%'); }
+}
+// gren, VHS ve RGB kaymasının gücü
+const OFXA = [['grain','Film greni'],['vhs','VHS'],['rgb','RGB kayması']];
+$('ofxAmt').innerHTML = OFXA.map(([k, n]) => `<div id="ofxA_${k}B" style="display:none"><label>${n} gücü <span id="ofxA_${k}V">100%</span></label><input type="range" id="ofxA_${k}" min="5" max="200" value="100" aria-label="${n} gücü"></div>`).join('');
+for (const [k] of OFXA) $('ofxA_' + k).oninput = e => { S.ofx = {...S.ofx, amt: {...(S.ofx.amt || {}), [k]: e.target.value/100}}; $('ofxA_' + k + 'V').textContent = e.target.value + '%'; draw(); };
+function syncOfxAmt(){ const o = S.ofx || {}; for (const [k] of OFXA){ $('ofxA_' + k + 'B').style.display = o[k] ? 'block' : 'none'; const v = Math.round((o.amt?.[k] ?? 1)*100); if (document.activeElement !== $('ofxA_' + k)) setRange('ofxA_' + k, v, v + '%'); } }
 
 // ---------- altyazı paneli ----------
 const fmtSrt = t => { t = Math.max(0, t); const h = Math.floor(t/3600), m = Math.floor(t%3600/60), s = Math.floor(t%60), ms = Math.round((t%1)*1000);
@@ -3616,8 +3768,8 @@ const store = (() => {
 })();
 
 // ---------- proje durumu: kaydet / geri yükle / geri al ----------
-const LK = ['adj','filter','filterAmt','vig','bright','contrast','sat','zoom'];
-const LOOK = ['ofx','adj','filter','filterAmt','vig','transType','transDur','transDir','transZoom','fmt','fit','blurAmt','bgDim','safe','bg','zoom','bright','contrast','sat','master','voVol'];
+const LK = ['efx','adj','filter','filterAmt','vig','bright','contrast','sat','zoom'];
+const LOOK = ['ofx','efx','adj','filter','filterAmt','vig','transType','transDur','transDir','transZoom','fmt','fit','blurAmt','bgDim','safe','bg','zoom','bright','contrast','sat','master','voVol'];
 function snapshot(){
   const o = {v:1};
   for (const k of LOOK) o[k] = S[k];
