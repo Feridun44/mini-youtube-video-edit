@@ -61,6 +61,7 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 - **İşaretçi ve ritim:** M ile işaretçi, müziğin vuruşları tek tuşla çizelgede; klip ve yazı kenarları bunlara yapışır
 - **Ayar kopyala / yapıştır:** bir klibin rengi, hızı, hareketi, sesi vb. seçilerek işaretli kliplere geçer
 - **Ses dalgası:** video kliplerinin üstünde (30 dakikayı ya da 500 MB'ı aşan dosyalarda gösterilmez)
+- **Anahtar kare:** klip, yazı ve görselde konum, boyut, dönüş, opaklık; klip ve müzikte ses seviyesi zamanla değişir; kareler arası 5 geçiş türü, çizelgede sürüklenebilen noktalar
 - **Geri al / yinele:** Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z ya da üst çubuktaki ↶ ↷
 
 ## Notlar

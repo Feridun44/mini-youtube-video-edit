@@ -218,6 +218,12 @@ dialog::backdrop{background:rgba(23,26,33,.45)}
 dialog h3{margin:0 0 12px} dialog>button,dialog>.row{margin-top:14px}
 dialog dl{display:grid;grid-template-columns:auto 1fr;gap:7px 16px;margin:0;font-size:13px} dialog dt{font-weight:700;white-space:nowrap} dialog dd{margin:0}
 #pasteList{display:grid;gap:8px} #pasteList label{margin:0}
+.kfd{position:absolute;bottom:3px;width:10px;height:10px;margin-left:-5px;transform:rotate(45deg) scale(.8);background:#ffd400;border:1px solid #171a21;cursor:ew-resize;touch-action:none;z-index:4}
+.kfd:after{content:"";position:absolute;inset:-5px}
+.kfRow{display:grid;grid-template-columns:30px 1fr;gap:0 8px;align-items:center;margin-top:8px} .kfRow[hidden]{display:none}
+.kfRow label{margin:0} .kfRow input{grid-column:2}
+.kfb{grid-row:1/3;min-height:30px;width:30px;padding:0;font-size:17px;color:var(--muted)} .kfb.has{color:var(--acc);border-color:var(--acc)} .kfb.on{background:var(--acc);color:#fff}
+.kfBox [data-ease] .row{flex-wrap:wrap;gap:4px} .kfBox [data-ease] button{flex:1 0 auto;padding:4px 6px;font-size:12px} .kfNav{gap:4px} .kfNav button{padding:4px 6px;min-width:0;white-space:nowrap;flex:1 0 auto}
 #ph{cursor:ew-resize}
 .zoomCtl{display:flex;align-items:center;gap:2px}
 .zoomCtl input{width:110px}
@@ -524,6 +530,7 @@ label.chk input{width:16px;flex:0 0 auto}
         <div id="muEdit" style="display:none">
           <label>Müzik seviyesi <span id="muVolV">30%</span></label>
           <input type="range" id="muVol" min="0" max="100" value="30">
+          <label>Seviyeyi zamanla değiştir</label><div id="kfM"></div>
           <label>Şarkıda başlangıç <span id="muStartV">0.0 sn</span></label>
           <input type="range" id="muStart" min="0" max="100" value="0">
           <div class="row">
@@ -645,6 +652,10 @@ label.chk input{width:16px;flex:0 0 auto}
         <div id="ciKBBox">
           <label class="chk"><input type="checkbox" id="ciKB" checked> Yavaş yakınlaşma (Ken Burns)</label>
         </div>
+      </div></div>
+      <div class="sec" data-sec="kf"><div class="secHd"><button class="secH" aria-expanded="false"><b>Konum ve anahtar kare</b><em data-d="Yok"></em></button></div><div class="secB">
+        <div id="kfC"></div>
+        <p class="hint">Çizgiyi başa getir, ◆ ile kare koy; çizgiyi ileri al, değeri değiştir: aradaki geçiş kendiliğinden olur. ◆ yoksa değer bütün öğede sabittir. Kaydırıcıya çift tıklamak varsayılana döndürür. Çizelgedeki noktalar sürüklenir, çift tıklayınca silinir.</p>
       </div></div>
       <div class="sec" data-sec="trans" data-box="ciTransBox"><div class="secHd"><button class="secH" aria-expanded="false"><b>Bu klibe geçiş</b><em data-d="Genel ayar"></em></button></div><div class="secB">
         <div id="ciTransBox">
@@ -799,6 +810,7 @@ label.chk input{width:16px;flex:0 0 auto}
           <div><label>Başlangıç (sn)</label><input type="number" id="imStart" step="0.1" min="0"></div>
           <div><label>Bitiş (sn, boş=sona kadar)</label><input type="number" id="imEnd" step="0.1" min="0"></div>
         </div>
+        <h4 style="margin:12px 0 0">Konum ve anahtar kare</h4><div id="kfI"></div>
         <button id="imDel" class="danger" style="margin-top:8px;width:100%">Görseli sil</button>
       </div>
       <div class="markBar" id="markBarT" hidden></div>
@@ -918,6 +930,10 @@ label.chk input{width:16px;flex:0 0 auto}
           <p class="hint">Hazır renkler yazı rengini de uyumlu yapar.</p>
         </div>
 
+      </div></div>
+      <div class="sec" data-sec="kft"><div class="secHd"><button class="secH" aria-expanded="false"><b>Konum ve anahtar kare</b><em data-d="Yok"></em></button></div><div class="secB">
+        <div id="kfT"></div>
+        <p class="hint">Çizgiyi başa getir, ◆ ile kare koy; çizgiyi ileri al, değeri değiştir: aradaki geçiş kendiliğinden olur. ◆ yoksa değer bütün öğede sabittir. Kaydırıcıya çift tıklamak varsayılana döndürür. Çizelgedeki noktalar sürüklenir, çift tıklayınca silinir.</p>
       </div></div>
       <div class="sec" data-sec="tanim"><div class="secHd"><button class="secH" aria-expanded="false"><b>Animasyon</b><em data-d=""></em></button></div><div class="secB">
         <label>Giriş animasyonu</label>
@@ -1228,6 +1244,60 @@ function locate(t){
 const selClip = () => S.clips.find(c => c.id === S.sel);
 const selTxt = () => S.texts.find(x => x.id === S.selText);
 
+// ---------- anahtar kareler ----------
+// o.kf = {özellik: [{t, v, e}]}, o.tf = sabit değerler. Diziler yerinde değiştirilmez; klip kopyaları güvenle paylaşır.
+// t: klipte kaynak saniyesi (kesme, bölme ve hız değişince kareye bağlı kalır), yazı/görselde başlangıçtan, müzikte videonun başından
+const KP = {
+  c: [['x','Yatay konum',-100,100,0,'%'], ['y','Dikey konum',-100,100,0,'%'], ['s','Boyut',10,400,1,'%'], ['r','Dönüş',-360,360,0,'°'], ['o','Opaklık',0,100,1,'%'], ['vol','Ses (klip sesine göre)',0,200,1,'%']],
+  t: [['x','Yatay konum',0,100,0.5,'%'], ['y','Dikey konum',0,100,0.5,'%'], ['s','Boyut',10,400,1,'%'], ['r','Dönüş',-360,360,0,'°'], ['o','Opaklık',0,100,1,'%']],
+  m: [['vol','Seviye (müzik seviyesine göre)',0,200,1,'%']]};
+const KDEF = {c: {x: 0, y: 0, s: 1, r: 0, o: 1, vol: 1}, t: {x: 0.5, y: 0.5, s: 1, r: 0, o: 1}, m: {vol: 1}};
+const KEASE = [['smooth','Yumuşak'], ['linear','Doğrusal'], ['in','Yavaş başla'], ['out','Yavaş bitir'], ['hold','Atla']];
+const kEase = (e, u) => e === 'linear' ? u : e === 'in' ? u*u*u : e === 'out' ? 1 - Math.pow(1 - u, 3) : e === 'hold' ? 0 : u*u*(3 - 2*u);
+const kBase = (k, o, p) => k === 't' && (p === 'x' || p === 'y') ? o[p] ?? 0.5 : o.tf?.[p] ?? KDEF[k][p];
+const kHas = (o, p) => !!(o.kf && o.kf[p] && o.kf[p].length);
+const kAny = o => !!o.kf && Object.values(o.kf).some(l => l.length);
+function kVal(k, o, p, t){
+  if (!kHas(o, p)) return kBase(k, o, p);
+  const l = o.kf[p]; if (t <= l[0].t) return l[0].v; if (t >= l[l.length - 1].t) return l[l.length - 1].v;
+  let i = 0; while (l[i + 1].t <= t) i++;
+  return l[i].v + (l[i + 1].v - l[i].v)*kEase(l[i].e, (t - l[i].t)/(l[i + 1].t - l[i].t));
+}
+// nesnenin şu andaki anahtar kare zamanı
+function kNow(k, o){
+  if (k === 'm') return S.t; if (k === 't') return S.t - o.start;
+  const i = S.clips.indexOf(o); if (i < 0) return o.in;
+  return o.in + mapOf(o).toSrc(clamp(S.t - offsets()[i], 0, len(o)));
+}
+const kSpan = (k, o) => { if (k === 'm') return [0, total()]; if (k === 't') return [o.start, o.end == null ? total() : o.end]; const i = S.clips.indexOf(o), a = offsets()[i]; return [a, a + len(o)]; };
+const kIn = (k, o) => { const [a, b] = kSpan(k, o); return S.t >= a - 0.03 && S.t <= b + 0.03; };
+// anahtar kare zamanı → zaman çizelgesi (aralık dışındaysa null)
+function kPos(k, o, t){
+  if (k === 'm') return t <= total() + 0.01 ? t : null;
+  if (k === 'c') return t < o.in - 0.01 || t > o.out + 0.01 ? null : kSpan(k, o)[0] + mapOf(o).toLocal(clamp(t, o.in, o.out) - o.in);
+  const [a, b] = kSpan(k, o); return t < -0.01 || a + t > b + 0.01 ? null : a + t;
+}
+const kFrom = (k, o, T) => { const [a, b] = kSpan(k, o); T = clamp(T, a, Math.max(a, b)); return k === 'm' ? T : k === 't' ? T - o.start : o.in + mapOf(o).toSrc(T - a); };
+const kTol = (k, o) => k === 'c' ? 0.02*Math.max(0.1, spd(o)) : 0.02;
+const kAt = (k, o, p, t) => kHas(o, p) ? o.kf[p].find(q => Math.abs(q.t - t) < kTol(k, o)) : null;
+const kTimes = o => [...new Set(Object.values(o.kf || {}).flat().map(q => q.t))].sort((a, b) => a - b);
+function kPut(k, o, p, t, v){
+  const old = kAt(k, o, p, t), l = (o.kf && o.kf[p] || []).filter(q => q !== old); t = old ? old.t : Math.round(t*1000)/1000;
+  o.kf = {...(o.kf || {}), [p]: [...l, {t, v, e: old ? old.e : 'smooth'}].sort((a, b) => a.t - b.t)};
+}
+function kBasePut(k, o, p, v){ if (k === 't' && (p === 'x' || p === 'y')) o[p] = v; else o.tf = {...(o.tf || {}), [p]: v}; }
+function kDel(k, o, p, t){
+  const q = kAt(k, o, p, t); if (!q) return; const l = o.kf[p].filter(z => z !== q), kf = {...o.kf};
+  if (l.length) kf[p] = l; else { delete kf[p]; kBasePut(k, o, p, q.v); } // son kare silinince değer sabit kalır
+  o.kf = Object.keys(kf).length ? kf : null;
+}
+// değeri yaz: özellikte anahtar kare varsa bulunulan ana, yoksa sabit değere
+const kSet = (k, o, p, v, t = kNow(k, o)) => kHas(o, p) ? kPut(k, o, p, t, v) : kBasePut(k, o, p, v);
+const kShift = (kf, d) => kf && Object.fromEntries(Object.entries(kf).map(([p, l]) => [p, l.map(q => ({...q, t: q.t + d}))]));
+const setStart = (x, v) => { if (x.kf) x.kf = kShift(x.kf, x.start - v); x.start = v; }; // baş kesilince kareler yerinde kalsın
+const hasTf = c => ['x','y','s','r','o'].some(p => kHas(c, p) || (c.tf && c.tf[p] != null && c.tf[p] !== KDEF.c[p]));
+function tfOf(c, t){ if (!hasTf(c)) return null; const T = {}; for (const p of ['x','y','s','r','o']) T[p] = kVal('c', c, p, t); return T; }
+
 // ---------- ses grafiği ----------
 let AC = null, masterGain, recDest, voGain;
 function ensureAudio(){
@@ -1246,7 +1316,7 @@ function wireEl(el){
   el._src = AC.createMediaElementSource(el);
   el._gain = AC.createGain(); el._src.connect(el._gain); el._gain.connect(masterGain);
 }
-function clipTarget(c){ return c.muted ? 0 : c.vol * (S.duck.on && voSpeaking() ? S.duck.lvl : 1); }
+function clipTarget(c){ return c.muted ? 0 : c.vol * (c.el.isPhoto ? 1 : kVal('c', c, 'vol', c === S.clips[S.cur] ? kNow('c', c) : c.in)) * (S.duck.on && voSpeaking() ? S.duck.lvl : 1); }
 function applyClipGain(c){ if (c && c.el._gain) c.el._gain.gain.value = clipTarget(c); }
 
 // Çözülmüş sesi <audio> gibi çalar. Safari'de <audio> 0,3-0,7 sn geç başladığından konum sürekli kaymış görünüp
@@ -1778,7 +1848,7 @@ function tick(){
     }
     if (!(S.exporting && S.exporting.held)){ voTick(); musicTick(false); }
     const cc = S.clips[S.cur];
-    if (cc && cc.el._gain && AC) cc.el._gain.gain.setTargetAtTime(clipTarget(cc), AC.currentTime, 0.12);
+    if (cc && cc.el._gain && AC) cc.el._gain.gain.setTargetAtTime(clipTarget(cc), AC.currentTime, kHas(cc, 'vol') ? 0.03 : 0.12);
     if (S.exporting) $('exBar').style.width = (100 * S.t / Math.max(0.01,total())) + '%';
     updTime();
   }
@@ -1815,13 +1885,14 @@ cv.addEventListener('pointerdown', e => {
   if (!x){
     if (S.selText != null){ S.selText = null; S.focus = null; refresh(); }
     const c = S.clips[S.cur]; if (!c || !c.el.videoWidth) return;
+    if (hasTf(c)){ e.preventDefault(); cv.setPointerCapture(e.pointerId); captureNow(); stop(); const t = kNow('c', c); drag = {tf: c, x0: p.x, y0: p.y, vx: kVal('c', c, 'x', t), vy: kVal('c', c, 'y', t)}; S.sel = c.id; S.focus = 'clip'; cv.style.cursor = 'grabbing'; return; }
     const r = videoRect(c, p.W, p.H); if (!r.mx && !r.my) return;
     e.preventDefault(); cv.setPointerCapture(e.pointerId);
     drag = {pan: c, x0: p.x, y0: p.y, px: c.panX||0, py: c.panY||0, mx: r.mx, my: r.my};
     cv.style.cursor = 'grabbing'; return;
   }
   e.preventDefault(); cv.setPointerCapture(e.pointerId);
-  drag = {x, dx: p.x - p.W*(x.x == null ? 0.5 : x.x), dy: p.y - p.H*x.y};
+  { const t = kNow('t', x); if (kAny(x)){ captureNow(); stop(); } drag = {x, dx: p.x - p.W*kVal('t', x, 'x', t), dy: p.y - p.H*kVal('t', x, 'y', t)}; }
   S.focus = 'text';
   if (S.selText !== x.id){ S.selText = x.id; switchTab('R','pText'); refresh(); }
   cv.style.cursor = 'grabbing';
@@ -1830,7 +1901,7 @@ cv.addEventListener('pointermove', e => {
   const p = canvasPt(e);
   if (!drag){
     let canPan = false; const c = S.clips[S.cur];
-    if (c && c.el.videoWidth){ const r = videoRect(c, p.W, p.H); canPan = r.mx > 0 || r.my > 0; }
+    if (c && c.el.videoWidth){ const r = videoRect(c, p.W, p.H); canPan = r.mx > 0 || r.my > 0 || hasTf(c); }
     const onSub = subBB && p.x >= subBB.x && p.x <= subBB.x + subBB.w && p.y >= subBB.y && p.y <= subBB.y + subBB.h;
     cv.style.cursor = textAt(p) || onSub ? 'grab' : canPan ? 'move' : ''; return;
   }
@@ -1840,6 +1911,10 @@ cv.addEventListener('pointermove', e => {
     if (Math.abs(st.x - 0.5) < 0.015) st.x = 0.5;
     draw(); return;
   }
+  if (drag.tf){
+    const c = drag.tf, f = (v, d) => { const q = clamp(v + d, -1, 1); return Math.abs(q) < 0.015 ? 0 : q; };
+    kSet('c', c, 'x', f(drag.vx, (p.x - drag.x0)/p.W)); kSet('c', c, 'y', f(drag.vy, (p.y - drag.y0)/p.H)); draw(); return;
+  }
   if (drag.pan){
     const c = drag.pan;
     if (drag.mx) c.panX = clamp(drag.px - (p.x - drag.x0)/drag.mx, -1, 1);
@@ -1847,11 +1922,11 @@ cv.addEventListener('pointermove', e => {
     draw(); return;
   }
   const x = drag.x;
-  x.x = clamp((p.x - drag.dx) / p.W, 0.02, 0.98);
-  x.y = clamp((p.y - drag.dy) / p.H, 0.02, 0.98);
+  let nx = clamp((p.x - drag.dx) / p.W, 0.02, 0.98); const ny = clamp((p.y - drag.dy) / p.H, 0.02, 0.98);
   // ortaya yakınsa yapıştır
-  if (Math.abs(x.x - 0.5) < 0.015) x.x = 0.5;
-  $('txY').value = Math.round(x.y*100); $('txYV').textContent = Math.round(x.y*100) + '%';
+  if (Math.abs(nx - 0.5) < 0.015) nx = 0.5;
+  kSet('t', x, 'x', nx); kSet('t', x, 'y', ny);
+  $('txY').value = Math.round(ny*100); $('txYV').textContent = Math.round(ny*100) + '%';
   draw();
 });
 const endDrag = () => { if (drag){ drag = null; cv.style.cursor = 'grab'; refresh(); } };
@@ -1878,7 +1953,7 @@ function draw(){
   if (S.rank.on && c) drawRank(c, W, H);
   for (const x of S.texts){
     const end = x.end == null ? Infinity : x.end;
-    if (S.t >= x.start && (S.t < end || (end === Infinity))) (x.kind === 'img' ? drawImgLayer : drawText)(x, W, H);
+    if (S.t >= x.start && (S.t < end || (end === Infinity))) drawLayer(x, W, H);
   }
   drawSubs(W, H);
   drawProgress(W, H);
@@ -2001,7 +2076,7 @@ function videoRect(c, W, H){
 function drawFramed(frame, src, s, r, look){
   const m = Math.min(r.w, r.h), b = frame === 'round' ? 0 : m*0.035, bot = frame === 'polaroid' ? m*0.14 : b;
   ctx.save();
-  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 40*ctx.getTransform().a; ctx.shadowOffsetY = 14*ctx.getTransform().a;
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.5)'; { const M = ctx.getTransform(), k = Math.hypot(M.a, M.b); ctx.shadowBlur = 40*k; ctx.shadowOffsetY = 14*k; }
   ctx.fillStyle = frame === 'round' ? '#222' : '#fff'; ctx.beginPath();
   if (frame === 'round') ctx.roundRect(r.x, r.y, r.w, r.h, m*0.06); else ctx.rect(r.x - b, r.y - b, r.w + 2*b, r.h + b + bot);
   ctx.fill(); ctx.restore();
@@ -2045,7 +2120,8 @@ function drawVideo(c, W, H){
   const LKc = cmp ? {...lookOf(c), ...PLAIN} : lookOf(c), look = `brightness(${LKc.bright}%) contrast(${LKc.contrast}%) saturate(${LKc.sat}%)` + filterCss(LKc);
   let r = videoRect(c, W, H); const frame = c.el.isPhoto && c.frame && c.frame !== 'none' ? c.frame : '';
   if (frame){ const s1 = srcRect(c), k = Math.min(W*0.7/s1.sw, H*0.64/s1.sh); r = {x: (W - s1.sw*k)/2, y: (H - s1.sh*k)/2, w: s1.sw*k, h: s1.sh*k}; }
-  const gaps = !!frame || r.x > 0.5 || r.y > 0.5 || r.x + r.w < W - 0.5 || r.y + r.h < H - 0.5;
+  const T = tfOf(c, photoT ?? kNow('c', c)), moved = !!T && (T.x || T.y || T.r || T.s < 1);
+  const gaps = !!frame || !!moved || r.x > 0.5 || r.y > 0.5 || r.x + r.w < W - 0.5 || r.y + r.h < H - 0.5;
   const held = heldFrame(c);
   let src = held || c.el.img || c.el, s = srcRect(c), gl = false;
   const src0 = src, s0 = s, geo = geoOf(c), still = !!c.el.isPhoto || !!held, px = cv.width / W, vw0 = c.el.videoWidth, vh0 = c.el.videoHeight, r0 = r;
@@ -2077,11 +2153,11 @@ function drawVideo(c, W, H){
     else { bgCtx.filter = `blur(${(1 + S.blurAmt*2).toFixed(1)}px) ${look} brightness(${Math.round(100 - S.bgDim*100)}%)`;
     blit(bgCtx, src, s, (bw - vw*cs)/2, (bh - vh*cs)/2, vw*cs, vh*cs);
     bgCtx.filter = 'none'; }
-    ctx.drawImage(bgCv, 0, 0, W, H);
+    ctx.globalAlpha = T ? T.o : 1; ctx.drawImage(bgCv, 0, 0, W, H); ctx.globalAlpha = 1;
   }
   if (useGl){ // işlenmiş kare: hareket sırasında boyu değişmesin diye hareketsiz boya göre
-    const full = !gaps && r.x <= 0.5 && r.y <= 0.5 && r.x + r.w >= W - 0.5 && r.y + r.h >= H - 0.5; // kareyi kaplıyor: doğrudan kare boyunda işle
-    const k = Math.min(1, r0.w*px*1.15/s0.sw), kv = hasPict(LKc.efx) ? 1 : Math.min(1, Math.ceil(s0.sw*(W/r0.w)/cv.width*20)/20); // efekt yoksa kaynaktan büyük işleme
+    const full = !gaps && !(T && T.s !== 1) && r.x <= 0.5 && r.y <= 0.5 && r.x + r.w >= W - 0.5 && r.y + r.h >= H - 0.5; // kareyi kaplıyor: doğrudan kare boyunda işle
+    const k = Math.min(1, r0.w*px*1.15*Math.max(1, T ? T.s : 1)/s0.sw), kv = hasPict(LKc.efx) ? 1 : Math.min(1, Math.ceil(s0.sw*(W/r0.w)/cv.width*20)/20); // efekt yoksa kaynaktan büyük işleme
     const out = full ? GFX.look(src0, still, vw0, vh0, s0, geo, LKc, cv.width*kv, cv.height*kv, {efx: LKc.efx, view: [-r.x/r.w, -r.y/r.h, W/r.w, H/r.h]})
       : GFX.look(src0, still, vw0, vh0, s0, geo, LKc, s0.sw*k, s0.sh*k, {efx: LKc.efx});
     if (out && full) r = {...r, x: 0, y: 0, w: W, h: H};
@@ -2089,7 +2165,7 @@ function drawVideo(c, W, H){
   }
   const lookF = gl ? 'none' : look;
   if (gaps && !frame && S.fit === 'mirror'){
-    ctx.save(); if (HAS_FILTER) ctx.filter = (gl ? '' : look) + ' brightness(80%)'; else ctx.globalAlpha = 0.8;
+    ctx.save(); if (HAS_FILTER) { ctx.filter = (gl ? '' : look) + ' brightness(80%)'; if (T) ctx.globalAlpha = T.o; } else ctx.globalAlpha = 0.8*(T ? T.o : 1);
     if (r.y > 0.5){ // üst/alt boşluk: dikey ayna
       ctx.save(); ctx.translate(0, r.y); ctx.scale(1, -1); blit(ctx, src, s, r.x, 0, r.w, r.h); ctx.restore();
       ctx.save(); ctx.translate(0, r.y + r.h*2); ctx.scale(1, -1); blit(ctx, src, s, r.x, 0, r.w, r.h); ctx.restore();
@@ -2100,15 +2176,17 @@ function drawVideo(c, W, H){
     }
     ctx.restore();
   }
+  const put = () => { if (!T) return; ctx.translate(W*(0.5 + T.x), H*(0.5 + T.y)); ctx.rotate(T.r*Math.PI/180); ctx.scale(T.s, T.s); ctx.translate(-W/2, -H/2); ctx.globalAlpha = T.o; };
+  ctx.save(); put();
   if (frame) drawFramed(frame, src, s, r, lookF);
   else { ctx.filter = lookF; blit(ctx, src, s, r.x, r.y, r.w, r.h); }
-  ctx.filter = 'none';
+  ctx.filter = 'none'; ctx.restore();
   filterOverlay(W, H, LKc);
   drawOverlay(W, H, LKc.efx);
   drawOfx(W, H);
   if (gaps && !frame && (S.fit === 'blur' || S.fit === 'mirror')){
     // video kenarına ince gölge: arka plandan ayrışsın
-    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = W*0.02; ctx.strokeStyle = 'rgba(0,0,0,.01)';
+    ctx.save(); put(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = W*0.02; ctx.strokeStyle = 'rgba(0,0,0,.01)';
     ctx.strokeRect(r.x, r.y, r.w, r.h); ctx.restore();
   }
 }
@@ -2631,8 +2709,9 @@ const METAL = {
 // ara katmanlar: yalnızca yazının kapladığı alan kadar, ekran pikseliyle aynı ızgarada
 const txCv = [0, 1].map(() => { const c = document.createElement('canvas'); return {c, g: c.getContext('2d')}; });
 function drawTextFx(x, fx, paint, bb, lines, y0, lh, CX, A){
-  const M = ctx.getTransform(), k = M.a, sz = x.size, m = sz*(fx === 'echo' ? 1.5 : 0.9);
-  const p0 = M.transformPoint({x: bb.x - m, y: bb.y - m}), p1 = M.transformPoint({x: bb.x + bb.w + m, y: bb.y + bb.h + m});
+  const M = ctx.getTransform(), k = Math.hypot(M.a, M.b), sz = x.size, m = sz*(fx === 'echo' ? 1.5 : 0.9);
+  const ps = [[bb.x - m, bb.y - m], [bb.x + bb.w + m, bb.y - m], [bb.x - m, bb.y + bb.h + m], [bb.x + bb.w + m, bb.y + bb.h + m]].map(([x, y]) => M.transformPoint({x, y}));
+  const p0 = {x: Math.min(...ps.map(q => q.x)), y: Math.min(...ps.map(q => q.y))}, p1 = {x: Math.max(...ps.map(q => q.x)), y: Math.max(...ps.map(q => q.y))};
   const rx = clamp(Math.floor(p0.x), 0, cv.width), ry = clamp(Math.floor(p0.y), 0, cv.height), rw = clamp(Math.ceil(p1.x), 0, cv.width) - rx, rh = clamp(Math.ceil(p1.y), 0, cv.height) - ry;
   if (rw < 1 || rh < 1) return;
   const layer = i => { const {c, g} = txCv[i]; if (c.width < rw) c.width = rw; if (c.height < rh) c.height = rh;
@@ -2694,6 +2773,15 @@ function drawTextFx(x, fx, paint, bb, lines, y0, lh, CX, A){
     blitL(0, op);
   }
   function outline2(){ if (x.strokeW > 0){ rim(layer(1), x.strokeW, x.stroke); blitL(1); } }
+}
+// anahtar kare ya da boyut/dönüş/opaklık ayarı varsa yazı ve görsel o anki değerleriyle çizilir
+function drawLayer(x, W, H){
+  const fn = x.kind === 'img' ? drawImgLayer : drawText; if (!kAny(x) && !x.tf) return fn(x, W, H);
+  const t = kNow('t', x), v = p => kVal('t', x, p, t), y = {...x, x: v('x'), y: v('y'), _ko: v('o')}, k = v('s'), a = v('r')*Math.PI/180, cx = W*y.x, cy = H*y.y;
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(a); ctx.scale(k, k); ctx.translate(-cx, -cy); fn(y, W, H); ctx.restore();
+  const b = y._bb; if (!b){ x._bb = null; return; } // tıklama alanı: dönmüş kutuyu kapsayan dikdörtgen
+  const mx = (b.x + b.w/2 - cx)*k, my = (b.y + b.h/2 - cy)*k, c = Math.cos(a), s = Math.sin(a), bw = (Math.abs(b.w*c) + Math.abs(b.h*s))*k, bh = (Math.abs(b.w*s) + Math.abs(b.h*c))*k;
+  x._bb = {x: cx + mx*c - my*s - bw/2, y: cy + mx*s + my*c - bh/2, w: bw, h: bh};
 }
 function drawText(x, W, H){
   ctx.font = `${FONTW[x.font] || ''}${x.size}px "${x.font}", Impact, sans-serif`;
@@ -2795,6 +2883,7 @@ function textAnim(x, lines){
     const pOut = easeOut(clamp(tOut / d, 0, 1));
     A.a *= pOut; if (x.animOut === 'shrink') A.s *= 0.6 + 0.4*pOut;
   }
+  A.a *= x._ko ?? 1;
   return A;
 }
 
@@ -2844,6 +2933,7 @@ function drawTextBg(x, bg, lines, sp, y0, lh, CX, W){
 
 // ---------- arayüz yenileme ----------
 function updTime(){
+  kSync();
   if ($('pSubs').classList.contains('active')) markActiveSub();
   if (S.vo && $('pAudio').classList.contains('active')) drawVoWave();
   const T = total();
@@ -2959,7 +3049,7 @@ function refresh(){
     if (document.activeElement !== $('txText')) $('txText').value = sx.text;
     $('txFont').value = x.font; $('txSize').value = x.size; $('txSizeV').textContent = x.size + 'px';
     syncTxFx(x); $('txColor').value = x.color; $('txHl').value = x.hl || '#ffd400'; $('txStroke').value = x.stroke; $('txStrokeW').value = x.strokeW;
-    $('txY').value = Math.round(x.y*100); $('txYV').textContent = Math.round(x.y*100) + '%';
+    { const y = Math.round(kVal('t', x, 'y', kNow('t', x))*100); $('txY').value = y; $('txYV').textContent = y + '%'; }
     $('txAnimIn').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.a === (x.animIn || 'none')));
     $('txAnimOut').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.a === (x.animOut || 'none')));
     $('txAnimDur').value = Math.round((x.animDur || 0.4)*100); $('txAnimDurV').textContent = (x.animDur || 0.4).toFixed(2).replace(/0$/,'') + ' sn';
@@ -3004,6 +3094,7 @@ function drawTimeline(){
     b.innerHTML = `<span></span>${extra}<small>${len(c).toFixed(2)} sn</small>`;
     b.querySelector('span').textContent = (i+1) + '. ' + c.name;
     b.dataset.id = c.id; { const w = waveOf(c); if (w) b.prepend(w); }
+    kDots('c', c, b);
     $('trClips').appendChild(b);
   });
   // yazı ve görseller: her biri kendi satırında
@@ -3017,7 +3108,7 @@ function drawTimeline(){
     if (isImg && IMGS[x.imgId]){ const im = document.createElement('img'); im.className = 'th'; im.src = IMGS[x.imgId].src; im.alt = ''; b.appendChild(im); }
     else if (!isImg){ const ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = 'T'; b.appendChild(ic); }
     b.appendChild(document.createTextNode(isImg ? x.name : (stripMarks(x.text.replace(/\n/g,' ')) || '(boş)')));
-    b.dataset.tid = x.id; b.title = isImg ? 'Görsel: ' + x.name : 'Yazı';
+    kDots('t', x, b); b.dataset.tid = x.id; b.title = isImg ? 'Görsel: ' + x.name : 'Yazı';
     lane.appendChild(b); $('trTexts').appendChild(lane);
   });
   // boş satırları gizle
@@ -3035,7 +3126,7 @@ function drawTimeline(){
   if (S.music){
     const b = document.createElement('div'); b.className = 'blk';
     b.style.left = '0px'; b.style.width = Math.max(6, total()*S.pps - 2) + 'px';
-    b.textContent = '♪ ' + S.music.name; $('trMusic').appendChild(b);
+    b.textContent = '♪ ' + S.music.name; kDots('m', S.music, b); $('trMusic').appendChild(b);
   }
   // seslendirme şeridi
   $('trVO').innerHTML = '';
@@ -3049,6 +3140,35 @@ function drawTimeline(){
     b.append(c, sp); $('trVO').appendChild(b);
   }
 }
+// anahtar kare noktaları: tıkla = git, sürükle = zamanını değiştir, çift tıkla = sil
+function kDots(k, o, b){
+  if (!kAny(o)) return; const a = kSpan(k, o)[0];
+  for (const t of kTimes(o)){ const T = kPos(k, o, t); if (T == null) continue;
+    const d = document.createElement('i'); d.className = 'kfd'; d.style.left = ((T - a)*S.pps - 2) + 'px'; d.dataset.kk = k; d.dataset.ko = k === 'm' ? 0 : o.id; d.dataset.kt = t; d.title = 'Anahtar kare: sürükle ya da çift tıklayıp sil'; b.appendChild(d); }
+}
+let kd = null, kLast = null;
+const kTl = $('tl');
+kTl.addEventListener('pointerdown', e => {
+  const d = e.target.closest('.kfd'); if (!d || S.exporting || e.button) return; e.stopPropagation(); e.preventDefault(); stop();
+  const k = d.dataset.kk, id = +d.dataset.ko, t = +d.dataset.kt, o = k === 'm' ? S.music : k === 'c' ? S.clips.find(c => c.id === id) : S.texts.find(x => x.id === id); if (!o) return;
+  captureNow(); kTl.setPointerCapture(e.pointerId);
+  if (kLast && kLast.o === o && Math.abs(kLast.t - t) < 1e-6 && performance.now() - kLast.at < 400){ // çift tıklama
+    kLast = null; for (const p of Object.keys(o.kf || {})){ const q = o.kf[p].find(z => Math.abs(z.t - t) < 1e-6); if (q) kDel(k, o, p, q.t); } refresh(); captureNow(); return toast('Anahtar kare silindi'); }
+  kd = {k, o, t, x0: e.clientX, T0: kPos(k, o, t), kf: o.kf, moved: false, pts: [S.t, ...S.flags, ...beatTimes()]};
+  if (k === 'c'){ S.sel = o.id; S.focus = 'clip'; showClip(); } else if (k === 't'){ S.selText = o.id; S.focus = 'text'; switchTab('R', 'pText'); }
+}, true);
+kTl.addEventListener('pointermove', e => {
+  if (!kd) return; const d = kd; if (Math.abs(e.clientX - d.x0) > 3) d.moved = true; if (!d.moved) return;
+  const t = Math.round(kFrom(d.k, d.o, snapT(d.T0 + (e.clientX - d.x0)/S.pps, d.pts))*1000)/1000;
+  d.nt = t; d.o.kf = Object.fromEntries(Object.entries(d.kf).map(([p, l]) => { const q = l.find(z => Math.abs(z.t - d.t) < 1e-6); return [p, q ? [...l.filter(z => z !== q && Math.abs(z.t - t) > kTol(d.k, d.o)), {...q, t}].sort((a, b) => a.t - b.t) : l]; }));
+  drawTimeline(); draw();
+});
+const kEnd = e => { if (!kd) return; const d = kd; kd = null; $('snapLine').style.display = 'none';
+  if (d.moved){ if (e.type === 'pointercancel') d.o.kf = d.kf; } else kLast = {o: d.o, t: d.t, at: performance.now()};
+  kSeek(d.k, d.o, d.moved && d.nt != null && e.type !== 'pointercancel' ? d.nt : d.t); refresh(); captureNow(); };
+kTl.addEventListener('pointerup', kEnd); kTl.addEventListener('pointercancel', kEnd);
+kTl.addEventListener('click', e => { if (e.target.closest('.kfd')) e.stopPropagation(); }, true);
+function kSeek(k, o, t){ const T = kPos(k, o, t), [a, b] = kSpan(k, o); if (T != null) seek(clamp(T, a, k === 'c' ? Math.max(a, b - 0.002) : b)); }
 function drawPeaks(c, peaks, from, to, color){
   const g = c.getContext('2d'), W = c.width, H = c.height; g.clearRect(0,0,W,H);
   if (!peaks || !peaks.length) return;
@@ -3161,7 +3281,7 @@ $('trTexts').addEventListener('pointermove', e => {
     st = clamp(st, 0, Math.max(0, T - dur));
     x.start = st; x.end = d.open && st + dur >= T - 0.02 ? null : st + dur;
   } else if (d.edge === 'L'){
-    x.start = clamp(snapT(d.s0 + dt, d.pts), 0, d.e0 - 0.2);
+    setStart(x, clamp(snapT(d.s0 + dt, d.pts), 0, d.e0 - 0.2));
   } else {
     const en = clamp(snapT(d.e0 + dt, d.pts), x.start + 0.2, T);
     x.end = en >= T - 0.02 ? null : en;   // sona dayanırsa "sona kadar"
@@ -3230,12 +3350,12 @@ for (const e of document.querySelectorAll('.sec')){
   for (const p in first){ const e = document.querySelector(`#${p} .sec[data-sec="${secOpen[p] ?? first[p]}"]`); if (e) openSec(e, true); } }
 // seçili klipte karşılığı olmayan bölüm gizlenir (ör. fotoğrafta ses)
 function syncSecs(){ document.querySelectorAll('.sec[data-box]').forEach(e => e.hidden = $(e.dataset.box).style.display === 'none');
-  const E = editClip(); secDef('move', E && E.el.isPhoto && E.kb !== false ? 'Yavaş yakınlaşma' : 'Yok'); secDef('safe', $('safeZone').selectedOptions[0].textContent); secVals(); }
+  const E = editClip(); secDef('move', E && E.el.isPhoto && E.kb !== false ? 'Yavaş yakınlaşma' : 'Yok'); { const x = selTxt(), n = x ? kTimes(x).length : 0; secDef('kft', n ? n + ' kare' : x && x.tf && ['s','r','o'].some(p => x.tf[p] != null && x.tf[p] !== KDEF.t[p]) ? 'Ayarlı' : 'Yok'); } secDef('safe', $('safeZone').selectedOptions[0].textContent); secVals(); }
 function secDef(k, t){ document.querySelector(`.sec[data-sec="${k}"] em`).dataset.d = t; }
 // kapalı bölümde o anki değer: değişiklik çubuğundaki etiketler; yoksa varsayılan
 function secVals(){
   const m = new Map(); for (const o of chgNow){ const e = $(o.el)?.closest('.sec'); if (e) m.set(e, [...(m.get(e) || []), o.t]); }
-  for (const e of document.querySelectorAll('.sec')){ const v = m.get(e), em = e.querySelector('em'), t = v ? v[0].replace(/^(Boşluk|Geçiş|Giriş geçişi|Kamera|Çerçeve|Hız eğrisi|Kırpma): |^Format |^Fotoğraf gibi akma |^Klip sesi /, '') + (v.length > 1 ? ` +${v.length - 1}` : '') : em.dataset.d;
+  for (const e of document.querySelectorAll('.sec')){ const v = m.get(e), em = e.querySelector('em'), t = v ? v[0].replace(/^(Boşluk|Geçiş|Giriş geçişi|Kamera|Çerçeve|Hız eğrisi|Kırpma): |^Format |^Fotoğraf gibi akma |^Klip sesi |^Konum \/ boyut /, '') + (v.length > 1 ? ` +${v.length - 1}` : '') : em.dataset.d;
     if (em.textContent !== t) em.textContent = t; e.classList.toggle('chgd', !!v); }
 }
 function switchTab(group, id){
@@ -3502,7 +3622,7 @@ im('imRad', (x, t) => x.rad = t.value/100);
 $('imShadow').onchange = tx((x,e) => x.shadow = e.target.checked);
 $('imAnimIn').onclick = tx((x,e) => { const b = e.target.closest('button'); if (b){ x.animIn = b.dataset.a; if (x === editTxt(selTxt())) previewText(x); } });
 $('imAnimOut').onclick = tx((x,e) => { const b = e.target.closest('button'); if (b) x.animOut = b.dataset.a; });
-$('imStart').onchange = tx1((x,e) => x.start = Math.max(0, +e.target.value||0));
+$('imStart').onchange = tx1((x,e) => setStart(x, Math.max(0, +e.target.value||0)));
 $('imEnd').onchange = tx1((x,e) => x.end = e.target.value === '' ? null : Math.max(x.start + 0.1, +e.target.value));
 $('imDel').onclick = () => { const x = selTxt(); if (x) deleteText(x); };
 $('txText').oninput = tx1((x,e) => x.text = e.target.value);
@@ -3549,7 +3669,7 @@ $('txFxAll').onclick = () => { const x = selTxt(); if (!x || x.kind === 'img') r
   refresh(); captureNow(); toast(`Stil ${ts.length} yazıya uygulandı`); };
 $('txStroke').oninput = tx((x,e) => x.stroke = e.target.value);
 $('txStrokeW').oninput = tx((x,e) => x.strokeW = clamp(+e.target.value||0, 0, 30));
-$('txY').oninput = tx((x,e) => x.y = e.target.value/100);
+$('txY').oninput = tx((x,e) => kSet('t', x, 'y', e.target.value/100));
 $('txBgBtns').onclick = tx((x,e) => { const b = e.target.closest('button'); if (!b) return; x.bg = b.dataset.bg; delete x.box;
   // koyu kutuda kenarlık gereksiz kalabalık yapar; kutulu tarzlarda kenarlığı incelt
   if (['box','line','pill','word','band','tilt'].includes(x.bg) && x.strokeW > 4) x.strokeW = 0; });
@@ -3566,9 +3686,9 @@ $('txBgRad').oninput = tx((x,e) => x.bgRad = e.target.value/100);
 $('txBgPresets').onclick = tx((x,e) => { const b = e.target.closest('button'); if (!b) return;
   x.bgColor = b.dataset.c; x.bgOp = +b.dataset.o/100; x.color = b.dataset.t; if (x.bg === 'none' || !x.bg) x.bg = 'line'; });
 $('txPosBtns').onclick = tx((x,e) => { const b = e.target.closest('button'); if (b){ x.y = +b.dataset.pos; x.x = 0.5; } });
-$('txStart').onchange = tx1((x,e) => x.start = Math.max(0, +e.target.value||0));
+$('txStart').onchange = tx1((x,e) => setStart(x, Math.max(0, +e.target.value||0)));
 $('txEnd').onchange = tx1((x,e) => x.end = e.target.value === '' ? null : Math.max(x.start + 0.1, +e.target.value));
-$('txStartHere').onclick = tx1(x => { x.start = S.t; if (x.end != null && x.end <= x.start) x.end = x.start + 1; });
+$('txStartHere').onclick = tx1(x => { setStart(x, S.t); if (x.end != null && x.end <= x.start) x.end = x.start + 1; });
 $('txEndHere').onclick = tx1(x => { x.end = Math.max(x.start + 0.1, S.t); });
 $('txDel').onclick = () => { const x = selTxt(); if (x) deleteText(x); };
 
@@ -3880,7 +4000,7 @@ async function setMusic(blob, name, opts){
 }
 function musicTarget(){
   const m = S.music, T = total(); if (!m || !T) return 0;
-  let g = m.vol;
+  let g = m.vol * kVal('m', m, 'vol', S.t);
   if (m.fadeIn > 0) g *= Math.min(1, S.t / m.fadeIn);
   if (m.fadeOut > 0) g *= Math.min(1, Math.max(0, T - S.t) / m.fadeOut);
   if (m.duck && voSpeaking()) g *= 0.35;
@@ -3897,7 +4017,7 @@ function musicTick(force){
   const d = Math.abs(el.currentTime - pos), off = m.loop ? Math.min(d, m.dur - d) : d; // başa sarma anında fark süre kadar görünür
   if (el.paused || off > (force ? 0.03 : 0.3)) el.currentTime = pos;
   if (el.paused) el.play().catch(() => {});
-  if (el._gain && AC) el._gain.gain.setTargetAtTime(musicTarget(), AC.currentTime, force ? 0.01 : 0.15);
+  if (el._gain && AC) el._gain.gain.setTargetAtTime(musicTarget(), AC.currentTime, force ? 0.01 : kHas(m, 'vol') ? 0.04 : 0.15);
 }
 function refreshMusic(){
   const m = S.music;
@@ -4442,6 +4562,8 @@ function changes(c = cropClip()){
     if (c.tilt) add('clip', 'tilt', 'Ufuk ' + c.tilt.toFixed(1) + '°', 'pLook', 'tilt', () => c.tilt = 0);
     const k = cropOf(c), kn = [['t', 'üst'], ['b', 'alt'], ['l', 'sol'], ['r', 'sağ']].filter(([a]) => k[a] > 0);
     if (kn.length) add('clip', 'crop', 'Kırpma: ' + kn.map(([a, n]) => n + ' ' + chgPct(k[a])).join(', '), 'pLook', 'crop' + kn[0][0].toUpperCase(), () => c.crop = {t: 0, b: 0, l: 0, r: 0});
+    if (kAny(c)) add('clip', 'kf', kTimes(c).length + ' anahtar kare', 'pClip', 'kfC', () => { const t = kNow('c', c); for (const p of Object.keys(c.kf)) kBasePut('c', c, p, kVal('c', c, p, t)); c.kf = null; });
+    else if (Object.keys(KDEF.c).some(p => c.tf && c.tf[p] != null && c.tf[p] !== KDEF.c[p])) add('clip', 'tf', 'Konum / boyut ayarlı', 'pClip', 'kfC', () => c.tf = null);
     if (c.panX || c.panY) add('clip', 'pan', 'Konum kaydırıldı', 'pLook', 'panReset', () => c.panX = c.panY = 0);
     if (!ph && (c.in > 0.05 || c.out < c.dur - 0.05)) add('clip', 'cut', `Kesildi: ${(c.out - c.in).toFixed(1)}/${c.dur.toFixed(1)} sn`, 'pMedia', 'ciIn');
     if (spd(c) !== 1) add('clip', 'speed', 'Hız ' + +spd(c).toFixed(2) + 'x', 'pMedia', 'ciSpeed', () => retime(() => c.speed = 1));
@@ -4556,6 +4678,57 @@ $('btnReset').onclick = () => {
   $('btnReset').textContent = 'Sıfırla'; resetArm = 0; syncControls(); refresh(); if (wasFix) setFix(true); toast('Proje sıfırlandı');
 };
 
+// ---------- anahtar kare paneli ----------
+const KBOX = [['kfC', 'c'], ['kfT', 't'], ['kfI', 't'], ['kfM', 'm']];
+// panelde görünen nesne ve birlikte değişenler
+function kTarget(id){
+  if (id === 'kfM') return [S.music, S.music ? [S.music] : []];
+  if (id === 'kfC'){ const E = editClip(); return [E, E ? targets() : []]; }
+  const x = selTxt(); if (!x || (x.kind === 'img') !== (id === 'kfI')) return [null, []];
+  const m = markedT().length ? sameKind(x) : [x]; return [editTxt(x), m];
+}
+// işaretli öbür öğelerde aynı an: kendi başlarından aynı uzaklık
+function kOther(k, E, o){ if (o === E || k === 'm') return kNow(k, o); if (k === 't') return S.t - E.start;
+  const d = clamp(S.t - kSpan('c', E)[0], 0, len(E)); return d > len(o) + 0.01 ? null : o.in + mapOf(o).toSrc(Math.min(d, len(o))); }
+const kMul = u => u === '°' ? 1 : 100;
+for (const [id, k] of KBOX){
+  const box = $(id); box.className = 'kfBox';
+  box.innerHTML = `<div class="row kfNav"><button data-n="-1" title="Önceki anahtar kare" aria-label="Önceki anahtar kare">◀</button>${k === 'm' ? '' : '<button data-all title="Bütün ayarlar için bu ana anahtar kare koy">◆ Hepsi</button>'}<button data-n="1" title="Sonraki anahtar kare" aria-label="Sonraki anahtar kare">▶</button><button data-clr class="ghost" title="Anahtar kareleri siler; görünen değer sabit kalır">Temizle</button></div><p class="hint" data-out hidden></p>`
+    + KP[k].map(([p, n, a, b, , u]) => `<div class="kfRow" data-p="${p}"><button class="kfb" aria-pressed="false" title="Bu ana anahtar kare koy ya da kaldır" aria-label="${n}: anahtar kare">◆</button><label>${n} <span></span></label><input type="range" min="${a}" max="${b}" step="1" aria-label="${n}"></div>`).join('')
+    + `<div data-ease><label>Bu kareden sonrakine geçiş</label><div class="row">${KEASE.map(([e, n]) => `<button data-e="${e}">${n}</button>`).join('')}</div></div>`;
+  box.addEventListener('input', e => { const row = e.target.closest('.kfRow'); if (!row) return; const [E, l] = kTarget(id); if (!E) return; stop();
+    const p = row.dataset.p, v = +e.target.value/kMul(KP[k].find(q => q[0] === p)[5]);
+    if (kHas(E, p) && !kIn(k, E)){ kSync(); return toast('Oynatma çizgisini öğenin üstüne getir'); }
+    for (const o of l){ const t = kOther(k, E, o); if (t == null && kHas(o, p)) continue; kSet(k, o, p, v, t); }
+    kAfter(k); drawTimeline(); kSync(); draw(); });
+  box.addEventListener('change', e => { if (e.target.closest('.kfRow')){ refresh(); captureNow(); } });
+  box.addEventListener('dblclick', e => { const row = e.target.closest('.kfRow'); if (!row || e.target.type !== 'range') return; const i = KP[k].find(q => q[0] === row.dataset.p); e.target.value = Math.round(i[4]*kMul(i[5])); e.target.dispatchEvent(new Event('input', {bubbles: true})); e.target.dispatchEvent(new Event('change', {bubbles: true})); });
+  box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const [E, l] = kTarget(id); if (!E) return; const ps = KP[k].map(q => q[0]).filter(p => p !== 'vol' || k === 'm' || !E.el.isPhoto);
+    if (b.dataset.n){ stop(); const d = +b.dataset.n, at = kTimes(E).map(t => [t, kPos(k, E, t)]).filter(q => q[1] != null), q = d > 0 ? at.find(q => q[1] > S.t + 0.02) : at.reverse().find(q => q[1] < S.t - 0.02); if (q){ kSeek(k, E, q[0]); refresh(); } return; }
+    if (!l.length) return; stop(); captureNow();
+    if ('clr' in b.dataset){ for (const o of l) if (kAny(o)){ const t = kNow(k, o); for (const p of Object.keys(o.kf)) kBasePut(k, o, p, kVal(k, o, p, t)); o.kf = null; } toast('Anahtar kareler silindi'); }
+    else if (b.dataset.e){ for (const o of l){ const t = kOther(k, E, o); if (t == null || !o.kf) continue; o.kf = Object.fromEntries(Object.entries(o.kf).map(([p, q]) => [p, q.map(z => Math.abs(z.t - t) < kTol(k, o) ? {...z, e: b.dataset.e} : z)])); } }
+    else if (!kIn(k, E)) return toast('Oynatma çizgisini öğenin üstüne getir');
+    else if ('all' in b.dataset){ for (const o of l){ const t = kOther(k, E, o); if (t != null) for (const p of ps) if (p !== 'vol' || !o.el?.isPhoto) kPut(k, o, p, t, kVal(k, o, p, t)); } }
+    else if (b.classList.contains('kfb')){ const p = b.closest('.kfRow').dataset.p, off = kAt(k, E, p, kNow(k, E));
+      for (const o of l){ const t = kOther(k, E, o); if (t == null || p === 'vol' && o.el?.isPhoto) continue; if (off) kDel(k, o, p, t); else kPut(k, o, p, t, kVal(k, o, p, t)); } }
+    kAfter(k); refresh(); captureNow(); });
+}
+function kAfter(k){ if (k === 'c') applyClipGain(S.clips[S.cur]); else if (k === 'm') musicTick(false); }
+function kSync(){
+  for (const [id, k] of KBOX){ const box = $(id); if (!box.offsetParent) continue; const [E] = kTarget(id); if (!E) continue;
+    const t = kNow(k, E), inside = kIn(k, E), key = [E.id ?? 0, t.toFixed(4), inside, JSON.stringify(E.kf || 0), JSON.stringify(E.tf || 0), E.x, E.y].join('|'); if (box._key === key) continue; box._key = key;
+    let at = null;
+    for (const row of box.querySelectorAll('.kfRow')){ const p = row.dataset.p, u = KP[k].find(q => q[0] === p)[5], v = Math.round(kVal(k, E, p, t)*kMul(u)), q = inside && kAt(k, E, p, t), b = row.querySelector('.kfb'), i = row.querySelector('input');
+      row.hidden = p === 'vol' && k === 'c' && !!E.el.isPhoto; if (q) at = at || q;
+      b.classList.toggle('has', kHas(E, p)); b.classList.toggle('on', !!q); b.setAttribute('aria-pressed', !!q); b.disabled = !inside;
+      row.querySelector('span').textContent = u === '%' ? '%' + v : v + u; if (!(rangeHold && document.activeElement === i)) i.value = v; i.disabled = kHas(E, p) && !inside; }
+    const out = box.querySelector('[data-out]'); out.hidden = inside; out.textContent = 'Anahtar kare için oynatma çizgisini bu öğenin üstüne getir.';
+    box.querySelector('[data-ease]').hidden = !at; for (const b of box.querySelectorAll('[data-e]')) b.classList.toggle('on', !!at && b.dataset.e === at.e);
+    for (const b of box.querySelectorAll('[data-n],[data-clr]')) b.disabled = !kAny(E); const a = box.querySelector('[data-all]'); if (a) a.disabled = !inside;
+  }
+}
+
 // ---------- hızlı kurgu ----------
 // Türkçe klavyede I tuşu 'ı', Shift ile 'İ' verir
 const KEY = e => e.key.length === 1 ? e.key === 'İ' ? 'i' : e.key === 'I' ? 'i' : e.key.toLowerCase() : '';
@@ -4627,7 +4800,7 @@ async function freezeFrame(){
     if (fixOn || S.exporting || S.clips[i] !== c || Math.abs(S.t - at) > 0.05) return toast('Proje değişti; kare eklenmedi');
     store.put('m:' + m.mid, f); captureNow();
     const L = len(c), cut = c.in + mapOf(c).toSrc(local), p = {id: uid++, mid: m.mid, name: f.name, el: m.el, dur: m.dur, in: 0, out: 2, vol: 1, muted: false, label: '', kb: false, move: 'none', frame: 'none',
-      look: c.look ? {...c.look} : null, crop: {...cropOf(c)}, ...geoOf(c), panX: c.panX || 0, panY: c.panY || 0, trans: 'none'};
+      look: c.look ? {...c.look} : null, crop: {...cropOf(c)}, ...geoOf(c), panX: c.panX || 0, panY: c.panY || 0, trans: 'none', tf: tfOf(c, kNow('c', c)), kf: null};
     CLIPS[p.id] = p; let k = i + 1;
     retime(() => {
       if (local <= 0.1){ k = i; p.trans = c.trans || 'auto'; c.trans = 'none'; S.clips.splice(i, 0, p); }
@@ -4645,6 +4818,7 @@ const ATTR = [
   ['look', 'Renk, filtre ve yakınlaştırma', '', c => { const L = lookOf(c), o = {}; for (const k of LK) if (k !== 'efx') o[k] = L[k] && typeof L[k] === 'object' ? {...L[k]} : L[k]; return o; }, (c, v) => { c.look = {...(c.look || {}), ...v, adj: v.adj ? {...v.adj} : null}; }],
   ['efx', 'Görüntü efektleri', '', c => ({...(lookOf(c).efx || {})}), (c, v) => { c.look = {...(c.look || {}), efx: {...v}}; }],
   ['geo', 'Kırpma, döndürme ve konum', '', c => ({crop: {...cropOf(c)}, ...geoOf(c), panX: c.panX || 0, panY: c.panY || 0}), (c, v) => Object.assign(c, v, {crop: {...v.crop}})],
+  ['tf', 'Konum, boyut ve anahtar kareler', '', c => ({tf: c.tf || null, kf: kShift(c.kf, -c.in) || null}), (c, v) => { c.tf = v.tf; c.kf = kShift(v.kf, c.in) || null; if (c.kf && c.el.isPhoto){ const {vol, ...k} = c.kf; c.kf = Object.keys(k).length ? k : null; } }],
   ['move', 'Kamera hareketi', '', c => ({move: c.move || 'none', kb: c.kb !== false, ph: !!c.el.isPhoto}), (c, v) => { c.move = v.move; if (c.el.isPhoto && v.ph) c.kb = v.kb; }],
   ['trans', 'Giriş geçişi', '', c => c.trans || 'auto', (c, v) => { if (S.clips.indexOf(c) > 0) c.trans = v; }],
   ['speed', 'Hız ve hız eğrisi', 'v', c => ({speed: c.speed || 1, ramp: c.ramp || 'none'}), (c, v) => Object.assign(c, v)],
@@ -4790,10 +4964,10 @@ function snapshot(){
   const o = {v:1};
   for (const k of LOOK) o[k] = S[k];
   o.duck = {...S.duck};
-  const ser = c => { CLIPS[c.id] = c; return {id:c.id, mid:c.mid, in:c.in, out:c.out, vol:c.vol, muted:c.muted, label:c.label, panX:c.panX||0, panY:c.panY||0, kb:c.kb !== false, speed:c.speed || 1, ramp:c.ramp || 'none', hold:c.hold || 0, crop:cropOf(c), ...geoOf(c), trans:c.trans || 'auto', move:c.move || 'none', frame:c.frame || 'none', look:c.look ? {...c.look} : null, ...(c.link != null ? {link: c.link, sig: c.sig} : {})}; };
+  const ser = c => { CLIPS[c.id] = c; return {id:c.id, mid:c.mid, in:c.in, out:c.out, vol:c.vol, muted:c.muted, label:c.label, panX:c.panX||0, panY:c.panY||0, kb:c.kb !== false, speed:c.speed || 1, ramp:c.ramp || 'none', hold:c.hold || 0, crop:cropOf(c), ...geoOf(c), trans:c.trans || 'auto', move:c.move || 'none', frame:c.frame || 'none', look:c.look ? {...c.look} : null, kf:c.kf || null, tf:c.tf || null, ...(c.link != null ? {link: c.link, sig: c.sig} : {})}; };
   o.clips = editClips().map(ser); o.pool = poolClips().map(ser);
   o.texts = S.texts.map(({_bb, ...x}) => x);
-  o.music = S.music ? {aid:S.music.aid, name:S.music.name, vol:S.music.vol, start:S.music.start, loop:S.music.loop, fadeIn:S.music.fadeIn, fadeOut:S.music.fadeOut, duck:S.music.duck} : lost.music;
+  o.music = S.music ? {aid:S.music.aid, name:S.music.name, vol:S.music.vol, start:S.music.start, loop:S.music.loop, fadeIn:S.music.fadeIn, fadeOut:S.music.fadeOut, duck:S.music.duck, kf:S.music.kf || null, tf:S.music.tf || null} : lost.music;
   o.vo = S.vo ? {vid:S.vo.vid, name:S.vo.name, in:S.vo.in, out:S.vo.out, offset:S.vo.offset, fadeIn:S.vo.fadeIn, fadeOut:S.vo.fadeOut} : lost.vo;
   o.fx = Object.fromEntries(FX.map(id => [id, $(id).checked]));
   o.subs = {items: S.subs.items.map(c => ({...c})), style: {...S.subs.style}};
@@ -4862,7 +5036,7 @@ function undo(){ captureNow(); if (hIdx <= 0) return toast('Geri alınacak bir �
 function redo(){ if (hIdx >= hist.length - 1) return; hIdx++; applySnap(hist[hIdx]); updUndo(); toast('Yinelendi'); }
 $('btnUndo').onclick = undo; $('btnRedo').onclick = redo;
 setInterval(() => {
-  if (!ready || applying || S.exporting || rangeHold || recording || drag || tdrag || xdrag || scrub) return;
+  if (!ready || applying || S.exporting || rangeHold || recording || drag || tdrag || xdrag || kd || scrub) return;
   const j = snapshot();
   if (j !== hist[hIdx]){ hist.splice(hIdx + 1); hist.push(j); if (hist.length > 120) hist.shift(); hIdx = hist.length - 1; updUndo(); }
 }, 400);
