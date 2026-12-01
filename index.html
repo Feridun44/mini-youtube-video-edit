@@ -1985,7 +1985,7 @@ function tick(){
   if (shut && !S.playing && !fixOn) shutTick();
   layTick();
   if (!recording && !fixOn) prepNext(); // Düzelt'te klibin konumunu değiştirmesin
-  draw(); scopeTick();
+  draw(); if (S.exporting && S.exporting.direct) S.exporting.rec.frame(); scopeTick();
   requestAnimationFrame(tick);
 }
 
@@ -2094,7 +2094,7 @@ function draw(){
   }
   if (S.safe && !S.exporting && !S.fullRes) drawSafe(W, H);
   // ısınma karelerinin işareti: dönüştürürken bu karelerin sonu bulunup baştan atılır
-  if (S.exporting && S.exporting.pre){ ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = '#ff00ff'; ctx.fillRect(0, 0, 32, 16); ctx.fillStyle = '#00ff00'; ctx.fillRect(0, 16, 32, 16); }
+  if (S.exporting && S.exporting.pre && !S.exporting.direct){ ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = '#ff00ff'; ctx.fillRect(0, 0, 32, 16); ctx.fillStyle = '#00ff00'; ctx.fillRect(0, 16, 32, 16); }
   $('empty').style.display = S.clips.length ? 'none' : 'flex';
 }
 // ---------- klipler arası geçiş ----------
@@ -4551,31 +4551,94 @@ function pickMime(){
   for (const [m, ext] of opts) if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return {m, ext};
   return null;
 }
+// Doğrudan kodlayıcı: her kare tuvalden alınıp kodlanır, ses AudioWorklet ile toplanır. Arada captureStream ve MediaRecorder yok;
+// Chrome'da captureStream fotoğraf sırasında kare vermeyi kesebiliyor, videoda o bölüm donuk çıkıyordu.
+// MediaRecorder ile aynı düğmeler: state, start, pause, resume, stop, onstop, onerror.
+class DirectRec {
+  static async make(){
+    if (startLagIsSafari()) return null; // Safari'de tuvali her karede kodlayıcıya vermek kare hızını düşürüyor; oradaki eski yol doğru çalışıyor
+    if (!window.VideoEncoder || !window.AudioEncoder || !AC.audioWorklet) return null;
+    await loadMB(); if (!(await MB.canEncodeAudio('aac', {numberOfChannels: 2, sampleRate: AC.sampleRate, bitrate: 160000})) || !(await MB.canEncodeVideo('avc', {width: cv.width, height: cv.height, bitrate: 10e6}))) return null;
+    if (!AC._cap){ const u = URL.createObjectURL(new Blob([`registerProcessor('kurgu-kayit', class extends AudioWorkletProcessor {
+      constructor(){ super(); this.n = 0; this.b = [new Float32Array(1024), new Float32Array(1024)]; }
+      process(i){ const q = i[0]; if (!this.n) this.t = currentTime; for (let c = 0; c < 2; c++){ const s = q && (q[c] || q[0]); if (s) this.b[c].set(s, this.n); else this.b[c].fill(0, this.n, this.n + 128); }
+        this.n += 128; if (this.n >= 1024){ const b = this.b; this.port.postMessage({t: this.t, b}, [b[0].buffer, b[1].buffer]); this.b = [new Float32Array(1024), new Float32Array(1024)]; this.n = 0; } return true; } });`], {type: 'text/javascript'}));
+      await AC.audioWorklet.addModule(u); URL.revokeObjectURL(u); AC._cap = true; }
+    await DirectRec.warm(); const R = new DirectRec(); await R.init(); return R;
+  }
+  // Donanım kodlayıcısı tarayıcı açıldıktan sonra ilk kullanımda birkaç kareden sonra ~5 sn durabiliyor (videonun başındaki donmanın nedeni).
+  // Kayıttan önce deneme kareleri kodlatıp hepsinin çıkmasını bekle.
+  static async warm(){
+    const out = new MB.Output({format: new MB.Mp4OutputFormat({fastStart: 'in-memory'}), target: new MB.BufferTarget()}), vs = new MB.CanvasSource(cv, {codec: 'avc', bitrate: 12e6, keyFrameInterval: 2, latencyMode: 'realtime'});
+    out.addVideoTrack(vs, {frameRate: 30}); await out.start(); const end = Promise.resolve().then(async () => {
+      const ps = []; for (let i = 0; i < 12; i++){ ps.push(vs.add(i/30, 1/30)); ps[i].catch(() => {}); await new Promise(r => setTimeout(r, 33)); } await Promise.all(ps); vs.close(); await out.finalize(); });
+    end.catch(() => {}); try { await Promise.race([end, new Promise((_, no) => setTimeout(() => no(new Error('kodlayıcı 20 sn içinde hazır olmadı')), 20000))]); } catch(e){ out.cancel().catch(() => {}); throw e; }
+  }
+  async init(){
+    this.state = 'inactive'; this.segs = []; this.last = -1; this.pend = 0; this.drop = 0; this.apos = 0; this.sr = AC.sampleRate; this.q = Promise.resolve();
+    this.out = new MB.Output({format: new MB.Mp4OutputFormat({fastStart: 'in-memory'}), target: new MB.BufferTarget()});
+    const big = S.fmt === '16:9'; this.vs = new MB.CanvasSource(cv, {codec: 'avc', bitrate: big ? 14e6 : 12e6, keyFrameInterval: 2, latencyMode: 'realtime'});
+    this.as = new MB.AudioSampleSource({codec: 'aac', bitrate: 160000}); this.out.addVideoTrack(this.vs, {frameRate: 30}); this.out.addAudioTrack(this.as); await this.out.start();
+    this.node = new AudioWorkletNode(AC, 'kurgu-kayit', {numberOfInputs: 1, numberOfOutputs: 1, channelCount: 2, channelCountMode: 'explicit'}); this.zero = AC.createGain(); this.zero.gain.value = 0;
+    masterGain.connect(this.node); this.node.connect(this.zero); this.zero.connect(AC.destination); this.node.port.onmessage = e => this.audio(e.data);
+  }
+  fail(e){ if (this.dead) return; this.dead = true; console.error(e); if (this.onerror) this.onerror({error: e}); }
+  start(){ this.state = 'paused'; } // ilk kare hazır olunca resume() ile başlar
+  resume(){ if (this.state !== 'paused') return; this.state = 'recording'; const p = this.segs[this.segs.length - 1]; this.segs.push({a: AC.currentTime, b: Infinity, off: p ? p.off + p.b - p.a : 0}); }
+  pause(){ if (this.state !== 'recording') return; this.segs[this.segs.length - 1].b = AC.currentTime; this.state = 'paused'; }
+  frame(){ // draw() sonrası çağrılır; kayıt saatinde sırası gelen kare yuvalarını doldurur
+    if (this.state !== 'recording' || this.dead) return; const g = this.segs[this.segs.length - 1], n = Math.floor((g.off + AC.currentTime - g.a)*30 + 1e-6);
+    if (n <= this.last) return; if (this.pend > 24){ this.drop += n - this.last; this.last = n; return; } // kodlayıcı yetişemiyorsa bellek dolmasın
+    const from = Math.max(this.last + 1, n - 8); for (let i = from; i <= n; i++){ this.pend++; this.vs.add(i/30, 1/30).then(() => this.pend--, e => { this.pend--; this.fail(e); }); } this.last = n;
+  }
+  audio({t, b}){
+    const d = b[0].length/this.sr; for (const g of this.segs){ const a = Math.max(t, g.a), z = Math.min(t + d, g.b); if (z - a < 1e-6) continue;
+      const i0 = Math.round((a - t)*this.sr), n = Math.round((z - t)*this.sr) - i0; let pos = Math.round((g.off + a - g.a)*this.sr), skip = 0; if (Math.abs(pos - this.apos) < 256) pos = this.apos; // yuvarlama farkı
+      if (pos > this.apos){ this.put(new Float32Array((pos - this.apos)*2), pos - this.apos); } else if (pos < this.apos) skip = this.apos - pos;
+      if (n <= skip) continue; const m = n - skip, o = new Float32Array(m*2); o.set(b[0].subarray(i0 + skip, i0 + n), 0); o.set(b[1].subarray(i0 + skip, i0 + n), m); this.put(o, m); }
+  }
+  put(data, n){ if (this.dead || n < 1) return; const ts = this.apos/this.sr; this.apos += n; this.q = this.q.then(async () => { const q = new MB.AudioSample({data, format: 'f32-planar', numberOfChannels: 2, sampleRate: this.sr, timestamp: ts}); try { await this.as.add(q); } finally { q.close(); } }).catch(e => this.fail(e)); }
+  async stop(){
+    if (this.state === 'inactive') return; this.pause(); this.state = 'inactive'; await new Promise(r => setTimeout(r, 120)); // worklet'te kalan ses gelsin
+    this.node.port.onmessage = null; try { masterGain.disconnect(this.node); } catch(e){} this.node.disconnect(); this.zero.disconnect();
+    try { const ex = S.exporting; if (this.dead || ex && ex.cancelled || this.last < 0){ await this.out.cancel(); } else { await this.q; for (let k = 0; k < 400 && this.pend; k++) await new Promise(r => setTimeout(r, 25)); this.vs.close(); this.as.close(); await this.out.finalize(); this.blob = new Blob([this.out.target.buffer], {type: 'video/mp4'}); } } catch(e){ this.err = e; console.error(e); }
+    this.onstop && this.onstop();
+  }
+}
 let exPrep = false;
 $('btnExport').onclick = async () => {
   if (S.exporting || exPrep || !editClips().length) return;
   setFix(false);
   if (auxList().length){ exPrep = true; stop(); seek(0); toast('Sesler hazırlanıyor…'); try { await auxReady(); } finally { exPrep = false; } }
   if (S.clips.some(c => c.el.missing)) return toast('Okunamayan klip var; önce onu sil ya da sayfayı yenile');
-  const mm = pickMime(); if (!mm) return toast('Bu tarayıcı video kaydını desteklemiyor');
+  const mm = pickMime();
   ensureAudio(); stop();
   // ses motoru çalışmadan kayıt başlarsa ilk kare uzar (videonun başı donuk görünür)
   exPrep = true; for (let k = 0; k < 30 && AC.state !== 'running'; k++){ AC.resume().catch(() => {}); await new Promise(r => setTimeout(r, 50)); }
-  exPrep = false;
-  const stream = cv.captureStream(30);
-  recDest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
-  const rec = new MediaRecorder(stream, {mimeType: mm.m, videoBitsPerSecond: S.fmt === '16:9' ? 20_000_000 : 16_000_000});
+  // tuval dışa aktarma boyuna gelsin, kodlayıcı o boyla kurulsun
+  let rec = null, direct = false; const [EW, EH] = FORMATS[S.fmt]; cv.width = EW; cv.height = EH;
+  $('exMsg').textContent = 'Video kodlayıcı hazırlanıyor… Tarayıcı yeni açıldıysa birkaç saniye sürebilir.'; $('exDl').style.display = 'none'; $('exCancel').textContent = 'İptal'; $('exBar').style.width = '0'; exBox(true);
+  S.fullRes = true; draw(); if (!/[?&]eskikayit/.test(location.search)) try { rec = await DirectRec.make(); direct = !!rec; } catch(e){ console.warn('Doğrudan kayıt kurulamadı:', e); }
+  S.fullRes = false; exPrep = false;
+  if (!$('exportBox').classList.contains('show')){ if (rec){ rec.start(); rec.stop(); } draw(); return; } // hazırlanırken iptal edildi
   const chunks = [];
-  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-  S.exporting = {rec, chunks, ext: mm.ext, cancelled: false, pre: true, held: true};
+  if (!rec){ // eski yol: kodlayıcısı olmayan tarayıcı ya da internet yok
+    if (!mm){ exBox(false); return toast('Bu tarayıcı video kaydını desteklemiyor'); }
+    const stream = cv.captureStream(30); recDest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+    rec = new MediaRecorder(stream, {mimeType: mm.m, videoBitsPerSecond: S.fmt === '16:9' ? 20_000_000 : 16_000_000});
+    rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  }
+  S.exporting = {rec, chunks, direct, ext: direct ? 'mp4' : mm.ext, cancelled: false, pre: true, held: true};
   rec.onerror = e => { const x = S.exporting; if (!x) return; x.err = (e.error && e.error.message) || 'kayıt hatası'; stop(); if (rec.state !== 'inactive') rec.stop(); };
   rec.onstop = async () => {
     const ex = S.exporting; S.exporting = null;
     if (ex.cancelled){ exBox(false); return; }
-    if (ex.err || !chunks.length){ $('exMsg').textContent = 'Kayıt yapılamadı: ' + (ex.err || 'tarayıcı görüntü vermedi') + '. Yeniden dene.'; $('exCancel').textContent = 'Kapat'; return; }
-    const raw = new Blob(chunks, {type: mm.m.split(';')[0]});
+    if (direct && !ex.err && !rec.blob) ex.err = rec.err && rec.err.message || 'tarayıcı görüntü vermedi';
+    if (ex.err || !direct && !chunks.length){ $('exMsg').textContent = 'Kayıt yapılamadı: ' + (ex.err || 'tarayıcı görüntü vermedi') + '. Yeniden dene.'; $('exCancel').textContent = 'Kapat'; return; }
+    const raw = direct ? rec.blob : new Blob(chunks, {type: mm.m.split(';')[0]});
     const stamp = new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
-    let blob = raw, ext = mm.ext, note = '';
+    let blob = raw, ext = direct ? 'mp4' : mm.ext, note = direct ? 'WhatsApp / Instagram uyumlu' + (rec.drop > 5 ? ` · bilgisayar yetişemedi, ${rec.drop} kare atlandı` : '') : '';
+    if (!direct){
     // Tarayıcı kaydı parçalı / değişken kare hızlı olur; WhatsApp, Instagram gibi uygulamalar
     // açamayabilir. Standart MP4'e çevir (H.264 + AAC, 30 fps sabit, moov başta).
     $('exCancel').textContent = 'Bekle…'; $('exCancel').disabled = true;
@@ -4590,6 +4653,7 @@ $('btnExport').onclick = async () => {
     } catch(e){
       console.warn('MP4 dönüştürme başarısız:', e);
       note = 'çevrilemedi (' + String(e && e.message || e).slice(0, 80) + '), ham kayıt: başında kısa donma olabilir, bazı uygulamalar açmayabilir';
+    }
     }
     $('exCancel').disabled = false;
     const name = `kurgu-${stamp}.${ext}`;
@@ -4610,9 +4674,12 @@ $('btnExport').onclick = async () => {
 // inert: kutu açıkken arkadaki alanlar klavyeyle de değiştirilemez
 function exBox(on){ $('exportBox').classList.toggle('show', on); $('app').inert = on; if (on) $('exCancel').focus({preventScroll: true}); }
 let MB = null;
-async function toStandardMp4(blob, onProgress){
+async function loadMB(){
   for (const u of ['https://cdn.jsdelivr.net/npm/mediabunny@1.65.2/+esm', 'https://unpkg.com/mediabunny@1.65.2/dist/bundles/mediabunny.min.mjs', 'https://cdn.jsdelivr.net/npm/mediabunny@1.65.2/+esm?2']){ if (MB) break; try { MB = await import(u); } catch(e){ console.warn(e); } }
   if (!MB) throw new Error('dönüştürücü indirilemedi, internetini kontrol et');
+}
+async function toStandardMp4(blob, onProgress){
+  await loadMB();
   const input = new MB.Input({formats: MB.ALL_FORMATS, source: new MB.BlobSource(blob)});
   const output = new MB.Output({format: new MB.Mp4OutputFormat({fastStart: 'in-memory'}), target: new MB.BufferTarget()});
   const start = await preEnd(input);
@@ -4640,9 +4707,13 @@ async function preEnd(input){
   }
   return end;
 }
+// sekme ya da pencere gizlenince tarayıcı çizimi durdurur: kayıt da bekler, dönünce kaldığı yerden sürer
+document.addEventListener('visibilitychange', () => { const ex = S.exporting; if (!ex || ex.cancelled || ex.pre) return;
+  if (document.hidden){ ex.hid = true; exPause(ex); for (const c of S.clips) if (!c.el.paused) c.el.pause(); coolDown(); }
+  else if (ex.hid){ ex.hid = false; if (!S.playing) return; const {i, local} = locate(S.t); startClip(i, local); exPause(ex); const c = S.clips[i], t0 = c.el.currentTime; let k = 0; const w = () => { if (S.exporting !== ex) return; if (c.el.isPhoto || c.el.currentTime > t0 + 0.02 || k++ > 60) exResume(ex); else setTimeout(w, 30); }; w(); } });
 function finishExport(){ if (S.exporting) exPause(S.exporting); if (S.exporting && S.exporting.rec.state !== 'inactive') setTimeout(() => S.exporting && S.exporting.rec.stop(), 150); }
 $('exCancel').onclick = () => {
-  if (S.exporting){ S.exporting.cancelled = true; stop(); S.exporting.rec.stop(); toast('Dışa aktarma iptal'); }
+  if (S.exporting){ S.exporting.cancelled = true; stop(); if (S.exporting.rec.state !== 'inactive') S.exporting.rec.stop(); toast('Dışa aktarma iptal'); }
   else exBox(false);
 };
 

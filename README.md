@@ -73,6 +73,7 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 - Geri yüklemede okunamayan dosyanın klibi silinmez, yer tutucuyla korunur.
 - Otomatik altyazı ve MP4 dönüştürme kütüphaneleri internetten geldiği için çevrimdışı çalışmaz.
 - Dışa aktarmanın ilk yaklaşık 1 saniyesi ısınmadır, MP4'e çevrilirken atılır (videonun başı donmasın diye). Fotoğraflar uzun kenarı 2560 piksele küçültülerek kullanılır.
+- Chrome'da kareler doğrudan kodlanır (WebCodecs + AudioWorklet), ayrıca dönüştürme gerekmez. Safari'de tarayıcı kaydı alınıp MP4'e çevrilir. Dışa aktarırken sekme gizlenirse kayıt bekler. Chrome yeni açıldığında donanım kodlayıcısı ilk kullanımda ~5 sn durabiliyor; kayıttan önce ısındırılır, bu yüzden ilk dışa aktarma birkaç saniye geç başlar.
 - Dışa aktarma gerçek zamanlıdır: 30 sn'lik video yaklaşık 30 sn sürer, sekmeyi açık tut.
 - Arayüz fontu Plus Jakarta Sans (SIL Open Font License), Google Fonts'tan yüklenir.
 - Fontlar: Anton, Archivo Black, Bangers, Bebas Neue, Caveat, Montserrat, Oswald, Pacifico, Playfair Display ve Poppins Google Fonts'tan yüklenir (hepsi SIL Open Font License). Impact, Arial ve Georgia sistem fontlarıdır, bilgisayarında yoksa yedek font kullanılır.
