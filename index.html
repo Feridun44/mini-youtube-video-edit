@@ -584,25 +584,26 @@ label.chk input{width:16px;flex:0 0 auto}
           <div><label>Başlangıç (sn)</label><input type="number" id="ciIn" step="0.1" min="0"></div>
           <div><label>Bitiş (sn)</label><input type="number" id="ciOut" step="0.1" min="0"></div>
         </div>
+        <p class="hint" id="ciHereNote" hidden></p>
         <div class="row" style="margin-top:6px">
           <button id="ciInHere" title="Klibin başını oynatma çubuğuna çek">Başı buraya</button>
           <button id="ciOutHere" title="Klibin sonunu oynatma çubuğuna çek">Sonu buraya</button>
         </div>
+        <div class="row" style="align-items:flex-end">
+          <div><label>Hedef süre (sn)</label><input type="number" id="ciTarget" min="0.1" step="0.1" placeholder="ör. 5"></div>
+          <button id="ciTargetGo" class="auto" title="Videoyu hızlandırıp yavaşlatarak, fotoğrafı uzatıp kısaltarak bu süreye getirir">Sığdır</button>
+        </div>
         <div id="ciPhoto" style="display:none">
-          <label>Fotoğraf süresi <span id="ciPDurV">3.0 sn</span></label>
-          <input type="range" id="ciPDur" min="5" max="150" value="30">
+          <label><span id="ciPhotoT">Fotoğraf süresi</span> <span id="ciPDurV">3.0 sn</span></label>
+          <input type="range" id="ciPDur" aria-label="Fotoğraf süresi" min="5" max="150" value="30">
 
         </div>
         <div id="ciSpeedBox">
-          <label>Hız <span id="ciSpeedV">1x</span></label>
+          <label><span id="ciSpeedT">Hız</span> <span id="ciSpeedV">1x</span></label>
           <div class="row" id="ciSpeed" style="flex-wrap:wrap;gap:4px">
             <button data-s="0.25">0.25x</button><button data-s="0.5">0.5x</button><button data-s="0.75">0.75x</button><button data-s="1">1x</button><button data-s="1.5">1.5x</button><button data-s="2">2x</button><button data-s="3">3x</button>
           </div>
           <input type="range" id="ciSpeedR" min="-332" max="232" step="1" aria-label="Serbest hız (0.1x – 5x)" style="margin-top:8px">
-          <div class="row" style="align-items:flex-end">
-            <div><label>Hedef süre (sn)</label><input type="number" id="ciTarget" min="0.1" step="0.1" placeholder="ör. 5"></div>
-            <button id="ciTargetGo" class="auto" title="Klibi bu süreye sığacak şekilde hızlandır/yavaşlat">Sığdır</button>
-          </div>
           <label>Hız eğrisi</label>
           <div class="opts opts3" id="ciRamp">
             <button data-r="none"><b>Sabit</b><small>Tek hız</small></button>
@@ -2859,7 +2860,7 @@ function refresh(){
     d.ondrop = e => { if (listDrag == null) return; e.preventDefault(); e.stopPropagation(); const from = listDrag, gap = listGap; listDrag = null; if (gap != null) moveClip(from, gap); else refresh(); };
     $('clipList').appendChild(d);
   });
-  // klip denetçisi: ad ve baş/son seçili klibin; diğer ayarlar işaretlilerin (işaret yoksa yine seçili klibin)
+  // klip denetçisi: ad seçili klibin; ayarlar işaretlilerin (işaret yoksa yine seçili klibin)
   const sc = selClip(), E = editClip(), tg = targets(), pick = f => f(E) ? E : tg.find(f), c = sc;
   $('clipInsp').style.display = sc ? 'block' : 'none'; $('lookInsp').style.display = cropClip() ? 'block' : 'none'; $('ciFix').hidden = !sc;
   for (const p of ['pClip', 'pLook']){ const k = p === 'pClip' ? sc : cropClip(); $(p).querySelector('.clipNone').hidden = !!k; $(p).querySelector('.paneTop').hidden = !k; if (k && p === 'pLook') $(p).querySelector('.clipNm').textContent = k.name; }
@@ -2875,16 +2876,20 @@ function refresh(){
       $('ciSpeed').querySelectorAll('button').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.s - spd(v)) < 1e-6));
       if (document.activeElement !== $('ciSpeedR')) $('ciSpeedR').value = Math.round(Math.log2(spd(v)) * 100);
       $('ciRamp').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.r === rp));
-      if (document.activeElement !== $('ciTarget')) $('ciTarget').placeholder = len(v).toFixed(1);
+      
       { const h = holdOf(v); $('ciHoldV').textContent = h ? 'kare başına ' + h.toFixed(2).replace(/0$/, '') + ' sn' : 'Kapalı';
         $('ciHold').querySelectorAll('button').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.h - h) < 1e-6)); if (document.activeElement !== $('ciHoldR')) $('ciHoldR').value = Math.round(h*100); }
       $('ciVol').value = Math.round(v.vol*100); $('ciVolV').textContent = Math.round(v.vol*100) + '%';
       $('ciMute').classList.toggle('on', v.muted); $('ciMute').textContent = v.muted ? 'Sessiz ✓' : 'Sessiz';
     }
     if (p){ $('ciFrame').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.f === (p.frame || 'none'))); setRange('ciPDur', Math.round(len(p)*10), len(p).toFixed(1) + ' sn'); $('ciKB').checked = p.kb !== false; }
-    if (document.activeElement !== $('ciIn')) $('ciIn').value = sc.in.toFixed(2);
-    if (document.activeElement !== $('ciOut')) $('ciOut').value = sc.out.toFixed(2);
-    $('ciIn').max = $('ciOut').max = sc.dur.toFixed(2);
+    const nv = tg.filter(o => !o.el.isPhoto).length, np = tg.length - nv, mix = nv && np;
+    $('ciSpeedT').textContent = mix ? `Hız (yalnız ${nv} video)` : 'Hız'; $('ciPhotoT').textContent = mix ? `Fotoğraf süresi (yalnız ${np} fotoğraf)` : 'Fotoğraf süresi';
+    $('ciHereNote').hidden = tg.length === 1 && tg[0] === sc; $('ciHereNote').textContent = 'Alttaki iki düğme yalnız seçili klibi keser';
+    $('ciTarget').placeholder = len(E).toFixed(1);
+    if (document.activeElement !== $('ciIn')) $('ciIn').value = E.in.toFixed(2);
+    if (document.activeElement !== $('ciOut')) $('ciOut').value = E.out.toFixed(2);
+    $('ciIn').max = $('ciOut').max = Math.max(...tg.map(o => o.dur)).toFixed(2);
     if (document.activeElement !== $('ciLabel')) $('ciLabel').value = sc.label;
   }
   ['bLeft','bRight','bDup'].forEach(b => $(b).disabled = !c); $('bSplit').disabled = !S.clips.length;
@@ -3232,6 +3237,15 @@ for (const n of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(
 function withMany(fn, only){ const l = targets().filter(only || (() => true));
   if (!targets().length) return toast('Önce klip seç'); if (!l.length) return toast('İşaretlilerde buna uygun klip yok');
   captureNow(); fn(l); refresh(); captureNow(); }
+// Kutucuğa basarken fare kayar (satır sürüklenir) ya da bir alanın değişmesi listeyi yeniden kurarsa tarayıcı tıklamayı yutar: işareti biz koyarız.
+let markTap = null; const markSig = () => [...marks] + '|' + [...marksT];
+document.addEventListener('pointerdown', e => { const m = e.button === 0 && e.target.closest && e.target.closest('.mark'); markTap = null; if (!m) return;
+  const row = m.closest('[draggable=true]'); if (row) row.draggable = false;
+  markTap = {k: m.dataset.k, sig: markSig(), x: e.clientX, y: e.clientY, row}; }, true);
+document.addEventListener('dragstart', e => { if (markTap){ e.preventDefault(); e.stopPropagation(); } }, true);
+for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, e => { const t = markTap; if (!t) return;
+  setTimeout(() => { if (markTap === t) markTap = null; if (t.row) t.row.draggable = S.clips.length > 1;
+    if (n === 'pointerup' && markSig() === t.sig && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 14) document.querySelector(`.mark[data-k="${t.k}"]`)?.click(); }, 30); }, true);
 function setMarks(set, ids){ set.clear(); for (const id of ids) set.add(id); afterMark(set); }
 function afterMark(set){
   if (set === marks && marked().length && !selClip()) S.sel = marked()[0].id;
@@ -3271,7 +3285,7 @@ function refreshMarks(){
   if (fixOn) markBar($('fixBar'), marks, S.clips, m, []);
   markBar($('markBarT'), marksT, S.texts, t, []);
   const note = (k, txt) => document.querySelectorAll(`.markNote[data-m="${k}"]`).forEach(e => { e.hidden = !txt; e.textContent = txt; });
-  note('c', m.length ? `${m.length} klip birlikte değişiyor` : '');
+  const sc = selClip(); note('c', m.length ? `${m.length} klip birlikte değişiyor` + (sc && !m.includes(sc) ? ' · seçili klip işaretli değil, değişmez' : '') : '');
   note('p', m.length ? (ph ? `${ph} fotoğraf birlikte değişiyor` : 'İşaretlilerde fotoğraf yok') : '');
   const n = x ? sameKind(x).length : 0, w = x && x.kind === 'img' ? 'görsel' : 'yazı', tn = t.length ? (n ? `${n} ${w} birlikte değişiyor` : `İşaretlilerde ${w} yok`) : '';
   note('t', tn); note('i', tn);
@@ -3322,8 +3336,14 @@ $('bDup').onclick = () => withSel((c, i) => { const n = {...c, id: uid++}; retim
 
 function setIn(c, v){ c.in = clamp(v, 0, c.out - 0.1); }
 function setOut(c, v){ c.out = clamp(v, c.in + 0.1, c.dur); }
-$('ciIn').onchange = e => withSel(c => { retime(() => setIn(c, +e.target.value)); seek(S.t); });
-$('ciOut').onchange = e => withSel(c => { retime(() => setOut(c, +e.target.value)); seek(S.t); });
+// toplu kesmede değerin sığmadığı klip 0,1 sn'ye inmesin: olduğu gibi kalır ve sayısı söylenir
+const trimMany = (fits, set) => e => { const v = +e.target.value; let bad = 0;
+  if (e.target.value === '' || !isFinite(v)) return refresh();
+  withMany(l => { retime(() => { for (const c of l) if (l.length === 1 || fits(c, v)) set(c, v); else bad++; }); seek(S.t); });
+  if (bad) toast(`${bad} klip bu değere sığmadı, değişmedi`);
+  const E = editClip(); if (E) e.target.value = E[e.target === $('ciIn') ? 'in' : 'out'].toFixed(2); };
+$('ciIn').onchange = trimMany((c, v) => v <= c.out - 0.1, setIn);
+$('ciOut').onchange = trimMany((c, v) => v >= c.in + 0.1, setOut);
 $('ciInHere').onclick = () => withSel((c, i) => {
   const local = S.t - offsets()[i];
   if (local < 0 || local > len(c)) return toast('Oynatma çubuğunu bu klibin üstüne getir');
@@ -3406,8 +3426,10 @@ $('ciSpeedR').oninput = e => { const l = targets().filter(c => !c.el.isPhoto); i
   retime(() => { for (const c of l) changeSpeed(c, c2 => c2.speed = Math.pow(2, +e.target.value / 100)); }); seek(Math.min(S.t, total())); refresh(); };
 $('ciSpeedR').onchange = () => captureNow();
 $('ciTargetGo').onclick = () => { const T = +$('ciTarget').value; if (!(T > 0)) return toast('Saniye cinsinden hedef süre yaz');
-  speedSel(c => { c.speed = (c.speed || 1) * len(c) / T; });
-  const c = targets().find(c => !c.el.isPhoto && Math.abs(len(c) - T) > 0.05); if (c) toast(`Hız sınırı (0.1x–5x) nedeniyle süre ${len(c).toFixed(1)} sn oldu`);
+  withMany(l => retime(() => { for (const c of l) if (c.el.isPhoto) c.out = c.in + clamp(T, 0.1, 600); else changeSpeed(c, o => { o.speed = (o.speed || 1) * len(o) / T; }); }));
+  seek(Math.min(S.t, total()));
+  const n = targets(), off = n.filter(c => Math.abs(len(c) - T) > 0.05);
+  if (off.length) toast(n.length === 1 ? (n[0].el.isPhoto ? 'Fotoğraf süresi 0,1–600 sn olabilir' : `Hız sınırı (0.1x–5x) nedeniyle süre ${len(n[0]).toFixed(1)} sn oldu`) : `${off.length} klip sınır (hız 0.1x–5x) nedeniyle tam ${T} sn olamadı`);
   $('ciTarget').value = ''; };
 $('ciTarget').onkeydown = e => { if (e.key === 'Enter') $('ciTargetGo').click(); };
 $('ciRamp').onclick = e => { const b = e.target.closest('button'); if (b) speedSel(c => c.ramp = b.dataset.r); };
