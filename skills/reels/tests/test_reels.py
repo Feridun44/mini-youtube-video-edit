@@ -1,0 +1,70 @@
+import contextlib
+import io
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
+
+import reels  # noqa: E402
+from helpers import make_video, streams  # noqa: E402
+
+
+class Tmp(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._td.name)
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def assert_reels_spec(self, path):
+        info = streams(path)
+        v = [s for s in info["streams"] if s["codec_type"] == "video"][0]
+        a = [s for s in info["streams"] if s["codec_type"] == "audio"]
+        self.assertEqual((v["width"], v["height"]), (1080, 1920))
+        self.assertEqual(v["codec_name"], "h264")
+        self.assertEqual(v["profile"], "High")
+        self.assertEqual(v["pix_fmt"], "yuv420p")
+        self.assertEqual(v["r_frame_rate"], "30/1")
+        self.assertEqual(len(a), 1)
+        self.assertEqual(a[0]["codec_name"], "aac")
+
+
+class TestCore(Tmp):
+    def test_fill_modes_output_spec(self):
+        for w, h in [(1920, 1080), (1080, 1920), (721, 405)]:
+            src = make_video(self.tmp / f"in_{w}x{h}.mp4", w, h)
+            for fill in ["blur", "crop", "color"]:
+                with self.subTest(size=(w, h), fill=fill):
+                    out = self.tmp / f"out_{w}x{h}_{fill}.mp4"
+                    reels.convert(src, str(out), fill=fill)
+                    self.assert_reels_spec(out)
+
+    def test_no_audio_input_gets_silent_track(self):
+        src = make_video(self.tmp / "mute.mp4", 640, 360, audio=False)
+        out = self.tmp / "out.mp4"
+        reels.convert(src, str(out))
+        self.assertTrue(reels.probe(str(out))["has_audio"])
+        self.assert_reels_spec(out)
+
+    def test_unknown_fill_rejected(self):
+        with self.assertRaises(ValueError):
+            reels.build_video_filter("x")
+
+    def test_missing_input_exit_code(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(reels.main([str(self.tmp / "yok.mp4")]), 2)
+
+    def test_default_output_name(self):
+        src = make_video(self.tmp / "klip.mp4", 640, 360, seconds=1)
+        self.assertEqual(reels.main([src]), 0)
+        self.assertTrue((self.tmp / "klip_reels.mp4").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
