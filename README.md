@@ -54,7 +54,7 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 - Dışa aktarma gerçek zamanlıdır: 30 sn'lik video yaklaşık 30 sn sürer, sekmeyi açık tut.
 - Arayüz fontu Plus Jakarta Sans (SIL Open Font License), Google Fonts'tan yüklenir.
 - Fontlar: Anton, Bebas Neue, Montserrat, Poppins Google Fonts'tan yüklenir (SIL Open Font License). Impact, Arial ve Georgia sistem fontlarıdır, bilgisayarında yoksa yedek font kullanılır.
-- Otomatik altyazı için [Transformers.js](https://github.com/huggingface/transformers.js) (Apache-2.0) ve Whisper base modeli (MIT) ilk kullanımda indirilir (~80 MB), sonra tarayıcı önbelleğinde kalır.
+- Otomatik altyazı için [Transformers.js](https://github.com/huggingface/transformers.js) (Apache-2.0) ve Whisper modeli (MIT) ilk kullanımda indirilir: "Hızlı" base (~80 MB) veya "Daha doğru" small (~250 MB). Sonra tarayıcı önbelleğinde kalır. Altyazı SRT ya da düz metin (TXT) olarak indirilebilir.
 - MP4 dönüştürme için [Mediabunny](https://mediabunny.dev) (MPL-2.0) dışa aktarma sırasında CDN'den yüklenir; bunun için internet gerekir. İnternet yoksa ham kayıt indirilir.
 - Bu proje YouTube veya Google ile bağlantılı değildir.
 

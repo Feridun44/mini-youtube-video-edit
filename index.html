@@ -644,11 +644,13 @@ label.chk input{width:16px;flex:0 0 auto}
       <button id="sbAuto" class="primary" style="width:100%">✨ Otomatik altyazı oluştur</button>
       <div class="row" style="margin-top:6px">
         <div><label style="margin-top:0">Konuşma dili</label>
-          <select id="sbLang"><option value="turkish">Türkçe</option><option value="english">İngilizce</option><option value="">Otomatik algıla</option></select></div>
+          <select id="sbLang"><option value="turkish">Türkçe</option><option value="english">İngilizce</option><option value="">Otomatik algıla</option><option value="german">Almanca</option><option value="french">Fransızca</option><option value="spanish">İspanyolca</option><option value="italian">İtalyanca</option><option value="portuguese">Portekizce</option><option value="dutch">Hollandaca</option><option value="russian">Rusça</option><option value="ukrainian">Ukraynaca</option><option value="arabic">Arapça</option><option value="persian">Farsça</option><option value="azerbaijani">Azerice</option><option value="greek">Yunanca</option><option value="hindi">Hintçe</option><option value="japanese">Japonca</option><option value="korean">Korece</option><option value="chinese">Çince</option></select></div>
+        <div><label style="margin-top:0">Doğruluk</label>
+          <select id="sbModel"><option value="Xenova/whisper-base">Hızlı (~80 MB)</option><option value="Xenova/whisper-small">Daha doğru (~250 MB)</option></select></div>
       </div>
       <div class="meter" id="sbBar" style="display:none"><div></div></div>
       <div class="hint" id="sbProg"></div>
-      <p class="hint">Konuşma bilgisayarında yazıya dökülür (Whisper), ses hiçbir yere gönderilmez. İlk kullanımda model bir kez indirilir (~80 MB). Seslendirme varsa ondan, yoksa kliplerin sesinden çıkarılır.</p>
+      <p class="hint">Konuşma bilgisayarında yazıya dökülür (Whisper), ses hiçbir yere gönderilmez. Seçtiğin model ilk kullanımda bir kez indirilir. "Daha doğru" model Türkçede daha az hata yapar ama daha yavaştır. Seslendirme varsa ondan, yoksa kliplerin sesinden çıkarılır.</p>
       <div class="row">
         <button id="sbImport">SRT / VTT yükle</button>
         <button id="sbAdd" title="Oynatma çubuğundaki ana yeni satır ekle">+ Satır ekle</button>
@@ -678,7 +680,7 @@ label.chk input{width:16px;flex:0 0 auto}
         <p class="hint" style="margin-top:0">Önizlemede altyazıyı tutup istediğin yere sürükle.</p>
         <div class="row" id="sbPos"><button data-y="0.18">Üst</button><button data-y="0.5">Orta</button><button data-y="0.72">Alt (güvenli)</button></div>
         <h3 style="margin-top:14px">Satırlar <span class="mono" id="sbCount"></span></h3>
-        <div class="row"><button id="sbExport">SRT indir</button><button id="sbClear" class="danger">Tümünü sil</button></div>
+        <div class="row"><button id="sbExport">SRT indir</button><button id="sbExportTxt" title="Sadece konuşma metni, zaman kodu olmadan">TXT indir</button><button id="sbClear" class="danger">Tümünü sil</button></div>
         <div class="list" id="sbList"></div>
       </div>
     </div>
@@ -2614,6 +2616,11 @@ $('sbExport').onclick = () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type:'text/plain'})); a.download = 'altyazi.srt';
   document.body.appendChild(a); a.click(); a.remove(); toast('SRT indirildi');
 };
+$('sbExportTxt').onclick = () => {
+  const txt = S.subs.items.map(c => c.text.trim()).filter(Boolean).join('\n') + '\n';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type:'text/plain;charset=utf-8'})); a.download = 'metin.txt';
+  document.body.appendChild(a); a.click(); a.remove(); toast('Metin indirildi');
+};
 let sbClearArm = 0;
 $('sbClear').onclick = () => {
   if (Date.now() - sbClearArm > 2500){ sbClearArm = Date.now(); $('sbClear').textContent = 'Emin misin?'; setTimeout(() => $('sbClear').textContent = 'Tümünü sil', 2500); return; }
@@ -2621,12 +2628,16 @@ $('sbClear').onclick = () => {
 };
 
 // Otomatik altyazı: Whisper (transformers.js, Apache-2.0) tarayıcıda çalışır
-let ASR = null, asrBusy = false;
-async function getASR(onProg){
-  if (ASR) return ASR;
+const ASR = {}; let asrBusy = false;
+async function getASR(model, onProg){
+  if (ASR[model]) return ASR[model];
   const T = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
-  ASR = await T.pipeline('automatic-speech-recognition', 'Xenova/whisper-base', {dtype: 'q8', progress_callback: onProg});
-  return ASR;
+  ASR[model] = await T.pipeline('automatic-speech-recognition', model, {dtype: 'q8', progress_callback: onProg});
+  return ASR[model];
+}
+for (const id of ['sbLang', 'sbModel']){
+  try { const v = localStorage.getItem('km:' + id); if (v !== null && [...$(id).options].some(o => o.value === v)) $(id).value = v; } catch(e){}
+  $(id).addEventListener('change', () => { try { localStorage.setItem('km:' + id, $(id).value); } catch(e){} });
 }
 async function to16k(buf, from, dur){
   const n = Math.max(1, Math.ceil(dur * 16000)), oc = new OfflineAudioContext(1, n, 16000);
@@ -2656,7 +2667,7 @@ $('sbAuto').onclick = async () => {
   asrBusy = true; $('sbAuto').disabled = true; stop();
   try {
     const files = {};
-    const asr = await getASR(p => {
+    const asr = await getASR($('sbModel').value, p => {
       if (p.status === 'progress' && p.file){ files[p.file] = [p.loaded || 0, p.total || 0];
         const L = Object.values(files).reduce((a, v) => a + v[0], 0), T = Object.values(files).reduce((a, v) => a + v[1], 0);
         sbProgress(`Model indiriliyor… ${(L/1048576).toFixed(0)} / ${(T/1048576).toFixed(0)} MB`, T ? L/T : 0); }
