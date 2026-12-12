@@ -86,5 +86,40 @@ class TestText(Tmp):
         self.assert_reels_spec(out)
 
 
+class TestCutSilence(Tmp):
+    def test_keep_segments(self):
+        self.assertEqual(
+            reels.keep_segments([(1.0, 3.0)], duration=4.0, margin=0.2),
+            [(0.0, 1.2), (2.8, 4.0)])
+
+    def test_keep_segments_silence_at_edges(self):
+        self.assertEqual(
+            reels.keep_segments([(0.0, 1.0), (3.0, 4.0)], duration=4.0, margin=0.2),
+            [(0.8, 3.2)])
+
+    def test_keep_segments_all_silent_keeps_everything(self):
+        self.assertEqual(reels.keep_segments([(0.0, 4.0)], duration=4.0), [(0.0, 4.0)])
+
+    def test_cut_silence_shortens(self):
+        from helpers import make_tone_gap_tone
+        src = make_tone_gap_tone(self.tmp / "gap.mp4")
+        out = reels.cut_silence(src, str(self.tmp))
+        self.assertLess(reels.probe(out)["duration"], 3.0)
+        self.assertGreater(reels.probe(out)["duration"], 1.8)
+
+    def test_cut_silence_no_audio_returns_src(self):
+        src = make_video(self.tmp / "mute.mp4", 640, 360, audio=False)
+        self.assertEqual(reels.cut_silence(src, str(self.tmp)), src)
+
+    def test_cli_cut_silence(self):
+        from helpers import make_tone_gap_tone
+        src = make_tone_gap_tone(self.tmp / "gap.mp4")
+        out = self.tmp / "out.mp4"
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(reels.main([src, "--cut-silence", "--out", str(out)]), 0)
+        self.assert_reels_spec(out)
+        self.assertLess(reels.probe(str(out))["duration"], 3.0)
+
+
 if __name__ == "__main__":
     unittest.main()

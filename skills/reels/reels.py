@@ -130,6 +130,70 @@ def build_ffmpeg_cmd(src, out, vfilter, has_audio):
     return cmd
 
 
+def detect_silences(src, noise="-35dB", min_dur=0.5):
+    """ffmpeg silencedetect ile sessiz aralıkları [(başlangıç, bitiş), ...] döner."""
+    res = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-nostats", "-i", str(src),
+         "-af", f"silencedetect=noise={noise}:d={min_dur}", "-f", "null", "-"],
+        capture_output=True, text=True, check=True)
+    silences, start = [], None
+    for line in res.stderr.splitlines():
+        if "silence_start:" in line:
+            start = float(line.split("silence_start:")[1].split()[0])
+        elif "silence_end:" in line and start is not None:
+            end = float(line.split("silence_end:")[1].split()[0])
+            silences.append((max(0.0, start), end))
+            start = None
+    if start is not None:
+        silences.append((max(0.0, start), probe(src)["duration"]))
+    return silences
+
+
+def keep_segments(silences, duration, margin=0.2):
+    """Sessiz aralıkların dışında kalan (konuşulan) parçaları, kenar payıyla döner."""
+    speech, cursor = [], 0.0
+    for s, e in sorted(silences):
+        if s > cursor:
+            speech.append((cursor, s))
+        cursor = max(cursor, e)
+    if cursor < duration:
+        speech.append((cursor, duration))
+    if not speech:
+        return [(0.0, duration)]
+    merged = []
+    for s, e in speech:
+        s, e = max(0.0, s - margin), min(duration, e + margin)
+        if merged and s <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], e))
+        else:
+            merged.append((s, e))
+    return [(round(s, 3), round(e, 3)) for s, e in merged]
+
+
+def cut_silence(src, workdir):
+    """Sessiz yerleri çıkarılmış ara dosyanın yolunu döner (sessizlik yoksa src)."""
+    require("ffmpeg", FFMPEG_INSTALL)
+    info = probe(src)
+    if not info["has_audio"]:
+        return src
+    segments = keep_segments(detect_silences(src), info["duration"])
+    if segments == [(0.0, round(info["duration"], 3))]:
+        return src
+    parts, labels = [], []
+    for i, (s, e) in enumerate(segments):
+        parts.append(f"[0:v]trim=start={s}:end={e},setpts=PTS-STARTPTS[v{i}]")
+        parts.append(f"[0:a]atrim=start={s}:end={e},asetpts=PTS-STARTPTS[a{i}]")
+        labels.append(f"[v{i}][a{i}]")
+    graph = ";".join(parts) + ";" + "".join(labels) + f"concat=n={len(segments)}:v=1:a=1[v][a]"
+    out = os.path.join(workdir, "sessiz_kesilmis.mp4")
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-i", str(src), "-filter_complex", graph,
+         "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", "16", "-preset", "veryfast",
+         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", out],
+        check=True)
+    return out
+
+
 def convert(src, out, fill="blur", color="black", text=None, subtitles=None):
     require("ffmpeg", FFMPEG_INSTALL)
     info = probe(src)
@@ -152,6 +216,8 @@ def parse_args(argv):
                    help="boşluk doldurma: blur (bulanık arka plan), crop (kırp), color (düz renk)")
     p.add_argument("--color", default="black", help="--fill color için renk (ör. black, white, #1a1a1a)")
     p.add_argument("--text", help="videonun üstüne yazılacak başlık")
+    p.add_argument("--cut-silence", action="store_true",
+                   help="konuşma videolarında uzun sessiz yerleri keser")
     return p.parse_args(argv)
 
 
@@ -162,8 +228,15 @@ def main(argv=None):
         print(f"Hata: girdi dosyası yok: {src}", file=sys.stderr)
         return EXIT_NO_INPUT
     out = Path(args.out) if args.out else src.with_name(f"{src.stem}_reels.mp4")
+    if out.resolve() == src.resolve():
+        print("Hata: çıktı dosyası girdiyle aynı olamaz", file=sys.stderr)
+        return EXIT_ERROR
     try:
-        convert(str(src), str(out), fill=args.fill, color=args.color, text=args.text)
+        with tempfile.TemporaryDirectory(prefix="reels_") as work:
+            current = str(src)
+            if args.cut_silence:
+                current = cut_silence(current, work)
+            convert(current, str(out), fill=args.fill, color=args.color, text=args.text)
     except ToolMissing as e:
         print(f"Hata: {e}", file=sys.stderr)
         return EXIT_TOOL_MISSING
