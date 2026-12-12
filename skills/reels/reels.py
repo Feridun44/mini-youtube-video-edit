@@ -53,6 +53,48 @@ def build_video_filter(fill, color="black"):
     raise ValueError(f"Bilinmeyen doldurma modu: {fill!r}. Seçenekler: {', '.join(FILLS)}")
 
 
+def ff_escape(value):
+    """Bir değeri filtergraph içinde güvenle kullanılacak şekilde kaçışlar.
+
+    İki seviye: önce filtre seçeneği (\\ ' :), sonra filtergraph (\\ ' [ ] , ;).
+    """
+    s = str(value)
+    for ch in ("\\", "'", ":"):
+        s = s.replace(ch, "\\" + ch)
+    for ch in ("\\", "'", "[", "]", ",", ";"):
+        s = s.replace(ch, "\\" + ch)
+    return s
+
+
+def wrap_text(text, width=22):
+    lines = []
+    for para in text.splitlines() or [""]:
+        line = ""
+        for word in para.split():
+            if line and len(line) + 1 + len(word) > width:
+                lines.append(line)
+                line = word
+            else:
+                line = f"{line} {word}" if line else word
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def build_text_filter(textfile):
+    """Üst yazı aşaması (etiketsiz). Yazı dosyadan okunur; kaçış derdi olmaz."""
+    return (f"drawtext=font=Arial:expansion=none:textfile={ff_escape(textfile)}:fontsize=72:"
+            "fontcolor=white:borderw=5:bordercolor=black:line_spacing=12:"
+            "text_align=center:x=(w-tw)/2:y=220")
+
+
+def append_stage(graph, stage):
+    """Sonu [v] ile biten zincire bir aşama ekler; sonuç yine [v] ile biter."""
+    n = graph.count(";[s")
+    label = f"[s{n}]"
+    assert graph.endswith("[v]")
+    return graph[:-3] + label + ";" + label + stage + "[v]"
+
+
 def probe(path):
     require("ffprobe", FFMPEG_INSTALL)
     out = subprocess.run(
@@ -92,7 +134,12 @@ def convert(src, out, fill="blur", color="black", text=None, subtitles=None):
     require("ffmpeg", FFMPEG_INSTALL)
     info = probe(src)
     vfilter = build_video_filter(fill, color)
-    subprocess.run(build_ffmpeg_cmd(src, out, vfilter, info["has_audio"]), check=True)
+    with tempfile.TemporaryDirectory(prefix="reels_") as work:
+        if text:
+            textfile = os.path.join(work, "yazi.txt")
+            Path(textfile).write_text(wrap_text(text), encoding="utf-8")
+            vfilter = append_stage(vfilter, build_text_filter(textfile))
+        subprocess.run(build_ffmpeg_cmd(src, out, vfilter, info["has_audio"]), check=True)
 
 
 def parse_args(argv):
@@ -104,6 +151,7 @@ def parse_args(argv):
     p.add_argument("--fill", choices=FILLS, default="blur",
                    help="boşluk doldurma: blur (bulanık arka plan), crop (kırp), color (düz renk)")
     p.add_argument("--color", default="black", help="--fill color için renk (ör. black, white, #1a1a1a)")
+    p.add_argument("--text", help="videonun üstüne yazılacak başlık")
     return p.parse_args(argv)
 
 
@@ -115,7 +163,7 @@ def main(argv=None):
         return EXIT_NO_INPUT
     out = Path(args.out) if args.out else src.with_name(f"{src.stem}_reels.mp4")
     try:
-        convert(str(src), str(out), fill=args.fill, color=args.color)
+        convert(str(src), str(out), fill=args.fill, color=args.color, text=args.text)
     except ToolMissing as e:
         print(f"Hata: {e}", file=sys.stderr)
         return EXIT_TOOL_MISSING

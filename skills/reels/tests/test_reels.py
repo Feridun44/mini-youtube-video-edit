@@ -66,5 +66,25 @@ class TestCore(Tmp):
         self.assertTrue((self.tmp / "klip_reels.mp4").exists())
 
 
+class TestText(Tmp):
+    def test_text_with_special_chars(self):
+        src = make_video(self.tmp / "in.mp4", 1280, 720, seconds=1)
+        out = self.tmp / "out.mp4"
+        reels.convert(src, str(out), text="Saat 10:30 — %50 'indirim' \\ ok")
+        self.assert_reels_spec(out)
+
+    def test_text_filter_uses_textfile(self):
+        f = reels.build_text_filter("/tmp/a b/it's:x.txt")
+        self.assertIn("textfile=", f)
+        self.assertNotIn(":text=", f)
+
+    def test_cli_text_option(self):
+        src = make_video(self.tmp / "in.mp4", 640, 360, seconds=1)
+        out = self.tmp / "out.mp4"
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(reels.main([src, "--text", "Merhaba", "--out", str(out)]), 0)
+        self.assert_reels_spec(out)
+
+
 if __name__ == "__main__":
     unittest.main()
