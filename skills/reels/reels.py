@@ -194,6 +194,40 @@ def cut_silence(src, workdir):
     return out
 
 
+WHISPER_INSTALL = "pip install faster-whisper (ya da faster-whisper kurulu bir Python ile çalıştır)"
+
+
+def _ts(sec):
+    ms = int(round(sec * 1000))
+    h, ms = divmod(ms, 3_600_000)
+    m, ms = divmod(ms, 60_000)
+    s, ms = divmod(ms, 1000)
+    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+
+
+def segments_to_srt(segments):
+    blocks = [f"{i}\n{_ts(s)} --> {_ts(e)}\n{t.strip()}\n"
+              for i, (s, e, t) in enumerate(segments, 1)]
+    return "\n".join(blocks)
+
+
+def transcribe(src, language="tr", model="small"):
+    """faster-whisper ile yerelde konuşmayı yazıya döker: [(başlangıç, bitiş, metin), ...]."""
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError:
+        raise ToolMissing("faster-whisper", WHISPER_INSTALL) from None
+    whisper = WhisperModel(model, device="cpu", compute_type="int8")
+    segments, _ = whisper.transcribe(str(src), language=language, vad_filter=True)
+    return [(seg.start, seg.end, seg.text) for seg in segments]
+
+
+def build_subtitle_filter(srt_path):
+    """Altyazı aşaması (etiketsiz). Alt kısımda, Reels arayüzünün üstünde durur."""
+    style = "FontName=Arial,FontSize=12,Outline=2,Shadow=0,Alignment=2,MarginV=40"
+    return f"subtitles=filename={ff_escape(srt_path)}:force_style={ff_escape(style)}"
+
+
 def convert(src, out, fill="blur", color="black", text=None, subtitles=None):
     require("ffmpeg", FFMPEG_INSTALL)
     info = probe(src)
@@ -203,6 +237,11 @@ def convert(src, out, fill="blur", color="black", text=None, subtitles=None):
             textfile = os.path.join(work, "yazi.txt")
             Path(textfile).write_text(wrap_text(text), encoding="utf-8")
             vfilter = append_stage(vfilter, build_text_filter(textfile))
+        if subtitles:
+            # Kullanıcının yolunda tuhaf karakterler olabilir; güvenli bir kopyayla çalış.
+            srt = os.path.join(work, "altyazi.srt")
+            shutil.copyfile(subtitles, srt)
+            vfilter = append_stage(vfilter, build_subtitle_filter(srt))
         subprocess.run(build_ffmpeg_cmd(src, out, vfilter, info["has_audio"]), check=True)
 
 
@@ -218,6 +257,11 @@ def parse_args(argv):
     p.add_argument("--text", help="videonun üstüne yazılacak başlık")
     p.add_argument("--cut-silence", action="store_true",
                    help="konuşma videolarında uzun sessiz yerleri keser")
+    p.add_argument("--subtitles", action="store_true",
+                   help="konuşmayı yazıya döküp altyazı olarak gömer (faster-whisper gerekir)")
+    p.add_argument("--language", default="tr", help="altyazı dili (varsayılan: tr)")
+    p.add_argument("--model", default="small", help="Whisper modeli: tiny, base, small, medium, large-v3")
+    p.add_argument("--srt", help="hazır bir SRT dosyasını göm (yazıya dökme yapılmaz)")
     return p.parse_args(argv)
 
 
@@ -226,6 +270,9 @@ def main(argv=None):
     src = Path(args.input)
     if not src.is_file():
         print(f"Hata: girdi dosyası yok: {src}", file=sys.stderr)
+        return EXIT_NO_INPUT
+    if args.srt and not Path(args.srt).is_file():
+        print(f"Hata: SRT dosyası yok: {args.srt}", file=sys.stderr)
         return EXIT_NO_INPUT
     out = Path(args.out) if args.out else src.with_name(f"{src.stem}_reels.mp4")
     if out.resolve() == src.resolve():
@@ -236,7 +283,15 @@ def main(argv=None):
             current = str(src)
             if args.cut_silence:
                 current = cut_silence(current, work)
-            convert(current, str(out), fill=args.fill, color=args.color, text=args.text)
+            srt = args.srt
+            if args.subtitles and not srt:
+                srt = os.path.join(work, "altyazi.srt")
+                segs = transcribe(current, language=args.language, model=args.model)
+                Path(srt).write_text(segments_to_srt(segs), encoding="utf-8")
+                # Altyazıyı videonun yanına da kaydet; kullanıcı düzeltmek isteyebilir.
+                shutil.copyfile(srt, out.with_suffix(".srt"))
+            convert(current, str(out), fill=args.fill, color=args.color, text=args.text,
+                    subtitles=srt)
     except ToolMissing as e:
         print(f"Hata: {e}", file=sys.stderr)
         return EXIT_TOOL_MISSING

@@ -121,5 +121,52 @@ class TestCutSilence(Tmp):
         self.assertLess(reels.probe(str(out))["duration"], 3.0)
 
 
+class TestSubtitles(Tmp):
+    def test_srt_format(self):
+        self.assertEqual(
+            reels.segments_to_srt([(0.0, 1.5, "Merhaba"), (61.25, 62.0, "dünya")]),
+            "1\n00:00:00,000 --> 00:00:01,500\nMerhaba\n\n"
+            "2\n00:01:01,250 --> 00:01:02,000\ndünya\n")
+
+    def test_subtitles_path_with_spaces_and_quote(self):
+        d = self.tmp / "tmp dir"
+        d.mkdir()
+        srt = d / "it's [1], a;b.srt"
+        srt.write_text(reels.segments_to_srt([(0.0, 1.0, "Selam: 'test'")]), encoding="utf-8")
+        src = make_video(self.tmp / "in.mp4", 640, 360, seconds=1)
+        out = self.tmp / "out.mp4"
+        reels.convert(src, str(out), subtitles=str(srt))
+        self.assert_reels_spec(out)
+
+    def test_subtitles_missing_tool_exit_code(self):
+        try:
+            import faster_whisper  # noqa: F401
+            self.skipTest("faster-whisper kurulu")
+        except ImportError:
+            pass
+        src = make_video(self.tmp / "in.mp4", 640, 360, seconds=1)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(reels.main([src, "--subtitles"]), 3)
+        self.assertIn("pip install faster-whisper", err.getvalue())
+
+    def test_missing_srt_exit_code(self):
+        src = make_video(self.tmp / "in.mp4", 640, 360, seconds=1)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(reels.main([src, "--srt", str(self.tmp / "yok.srt")]), 2)
+
+    def test_transcribe_returns_segments(self):
+        try:
+            import faster_whisper  # noqa: F401
+        except ImportError:
+            self.skipTest("faster-whisper kurulu değil")
+        src = make_video(self.tmp / "in.mp4", 640, 360, seconds=2)
+        segs = reels.transcribe(src, language="tr")
+        self.assertIsInstance(segs, list)
+        for s, e, t in segs:
+            self.assertLessEqual(s, e)
+            self.assertIsInstance(t, str)
+
+
 if __name__ == "__main__":
     unittest.main()
