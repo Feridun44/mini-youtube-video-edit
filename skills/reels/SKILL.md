@@ -10,7 +10,7 @@ Turns one video file into a ready-to-post vertical video with `reels.py` (next t
 ## Requirements
 
 - Python 3.9+
-- `ffmpeg` and `ffprobe` on `PATH`
+- `ffmpeg` 6.1 or newer (with `ffprobe`) on `PATH`
   - macOS: `brew install ffmpeg` · Windows: `winget install ffmpeg` · Linux: `sudo apt install ffmpeg`
 - Only for `--subtitles`: `pip install faster-whisper`. The first run downloads the Whisper model once (free, `small` is about 460 MB) and then works offline.
 
@@ -39,7 +39,7 @@ If `faster-whisper` is installed in a separate environment, run the script with 
 | they already have an `.srt` | `--srt file.srt` |
 | better subtitle accuracy, slower | `--model medium` or `--model large-v3` |
 
-With `--subtitles` the generated `.srt` is also saved next to the output, so the user can fix a word and re-run with `--srt`.
+With `--subtitles` the generated `.srt` is also saved next to the output, so the user can fix a word and re-run with `--srt`. `--srt` cannot be combined with `--cut-silence` (subtitle times would no longer match the cut video); to fix subtitles on a cut video, re-run on the `_reels.mp4` output or use `--subtitles` again.
 
 ## Output
 
@@ -48,9 +48,9 @@ With `--subtitles` the generated `.srt` is also saved next to the output, so the
 ## Exit codes
 
 - `0` done; the output path is printed
-- `1` conversion failed (ffmpeg error, or output path equals input)
+- `1` conversion failed (ffmpeg error, output path equals input, or `--srt` with `--cut-silence`)
 - `2` input video or `--srt` file not found
-- `3` a required tool is missing; the message says how to install it
+- `3` a required tool is missing or ffmpeg is older than 6.1; the message says how to install it
 
 Tell the user the output path when it succeeds. On exit code `3`, show the install command and ask before installing anything.
 

@@ -11,6 +11,7 @@ Gerekli: ffmpeg ve ffprobe. Altyazı için isteğe bağlı: faster-whisper.
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -36,6 +37,40 @@ def require(tool, install):
 
 
 FFMPEG_INSTALL = "macOS: brew install ffmpeg · Windows: winget install ffmpeg · Linux: sudo apt install ffmpeg"
+
+
+MIN_FFMPEG = (6, 1)  # -fps_mode ve drawtext text_align için
+
+
+def parse_ffmpeg_version(line):
+    """'ffmpeg version 6.1.1 ...' -> (6, 1). Git derlemelerinde (N-...) None."""
+    m = re.search(r"ffmpeg version n?(\d+)\.(\d+)", line)
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+def check_ffmpeg_version(line):
+    ver = parse_ffmpeg_version(line)
+    if ver is not None and ver < MIN_FFMPEG:
+        raise ToolMissing(
+            f"ffmpeg {MIN_FFMPEG[0]}.{MIN_FFMPEG[1]}+ (kurulu: {ver[0]}.{ver[1]})",
+            "güncel bir ffmpeg kur: https://ffmpeg.org/download.html "
+            "(Ubuntu 22.04: sudo snap install ffmpeg ya da statik derleme)")
+    return ver
+
+
+_ffmpeg_checked = None
+
+
+def require_ffmpeg():
+    """ffmpeg/ffprobe var mı ve yeterince yeni mi; sürümü döner (git derlemesinde None)."""
+    global _ffmpeg_checked
+    require("ffmpeg", FFMPEG_INSTALL)
+    require("ffprobe", FFMPEG_INSTALL)
+    if _ffmpeg_checked is None:
+        first = subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True,
+                               check=True).stdout.splitlines()[0]
+        _ffmpeg_checked = (check_ffmpeg_version(first),)
+    return _ffmpeg_checked[0]
 
 
 def build_video_filter(fill, color="black"):
@@ -96,7 +131,7 @@ def append_stage(graph, stage):
 
 
 def probe(path):
-    require("ffprobe", FFMPEG_INSTALL)
+    require_ffmpeg()
     out = subprocess.run(
         ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(path)],
         check=True, capture_output=True, text=True).stdout
@@ -172,26 +207,36 @@ def keep_segments(silences, duration, margin=0.2):
 
 def cut_silence(src, workdir):
     """Sessiz yerleri çıkarılmış ara dosyanın yolunu döner (sessizlik yoksa src)."""
-    require("ffmpeg", FFMPEG_INSTALL)
+    require_ffmpeg()
     info = probe(src)
     if not info["has_audio"]:
         return src
     segments = keep_segments(detect_silences(src), info["duration"])
     if segments == [(0.0, round(info["duration"], 3))]:
         return src
+    out = os.path.join(workdir, "sessiz_kesilmis.mp4")
+    subprocess.run(build_cut_cmd(src, out, segments, workdir), check=True)
+    return out
+
+
+def build_cut_cmd(src, out, segments, workdir):
+    """Kesim komutu. Filtre grafiği dosyaya yazılır: uzun videolarda (yüzlerce parça)
+    komut satırı Windows sınırını (32767 karakter) aşmasın diye."""
     parts, labels = [], []
     for i, (s, e) in enumerate(segments):
         parts.append(f"[0:v]trim=start={s}:end={e},setpts=PTS-STARTPTS[v{i}]")
         parts.append(f"[0:a]atrim=start={s}:end={e},asetpts=PTS-STARTPTS[a{i}]")
         labels.append(f"[v{i}][a{i}]")
     graph = ";".join(parts) + ";" + "".join(labels) + f"concat=n={len(segments)}:v=1:a=1[v][a]"
-    out = os.path.join(workdir, "sessiz_kesilmis.mp4")
-    subprocess.run(
-        ["ffmpeg", "-v", "error", "-y", "-i", str(src), "-filter_complex", graph,
-         "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", "16", "-preset", "veryfast",
-         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", out],
-        check=True)
-    return out
+    script = os.path.join(workdir, "kesim_grafigi.txt")
+    Path(script).write_text(graph, encoding="utf-8")
+    ver = _ffmpeg_checked[0] if _ffmpeg_checked else None
+    # ffmpeg 7+ '-/seçenek dosya' sözdizimini kullanır; 6.x'te -filter_complex_script.
+    graph_args = (["-filter_complex_script", script] if ver is not None and ver < (7, 0)
+                  else ["-/filter_complex", script])
+    return (["ffmpeg", "-v", "error", "-y", "-i", str(src)] + graph_args +
+            ["-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", "16", "-preset", "veryfast",
+             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", str(out)])
 
 
 WHISPER_INSTALL = "pip install faster-whisper (ya da faster-whisper kurulu bir Python ile çalıştır)"
@@ -229,7 +274,7 @@ def build_subtitle_filter(srt_path):
 
 
 def convert(src, out, fill="blur", color="black", text=None, subtitles=None):
-    require("ffmpeg", FFMPEG_INSTALL)
+    require_ffmpeg()
     info = probe(src)
     vfilter = build_video_filter(fill, color)
     with tempfile.TemporaryDirectory(prefix="reels_") as work:
@@ -275,10 +320,16 @@ def main(argv=None):
         print(f"Hata: SRT dosyası yok: {args.srt}", file=sys.stderr)
         return EXIT_NO_INPUT
     out = Path(args.out) if args.out else src.with_name(f"{src.stem}_reels.mp4")
+    if args.srt and args.cut_silence:
+        print("Hata: --srt ile --cut-silence birlikte kullanılamaz: SRT orijinal videonun "
+              "zamanlarına göre, kesimden sonra altyazılar kayar. --subtitles kullan.",
+              file=sys.stderr)
+        return EXIT_ERROR
     if out.resolve() == src.resolve():
         print("Hata: çıktı dosyası girdiyle aynı olamaz", file=sys.stderr)
         return EXIT_ERROR
     try:
+        out.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="reels_") as work:
             current = str(src)
             if args.cut_silence:
@@ -295,7 +346,7 @@ def main(argv=None):
     except ToolMissing as e:
         print(f"Hata: {e}", file=sys.stderr)
         return EXIT_TOOL_MISSING
-    except (subprocess.CalledProcessError, ValueError) as e:
+    except (subprocess.CalledProcessError, ValueError, OSError) as e:
         print(f"Hata: dönüştürme başarısız: {e}", file=sys.stderr)
         return EXIT_ERROR
     print(out)

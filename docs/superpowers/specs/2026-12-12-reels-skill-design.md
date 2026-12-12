@@ -19,7 +19,7 @@ Ajana (Claude Code, Codex vb.) "bu videoyu Reels yap" denince ham video, Instagr
 - Çıktı: 1080×1920 (9:16), H.264 High, `yuv420p`, sabit 30 fps, AAC, `+faststart` — uygulamanın dışa aktarma ayarıyla aynı.
 - Seçenekler:
   - `--fill blur|crop|color` (varsayılan `blur`), `--color` düz renk için
-  - `--cut-silence`: `auto-editor` ile sessiz yerleri keser
+  - `--cut-silence`: sessiz yerleri keser (uygulamada `auto-editor` yerine `ffmpeg silencedetect` kullanıldı; ek bağımlılık yok)
   - `--subtitles`: `faster-whisper` ile Türkçe altyazı çıkarır ve videoya gömer
   - `--text "..."`: üste yazı
   - `--out`: çıktı dosyası

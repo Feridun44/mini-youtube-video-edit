@@ -168,5 +168,42 @@ class TestSubtitles(Tmp):
             self.assertIsInstance(t, str)
 
 
+class TestReviewFixes(Tmp):
+    def test_ffmpeg_version_parse(self):
+        self.assertEqual(reels.parse_ffmpeg_version("ffmpeg version 4.4.2-0ubuntu0.22.04.1 Copyright"), (4, 4))
+        self.assertEqual(reels.parse_ffmpeg_version("ffmpeg version 9.0.2 Copyright (c)"), (9, 0))
+        self.assertEqual(reels.parse_ffmpeg_version("ffmpeg version n7.1-3-gabc Copyright"), (7, 1))
+        # git derlemeleri (N-12345-g...) güncel kabul edilir
+        self.assertIsNone(reels.parse_ffmpeg_version("ffmpeg version N-118000-g1234abcd Copyright"))
+
+    def test_old_ffmpeg_rejected(self):
+        with self.assertRaises(reels.ToolMissing) as cm:
+            reels.check_ffmpeg_version("ffmpeg version 4.4.2-0ubuntu0.22.04.1 Copyright")
+        self.assertIn("6.1", str(cm.exception))
+        reels.check_ffmpeg_version("ffmpeg version 6.1.1 Copyright")
+        reels.check_ffmpeg_version("ffmpeg version N-118000-g1234abcd Copyright")
+
+    def test_cut_cmd_length_bounded(self):
+        segs = [(i * 2.0, i * 2.0 + 1.0) for i in range(500)]
+        cmd = reels.build_cut_cmd("in.mp4", "out.mp4", segs, str(self.tmp))
+        self.assertLess(len(" ".join(cmd)), 2000)
+
+    def test_output_dir_created(self):
+        src = make_video(self.tmp / "in.mp4", 640, 360, seconds=1)
+        out = self.tmp / "yeni" / "alt" / "x.mp4"
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(reels.main([src, "--out", str(out)]), 0)
+        self.assertTrue(out.exists())
+
+    def test_srt_with_cut_silence_rejected(self):
+        src = make_video(self.tmp / "in.mp4", 640, 360, seconds=1)
+        srt = self.tmp / "a.srt"
+        srt.write_text(reels.segments_to_srt([(0.0, 1.0, "a")]), encoding="utf-8")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(reels.main([src, "--srt", str(srt), "--cut-silence"]), 1)
+        self.assertIn("--cut-silence", err.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
