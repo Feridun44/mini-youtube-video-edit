@@ -222,12 +222,87 @@ label.chk input{width:16px;flex:0 0 auto}
   #tSnap{grid-column:1/-1;justify-self:center}
   .opts3{grid-template-columns:1fr 1fr}
 }
+/* Hızlı Edit */
+#qStats{display:none}
+.quick #qStats{display:block;padding:12px 16px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+
+#modes{display:flex;padding:3px;background:var(--panel2);border:1px solid var(--line);border-radius:11px}
+#modes button{border:0;background:none;color:var(--muted);box-shadow:none;min-height:30px;font-size:12px}
+#modes [aria-pressed=true]{background:var(--panel);color:var(--text);box-shadow:0 1px 4px #0002}
+#quick,#welcome,.quick main>.panel:not(#stage):not(#quick),.quick footer,.quick #btnReset,.quick #empty{display:none!important}
+#app.quick{--bg:#101114;--panel:#1b1d22;--panel2:#111317;--line:#2b2e36;--line2:#3c404b;--muted:#adb1bf;--text:#f7f8fc;--acc:#b9fa68;--acc2:#a2eb45;--onAcc:#141b0b;--field:#121418;--accSoft:#26331e;
+  background:var(--bg);color:var(--text);grid-template-rows:auto minmax(0,1fr)}
+.quick header{padding:12px 22px;gap:12px;flex-wrap:wrap}
+.quick .logo{gap:4px;font-size:17px;letter-spacing:-.5px}
+.quick .logo:before{width:22px;height:22px;box-shadow:none;border-radius:0;background:var(--acc);margin-right:6px;clip-path:polygon(0 0,35% 0,35% 42%,72% 0,100% 0,59% 50%,100% 100%,68% 100%,35% 61%,35% 100%,0 100%)}
+.quick button.primary{box-shadow:none}
+.quick main{grid-template-columns:minmax(0,1fr) minmax(370px,32%);padding:16px;gap:16px;max-width:1760px;width:100%;margin:auto;height:100%}
+.quick #stage{grid-column:1;grid-row:1;min-width:0}
+.quick #canvasWrap{background:radial-gradient(#282b31 .8px,transparent 1px) 0 0/16px 16px,#15161a;container-type:size}
+.quick #cv{width:min(calc(100cqw - 4px),calc((100cqh - 4px) * var(--ar)));height:auto;max-height:none;border-radius:5px}
+.quick #canvasWrap:has(#welcome:not([hidden])) #cv{visibility:hidden}
+.quick #welcome:not([hidden]){display:flex!important;position:absolute;inset:6%;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:12px;border:1px dashed #41444d;border-radius:18px;background:radial-gradient(ellipse at center,#b9fa680b,transparent 65%)}
+#welcome strong{font-size:clamp(18px,3vw,26px);letter-spacing:-.9px}
+#welcome span,#quick small,#qHint{color:var(--muted);font-weight:500}
+#welcome button{padding:11px 21px;margin:6px}
+.quick #quick{display:block!important;min-width:0;overflow:auto;padding:20px;scrollbar-width:thin;color-scheme:dark}
+#quick h3,#quick label{margin:0;font-size:14px;color:var(--text);font-weight:700}
+.qHead{display:flex;align-items:center;justify-content:space-between;margin:20px 0 10px}
+.qHead:first-child{margin:0}
+#qList{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:16px;max-height:148px;overflow:auto}
+#qList .list:empty:after{content:"Video veya fotoğraf ekleyerek başla.";color:var(--muted);font-size:12px}
+#qAdd{color:var(--acc);min-height:30px}
+#qFormats,#qStyles{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px}
+#qFormats button,#qStyles button{flex-direction:column;min-width:0;font-size:11px;padding:10px 2px;gap:4px;border-radius:10px}
+#quick button[aria-pressed=true]{border-color:var(--acc);background:var(--accSoft);color:var(--acc)}
+#qFormats i{height:17px;width:11px;border:1.6px solid;border-radius:3px;margin:3px}
+#qFormats button:nth-child(2) i{width:21px;height:13px;margin:5px}
+#qFormats button:nth-child(3) i{width:14px}
+#qFormats button:last-child i{width:17px}
+#qStyles{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#qStyles button{padding:5px 5px 7px;align-items:stretch;text-align:left;gap:6px;background:#23252b}
+#qStyles b{display:grid;place-items:center;height:55px;border-radius:6px;overflow:hidden;color:white;font:900 20px/1 system-ui;letter-spacing:-1px}
+#qStyles small{font-size:11px;padding-left:4px}
+#qStyles button:disabled{opacity:.68}
+#qStyles [data-theme=game] b{background:repeating-linear-gradient(120deg,#110937 0 10%,#4524c3 11% 13%,#251460 14% 19%);font-style:italic;color:#ccff44;text-transform:uppercase;text-shadow:3px 2px #fb3285}
+#qStyles [data-theme=vlog] b{background:radial-gradient(circle at 75% 85%,#ffe6aa 0 20%,transparent 21%),linear-gradient(15deg,#ff823d,#ffbe9c);font:italic bold 26px Georgia;color:#4b2012}
+#qStyles [data-theme=film] b{background:linear-gradient(#090a0c 12%,transparent 12% 88%,#090a0c 88%),linear-gradient(110deg,#175263,#0b2735 42%,#c16632);font:14px Georgia;letter-spacing:4px;text-transform:uppercase}
+#qStyles [data-theme=product] b{background:linear-gradient(130deg,#8c9ea8,#fff 36%,#afbfc9 68%,#edf7ff);color:#182736;letter-spacing:-1.5px}
+#qStyles [data-theme=talk] b{background:radial-gradient(ellipse at top,#295686,#152e48);text-decoration:underline #ffbf35 3px;text-underline-offset:4px}
+#qStyles [data-theme=retro] b{background:repeating-radial-gradient(circle at bottom left,#843e37 0 13px,#da7744 14px 23px,#f4b764 24px 30px,#377469 31px 45px);font:italic bold 22px Georgia;text-shadow:2px 2px 2px #491710}
+#qTitle{min-width:0}
+#qHint{font-size:12px;margin:12px 0 0}
+@media(max-width:980px){
+  #app.quick{height:auto;grid-template-rows:auto auto}
+  .quick main{grid-template-columns:minmax(0,1fr);height:auto;padding:10px;gap:10px}
+  .quick #canvasWrap{height:clamp(290px,43vh,540px)}
+  .quick header{padding:10px;gap:5px}
+  .quick #saveState{display:none}
+  .quick #quick{padding:14px}
+  .quick #welcome:not([hidden]){gap:6px}
+}
+@media(max-width:680px){
+  #modes{order:5;flex:1 0 100%}
+  #modes button{flex:1}
+  .quick #btnExport{padding:6px;font-size:12px}
+  .quick #btnUndo,.quick #btnRedo{padding:3px;min-width:26px}
+  .quick .logo{font-size:14px}
+  .quick .logo:before{width:15px;height:15px;margin:0}
+  .quick #tSnap{display:none}
+  .quick #transport{display:flex;flex-wrap:wrap;justify-content:center}
+  .quick #seek{flex-basis:100%}
+  #qFormats button{font-size:10px}
+}
 </style>
 </head>
 <body>
-<div id="app">
+<div id="app" class="quick">
 <header>
   <div class="logo">Kurgu<span>Masası</span></div>
+  <div id="modes" role="group" aria-label="Düzenleme modu">
+    <button id="quickMode" aria-pressed="true">Hızlı Edit</button>
+    <button id="advancedMode" aria-pressed="false">Gelişmiş Editör</button>
+  </div>
   <div id="info" hidden>0 klip · 0:00 · 1080×1920</div>
   <span id="saveState" class="mono" title="Çalışman bu tarayıcıda otomatik kaydedilir"></span>
   <button id="btnUndo" class="ghost" title="Geri al (Ctrl/Cmd+Z)" aria-label="Geri al" disabled>↶</button>
@@ -237,6 +312,26 @@ label.chk input{width:16px;flex:0 0 auto}
 </header>
 
 <main>
+  <aside id="quick" class="panel" aria-label="Hızlı Edit">
+    <div class="qHead"><h3>Medya</h3><button id="qAdd">＋ Ekle</button></div>
+    <div id="qList"></div>
+    <h3>Yayın formatı</h3>
+    <div id="qFormats">
+      <button data-ratio="9:16"><i></i>Shorts / Reels<small>9:16</small></button>
+      <button data-ratio="16:9"><i></i>YouTube<small>16:9</small></button>
+      <button data-ratio="4:5"><i></i>Instagram<small>4:5</small></button>
+      <button data-ratio="1:1"><i></i>Kare<small>1:1</small></button>
+    </div>
+    <div class="qHead"><h3>Hazır stiller</h3><small>Tüm kliplere uygulanır</small></div>
+    <div id="qStyles"></div>
+    <div class="qHead"><h3><label for="qTitle">Açılış başlığı</label></h3><small>İlk 3 saniye</small></div>
+    <div class="row">
+      <input type="text" id="qTitle" maxlength="72" placeholder="Başlığını yaz…">
+      <button class="auto" id="qApply">Ekle</button>
+      <button class="auto" id="qRemove" aria-label="Açılış başlığını kaldır" hidden>×</button>
+    </div>
+    <p id="qHint">Kesme, müzik ve altyazı için Gelişmiş Editör’ü aç.</p>
+  </aside>
   <!-- SOL PANEL -->
   <section class="panel">
     <div class="tabs" data-group="L">
@@ -501,7 +596,18 @@ label.chk input{width:16px;flex:0 0 auto}
 
   <!-- ORTA -->
   <section class="panel" id="stage">
+    <div id="qStats" class="mono"></div>
     <div id="canvasWrap">
+      <div id="welcome">
+        <svg width="88" height="72" viewBox="0 0 88 72" fill="none" aria-hidden="true">
+          <rect x="4" y="18" width="51" height="46" rx="8" transform="rotate(-14 4 18)" fill="#30343c" stroke="#646976"/>
+          <rect x="25" y="10" width="56" height="45" rx="9" transform="rotate(9 25 10)" fill="#b9fa68"/>
+          <path d="M43 25L60 39L39 47Z" fill="#1a2312"/>
+        </svg>
+        <strong>İlk klibini buraya bırak</strong>
+        <span>Video ve fotoğraflar cihazında kalır.</span>
+        <button class="primary" id="qPick">＋ Medya seç</button>
+      </div>
       <canvas id="cv" width="1080" height="1920"></canvas>
       <div id="countdown"></div><div id="recDot">● KAYIT</div>
       <div id="empty">Video yükle, zaman çizelgesine eklensin.<br>Sonra yazı, filtre ve ses ekle.</div>
@@ -1937,6 +2043,7 @@ function refresh(){
   $('safeZone').disabled = S.fmt !== '9:16'; if (S.fmt !== '9:16' && S.safe){ S.safe = ''; $('safeZone').value = ''; }
   $('tlInfo').textContent = `${S.clips.length} klip · ${S.texts.length} yazı`;
   $('btnExport').disabled = !S.clips.length;
+  syncQuick();
   // klip listesi
   const off = offsets();
   $('clipList').innerHTML = '';
@@ -3206,6 +3313,89 @@ async function restoreProject(){
   $('saveState').textContent = 'Kaydedildi';
   toast('Önceki çalışman geri yüklendi');
 }
+
+// Hızlı ve gelişmiş modlar aynı proje ve medya listesini kullanır.
+const quickStyles = {
+  game:    ['Oyun', 'Canlı · Zoom vuruşu', 'vivid', 'punch', .3, .12],
+  vlog:    ['Vlog', 'Sıcak · Yumuşak', 'warm', 'dissolve', .5, .05],
+  film:    ['Sinema', 'Film · Kararma', 'cine', 'fade', .8, .22],
+  product: ['Ürün', 'Soğuk · Kaydırma', 'cool', 'slide', .4, 0],
+  talk:    ['Anlatım', 'Doğal · Düz kesme', 'none', 'none', .2, 0],
+  retro:   ['Nostalji', 'Vintage · Işık sızması', 'vintage', 'leak', .7, .18]
+};
+function setQuickMode(quick){
+  if (S.exporting || recording) return toast('Önce kaydı bitir');
+  $('app').classList.toggle('quick', quick);
+  $('quickMode').setAttribute('aria-pressed', String(quick));
+  $('advancedMode').setAttribute('aria-pressed', String(!quick));
+  if (quick) $('qList').append($('clipList'));
+  else $('fileVideo').after($('clipList'));
+  refresh();
+  requestAnimationFrame(drawTimeline);
+}
+$('quickMode').onclick = () => setQuickMode(true);
+$('advancedMode').onclick = () => setQuickMode(false);
+$('qAdd').onclick = $('qPick').onclick = () => $('fileVideo').click();
+function quickChange(change){
+  if (!ready || applying || S.exporting || recording) return toast('İşlem tamamlanana kadar bekle');
+  stop(); captureNow();
+  change();
+  syncControls(); refresh(); seek(S.t);
+  captureNow(); updUndo();
+}
+$('qFormats').onclick = e => {
+  const b = e.target.closest('button');
+  if (b) quickChange(() => { S.fmt = b.dataset.ratio; });
+};
+for (const [key,[name,desc,filter,trans,dur,vig]] of Object.entries(quickStyles)){
+  const b = document.createElement('button');
+  b.dataset.theme = key;
+  b.innerHTML = '<b>'+name+'</b><small>'+desc+'</small>';
+  b.onclick = () => quickChange(() => {
+    const look = {filter, filterAmt:1, vig};
+    Object.assign(S, look, {transType:trans, transDur:dur});
+    for (const c of S.clips){
+      c.trans = 'auto';
+      if (c.look) Object.assign(c.look, look);
+    }
+    toast(name + ' uygulandı' + (S.clips.length === 1 ? ' · Geçiş için ikinci klibi ekle' : ''));
+  });
+  $('qStyles').append(b);
+}
+const quickTitle = () => S.texts.find(x => x.quickTitle);
+let previousTitle = '';
+function syncQuick(){
+  $('welcome').hidden = S.clips.length > 0;
+  $('qStats').textContent = $('info').textContent;
+  for (const b of $('qFormats').children)
+    b.setAttribute('aria-pressed', String(S.fmt === b.dataset.ratio));
+  for (const b of $('qStyles').children){
+    const [,,filter,trans,dur,vig] = quickStyles[b.dataset.theme];
+    const matches = L => L.filter === filter && L.filterAmt === 1 && L.vig === vig;
+    b.disabled = !S.clips.length;
+    b.setAttribute('aria-pressed',String(!b.disabled && matches(S) && S.transType === trans &&
+      S.transDur === dur && S.clips.every(c => (!c.look || matches(c.look)) && (!c.trans || c.trans === 'auto'))));
+  }
+  const title = quickTitle(), value = title?.text || '';
+  if (value !== previousTitle) $('qTitle').value = previousTitle = value;
+  $('qApply').textContent = title ? 'Güncelle' : 'Ekle';
+  $('qApply').disabled = !S.clips.length;
+  $('qRemove').hidden = !title;
+}
+$('qApply').onclick = () => {
+  const text = $('qTitle').value.trim();
+  if (!text) return $('qTitle').focus();
+  quickChange(() => {
+    const title = quickTitle();
+    const patch = {text, start:0, end:Math.min(total(),3)};
+    if (title) Object.assign(title, patch);
+    else addText({...patch, quickTitle:true, font:'Montserrat', size:78, y:.28, strokeW:5, animOut:'fade'});
+    S.t = 0;
+  });
+};
+$('qTitle').onkeydown = e => { if (e.key === 'Enter') $('qApply').click(); };
+$('qRemove').onclick = () => quickChange(() => deleteText(quickTitle()));
+$('qList').append($('clipList'));
 
 window.__kurgu = S; // test için
 refresh(); requestAnimationFrame(tick);
