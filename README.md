@@ -16,7 +16,7 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 - Windows: `baslat.bat` dosyasına çift tıkla.
 - Gereken tek şey Python 3.9+ (macOS ve çoğu Linux'ta hazır gelir).
 
-### Linkten indirme (isteğe bağlı)
+### MP4/MP3 indirme (isteğe bağlı)
 
 YouTube ve Instagram linkinden MP4/MP3 indirmek için [yt-dlp](https://github.com/yt-dlp/yt-dlp) ve [FFmpeg](https://ffmpeg.org) gerekir. İkisi de ücretsizdir:
 
@@ -29,7 +29,7 @@ YouTube ve Instagram linkinden MP4/MP3 indirmek için [yt-dlp](https://github.co
 
 ## Özellikler
 
-- **Linkten indir:** YouTube ve Instagram linkinden MP4 (1080p/720p/480p) ya da MP3; bilgisayara kaydet veya doğrudan kurguya ekle
+- **MP4/MP3 indirme:** YouTube ve Instagram linkinden MP4 (1080p/720p/480p) ya da MP3; bilgisayara kaydet veya doğrudan kurguya ekle
 - **Video:** birden çok videoyu ekleyip birleştirme, zaman çizelgesinde sürükleyerek sıralama, kenardan sürükleyerek kesme, bölme, klip başına ses
 - **Fotoğraf:** fotoğrafı klip olarak ekleme (süre ayarı, yavaş yakınlaşma) ya da videonun üstüne görsel katmanı (logo, çıkartma; boyut, saydamlık, köşe, gölge, giriş/çıkış animasyonu)
 - **Fotoğraflardan video:** 6 hazır stil, toplu süre (15/30/60 sn, seslendirmeye ya da müziğin ritmine), karışık kamera hareketi, çerçeve (beyaz, polaroid, yuvarlak), sıralama (ad, tarih, ters, karışık), fotoğraf başına yazı, başta/sonda karartma

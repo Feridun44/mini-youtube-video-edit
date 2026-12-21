@@ -205,6 +205,12 @@ class Istek(SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def end_headers(self):
+        # Güncellemeden sonra tarayıcı eski sayfayı göstermesin
+        if not self.path.startswith('/api/'):
+            self.send_header('Cache-Control', 'no-cache')
+        super().end_headers()
+
     def json(self, veri, kod=200):
         g = json.dumps(veri, ensure_ascii=False).encode('utf-8')
         self.send_response(kod)

@@ -98,6 +98,7 @@ class ApiTesti(unittest.TestCase):
 
     def test_site_ve_durum(self):
         self.assertIn(b'Kurgu', self.istek('/index.html')[2])
+        self.assertEqual(self.istek('/index.html')[1]['Cache-Control'], 'no-cache')
         self.assertEqual(json.loads(self.istek('/api/durum')[2])['eksik'], [])
 
     def test_eksik_arac(self):
