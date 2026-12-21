@@ -1,6 +1,6 @@
 # Mini YouTube Video Edit
 
-Tarayıcıda çalışan, kurulum gerektirmeyen basit video düzenleyici. Tek dosya (`index.html`), sunucuya hiçbir şey yüklemez; videon bilgisayarından çıkmaz.
+Tarayıcıda çalışan, kurulum gerektirmeyen basit video düzenleyici. Editör tek dosyadır (`index.html`); `sunucu.py` siteyi yalnızca kendi bilgisayarında açar. Videon bilgisayarından çıkmaz.
 
 ## Hızlı başlat
 
@@ -14,12 +14,22 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 
 - macOS: `baslat.command` dosyasına çift tıklaman da yeter.
 - Windows: `baslat.bat` dosyasına çift tıkla.
-- Gereken tek şey Python 3 (macOS ve çoğu Linux'ta hazır gelir).
+- Gereken tek şey Python 3.9+ (macOS ve çoğu Linux'ta hazır gelir).
+
+### Linkten indirme (isteğe bağlı)
+
+YouTube ve Instagram linkinden MP4/MP3 indirmek için [yt-dlp](https://github.com/yt-dlp/yt-dlp) ve [FFmpeg](https://ffmpeg.org) gerekir. İkisi de ücretsizdir:
+
+- macOS: `brew install yt-dlp ffmpeg`
+- Windows: `winget install yt-dlp.yt-dlp Gyan.FFmpeg`
+
+İndirme çalışmazsa önce yt-dlp'yi güncelle (`brew upgrade yt-dlp` / `winget upgrade yt-dlp.yt-dlp`).
 
 > Mikrofonla kayıt için siteyi `localhost` üzerinden açman gerekir; `index.html`'i doğrudan dosya olarak açarsan tarayıcı mikrofona izin vermez.
 
 ## Özellikler
 
+- **Linkten indir:** YouTube ve Instagram linkinden MP4 (1080p/720p/480p) ya da MP3; bilgisayara kaydet veya doğrudan kurguya ekle
 - **Video:** birden çok videoyu ekleyip birleştirme, zaman çizelgesinde sürükleyerek sıralama, kenardan sürükleyerek kesme, bölme, klip başına ses
 - **Fotoğraf:** fotoğrafı klip olarak ekleme (süre ayarı, yavaş yakınlaşma) ya da videonun üstüne görsel katmanı (logo, çıkartma; boyut, saydamlık, köşe, gölge, giriş/çıkış animasyonu)
 - **Fotoğraflardan video:** 6 hazır stil, toplu süre (15/30/60 sn, seslendirmeye ya da müziğin ritmine), karışık kamera hareketi, çerçeve (beyaz, polaroid, yuvarlak), sıralama (ad, tarih, ters, karışık), fotoğraf başına yazı, başta/sonda karartma
@@ -51,12 +61,14 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 
 ## Notlar
 
+- Linkten indirme tek videoyu indirir; oynatma listesi, canlı yayın, gizli ve giriş isteyen içerikler desteklenmez. Yalnızca kendi içeriğini ya da izin aldığın içeriği indir; platform kuralları ve telif hakkı senin sorumluluğundadır.
+- Sunucu testleri: `python3 -m unittest discover -s testler`
 - Dışa aktarma gerçek zamanlıdır: 30 sn'lik video yaklaşık 30 sn sürer, sekmeyi açık tut.
 - Arayüz fontu Plus Jakarta Sans (SIL Open Font License), Google Fonts'tan yüklenir.
 - Fontlar: Anton, Bebas Neue, Montserrat, Poppins Google Fonts'tan yüklenir (SIL Open Font License). Impact, Arial ve Georgia sistem fontlarıdır, bilgisayarında yoksa yedek font kullanılır.
 - Otomatik altyazı için [Transformers.js](https://github.com/huggingface/transformers.js) (Apache-2.0) ve Whisper modeli (MIT) ilk kullanımda indirilir: "Hızlı" base (~80 MB) veya "Daha doğru" small (~250 MB). Sonra tarayıcı önbelleğinde kalır. Altyazı SRT ya da düz metin (TXT) olarak indirilebilir.
 - MP4 dönüştürme için [Mediabunny](https://mediabunny.dev) (MPL-2.0) dışa aktarma sırasında CDN'den yüklenir; bunun için internet gerekir. İnternet yoksa ham kayıt indirilir.
-- Bu proje YouTube veya Google ile bağlantılı değildir.
+- Bu proje YouTube, Google veya Instagram ile bağlantılı değildir.
 
 ## Lisans
 
