@@ -49,6 +49,25 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 - **Otomatik kayıt:** videolar, yazılar, ses ve ayarlar tarayıcıda (IndexedDB) saklanır; sayfa yenilense de kaldığın yerden devam edersin. "Sıfırla" hepsini siler.
 - **Geri al / yinele:** Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z ya da üst çubuktaki ↶ ↷
 
+## Ajan skill'i: Reels
+
+`skills/reels/` klasörü, Claude Code, Codex gibi kod ajanlarının kullanabileceği bir skill içerir. Ajana "bu videoyu Reels yap" dediğinde, videoyu 1080×1920 boyutunda, Instagram'a hazır bir MP4'e çevirir. Tamamen yerelde çalışır.
+
+- Boşluğu doldurma: bulanık arka plan, kırpma ya da düz renk
+- Üste başlık yazısı
+- Sessiz yerleri kesme
+- Otomatik altyazı (faster-whisper ile, varsayılan Türkçe)
+
+Kurulum: `skills/reels` klasörünü `~/.claude/skills/` altına kopyala. Gereksinimler ffmpeg ve Python 3; altyazı için ayrıca `pip install faster-whisper`.
+
+Doğrudan komut satırından da çalışır:
+
+```bash
+python3 skills/reels/reels.py video.mp4 --cut-silence --subtitles --text "Başlık"
+```
+
+Testler: `python3 -m unittest discover -s skills/reels/tests -v`
+
 ## Notlar
 
 - Dışa aktarma gerçek zamanlıdır: 30 sn'lik video yaklaşık 30 sn sürer, sekmeyi açık tut.
