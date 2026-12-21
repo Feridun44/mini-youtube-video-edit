@@ -251,7 +251,12 @@ label.chk input{width:16px;flex:0 0 auto}
 .qHead:first-child{margin:0}
 #qList{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:16px;max-height:148px;overflow:auto}
 #qList .list:empty:after{content:"Video veya fotoğraf ekleyerek başla.";color:var(--muted);font-size:12px}
-#qAdd{color:var(--acc);min-height:30px}
+#qAdd,#qLink{color:var(--acc);min-height:30px}
+#qLink{margin-left:auto;margin-right:6px}
+#dlBox{margin:auto;width:min(460px,calc(100vw - 24px));background:var(--panel);color:var(--text);border:1px solid var(--line2);border-radius:14px;padding:18px}
+#dlBox::backdrop{background:#0008}
+#dlBox progress{width:100%;height:8px;accent-color:var(--acc)}
+#dlHelp code{display:block;user-select:all;background:var(--panel2);border:1px solid var(--line);border-radius:var(--rs);padding:8px;margin-top:6px}
 #qFormats,#qStyles{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px}
 #qFormats button,#qStyles button{flex-direction:column;min-width:0;font-size:11px;padding:10px 2px;gap:4px;border-radius:10px}
 #quick button[aria-pressed=true]{border-color:var(--acc);background:var(--accSoft);color:var(--acc)}
@@ -311,9 +316,23 @@ label.chk input{width:16px;flex:0 0 auto}
   <button id="btnExport" class="primary" disabled>⤓ Dışa aktar</button>
 </header>
 
+<dialog id="dlBox" aria-labelledby="dlTitle">
+  <div class="row"><h3 id="dlTitle" style="margin:0">Linkten indir</h3><button id="dlClose" class="ghost auto" aria-label="Kapat">×</button></div>
+  <label for="dlUrl">YouTube veya Instagram linki</label>
+  <input type="text" id="dlUrl" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…">
+  <div class="row">
+    <div><label for="dlType">Biçim</label><select id="dlType"><option value="mp4">MP4 video</option><option value="mp3">MP3 ses</option></select></div>
+    <div id="dlQBox"><label for="dlQ">En yüksek kalite</label><select id="dlQ"><option>1080</option><option>720</option><option>480</option></select></div>
+  </div>
+  <div class="row" style="margin-top:12px"><button id="dlSave">İndir</button><button id="dlAdd" class="primary">Kurguya ekle</button></div>
+  <div class="row" id="dlProg" style="margin-top:12px" hidden><progress id="dlBar" max="100" value="0" aria-label="İndirme ilerlemesi"></progress><button id="dlCancel" class="auto">İptal</button></div>
+  <p class="hint" id="dlMsg" role="status"></p>
+  <div class="hint" id="dlHelp" hidden></div>
+  <p class="hint">Yalnızca kendi içeriğini ya da izinli içeriği indir. MP3, kurguya arka plan müziği olarak eklenir.</p>
+</dialog>
 <main>
   <aside id="quick" class="panel" aria-label="Hızlı Edit">
-    <div class="qHead"><h3>Medya</h3><button id="qAdd">＋ Ekle</button></div>
+    <div class="qHead"><h3>Medya</h3><button id="qLink">Linkten</button><button id="qAdd">＋ Ekle</button></div>
     <div id="qList"></div>
     <h3>Yayın formatı</h3>
     <div id="qFormats">
@@ -342,6 +361,7 @@ label.chk input{width:16px;flex:0 0 auto}
     <div class="pane active" id="pMedia">
       <h3>Video yükle</h3>
       <div id="drop">Video ve fotoğrafları buraya sürükle ya da <b>tıkla ve seç</b><br><small>Birden fazla dosya ekleyebilirsin; sırayla birleşir.</small></div>
+      <button id="mLink" style="width:100%;margin-top:8px">Linkten indir (YouTube, Instagram)</button>
       <input type="file" id="fileVideo" accept="video/*,image/*" multiple hidden>
       <div class="list" id="clipList"></div>
       <div id="photoBox" style="margin-top:14px">
@@ -3159,6 +3179,77 @@ $('btnReset').onclick = () => {
   store.clear(); hist.length = 0; hIdx = -1; lastSaved = '';
   $('btnReset').textContent = 'Sıfırla'; resetArm = 0; refresh(); toast('Proje sıfırlandı');
 };
+
+// ---------- linkten indir (sunucu.py gerekir) ----------
+const DL = {id: null, key: '', busy: false};
+async function dlApi(yol, veri){
+  let r;
+  try { r = await fetch('/api/' + yol, veri ? {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(veri)} : {cache:'no-store'}); }
+  catch(e){ throw new Error('Yerel sunucuya ulaşılamadı. Siteyi baslat dosyasıyla yeniden aç.'); }
+  const j = await r.json().catch(() => null);
+  if (!j) throw new Error('İndirme için siteyi baslat dosyasıyla aç.');
+  if (!r.ok) throw Object.assign(new Error(j.hata || 'İndirilemedi.'), {kod: r.status});
+  return j;
+}
+function dlUi(msg){
+  if (msg != null) $('dlMsg').textContent = msg;
+  for (const id of ['dlUrl','dlType','dlQ','dlSave','dlAdd']) $(id).disabled = DL.busy;
+  $('dlProg').hidden = !DL.busy; $('dlQBox').hidden = $('dlType').value === 'mp3';
+}
+async function dlOpen(){
+  $('dlBox').showModal(); $('dlUrl').focus(); dlUi();
+  if (DL.busy) return;
+  $('dlHelp').hidden = true;
+  try {
+    const d = await dlApi('durum'); if (!d.eksik.length) return;
+    const kur = {darwin:'brew install ', win32:'winget install '}[d.sistem];
+    const ad = d.sistem === 'win32' ? {'yt-dlp':'yt-dlp.yt-dlp', ffmpeg:'Gyan.FFmpeg'} : {};
+    $('dlHelp').textContent = `Eksik program: ${d.eksik.join(', ')}. ${kur ? 'Kurmak için terminalde çalıştır, sonra siteyi yeniden başlat:' : 'Kurup siteyi yeniden başlat.'}`;
+    if (kur){ const c = document.createElement('code'); c.textContent = kur + d.eksik.map(x => ad[x] || x).join(' '); $('dlHelp').append(c); }
+    $('dlHelp').hidden = false;
+  } catch(e){ dlUi(e.message); }
+}
+async function dlRun(ekle){
+  if (DL.busy) return;
+  const url = $('dlUrl').value.trim(), tur = $('dlType').value, kalite = +$('dlQ').value;
+  if (!url){ dlUi('Önce bir link yapıştır.'); $('dlUrl').focus(); return; }
+  const key = [url, tur, tur === 'mp4' ? kalite : ''].join('|');
+  DL.busy = true; $('dlBar').value = 0; dlUi('Hazırlanıyor…');
+  try {
+    let d = null;
+    if (DL.id && DL.key === key) d = await dlApi('indir/' + DL.id).catch(() => null); // aynı dosyayı ikinci kez indirme
+    if (!d || d.durum !== 'bitti'){
+      DL.id = null; DL.id = (await dlApi('indir', {url, tur, kalite})).id; DL.key = key;
+      for (;;){
+        d = await dlApi('indir/' + DL.id);
+        if (d.durum !== 'iniyor' && d.durum !== 'isleniyor') break;
+        $('dlBar').value = d.yuzde;
+        dlUi(d.durum === 'isleniyor' ? 'Dosya hazırlanıyor…' : d.yuzde ? `İndiriliyor… %${d.yuzde}` : 'Hazırlanıyor…');
+        await new Promise(r => setTimeout(r, 500));
+      }
+    }
+    if (d.durum === 'iptal') return dlUi('İptal edildi.');
+    if (d.durum !== 'bitti') throw new Error(d.hata || 'İndirilemedi.');
+    const src = `/api/indir/${DL.id}/dosya`;
+    if (!ekle){
+      const a = document.createElement('a'); a.href = src; a.download = d.ad; document.body.append(a); a.click(); a.remove();
+      return dlUi('Bilgisayarına kaydediliyor: ' + d.ad);
+    }
+    dlUi('Kurguya ekleniyor…');
+    const r = await fetch(src); if (!r.ok) throw new Error('Dosya alınamadı, yeniden dene.');
+    const f = new File([await r.blob()], d.ad, {type: tur === 'mp3' ? 'audio/mpeg' : 'video/mp4'});
+    if (tur === 'mp3') await setMusic(f, f.name); else await addVideoFiles([f]);
+    dlUi(''); $('dlBox').close();
+  } catch(e){ dlUi(e.message); }
+  finally { DL.busy = false; dlUi(); }
+}
+$('qLink').onclick = $('mLink').onclick = dlOpen;
+$('dlClose').onclick = () => $('dlBox').close();
+$('dlType').onchange = () => dlUi();
+$('dlSave').onclick = () => dlRun(false);
+$('dlAdd').onclick = () => dlRun(true);
+$('dlCancel').onclick = () => { if (DL.id) dlApi(`indir/${DL.id}/iptal`, {}).catch(e => dlUi(e.message)); };
+$('dlBox').addEventListener('keydown', e => e.stopPropagation()); // pencere açıkken kurgu kısayolları çalışmasın
 
 // ---------- klavye ----------
 document.addEventListener('keydown', e => {
