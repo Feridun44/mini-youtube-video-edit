@@ -16,7 +16,7 @@ DONANIM_Q = {'kucuk': 45, 'standart': 60, 'yuksek': 70, 'ultra': 80, 'azami': 88
 SES_KOPYA = {'mp4': {'aac', 'mp3', 'ac3', 'eac3', 'alac'}, 'mov': {'aac', 'mp3', 'ac3', 'eac3', 'alac'}, 'webm': {'opus', 'vorbis'},
              'mkv': {'aac', 'mp3', 'ac3', 'eac3', 'alac', 'opus', 'vorbis', 'flac'}}
 ORANLAR = {'16:9': (16, 9), '9:16': (9, 16), '1:1': (1, 1), '4:5': (4, 5), '21:9': (21, 9)}
-MIME = {'mp4': 'video/mp4', 'mov': 'video/quicktime', 'webm': 'video/webm', 'mkv': 'video/x-matroska'}
+MIME = {'mp4': 'video/mp4', 'mov': 'video/quicktime', 'webm': 'video/webm', 'mkv': 'video/x-matroska', 'mp3': 'audio/mpeg'}
 
 
 @functools.lru_cache(maxsize=1)

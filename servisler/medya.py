@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .surec import Hata, arac
 
-AZAMI_SURE = 30 * 60
+AZAMI_SURE = 3 * 3600
 BICIMLER = 'mov,matroska,webm,avi,mpegts,flv'
 OMUR = 30 * 60
 
@@ -28,6 +28,11 @@ def _degisken(v):
         return bool(a and r and abs(a - r) / r > Fraction(1, 50))
     except (ValueError, ZeroDivisionError):
         return False
+
+
+def sure_kontrol(sure):
+    if sure and sure > AZAMI_SURE + 1:      # tam 3 saatlik videoda son kare sınırı biraz aşabilir
+        raise Hata('En fazla %d saatlik video işlenebilir.' % (AZAMI_SURE // 3600), 'sure')
 
 
 def _calistir(komut, sure=120):
@@ -75,8 +80,7 @@ def video_bilgisi(yol):
     sure = float(v.get('duration') or bicim.get('duration') or 0)
     if sure <= 0:
         raise Hata('Videonun süresi okunamadı.')
-    if sure > AZAMI_SURE:
-        raise Hata('En fazla %d dakikalık video işlenebilir.' % (AZAMI_SURE // 60))
+    sure_kontrol(sure)
     w, h = v['width'], v['height']
     try:
         sar = Fraction(v.get('sample_aspect_ratio', '1:1').replace(':', '/'))
