@@ -16,9 +16,9 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 - Windows: `baslat.bat` dosyasına çift tıkla.
 - Gereken tek şey Python 3.9+ (macOS ve çoğu Linux'ta hazır gelir).
 
-### MP4/MP3 indirme (isteğe bağlı)
+### Linkten Video ve MP4/MP3 indirme (isteğe bağlı)
 
-YouTube ve Instagram linkinden MP4/MP3 indirmek için [yt-dlp](https://github.com/yt-dlp/yt-dlp) ve [FFmpeg](https://ffmpeg.org) gerekir. İkisi de ücretsizdir:
+Linkten Video bölümü için FFmpeg, YouTube ve Instagram bağlantıları için ayrıca yt-dlp gerekir [yt-dlp](https://github.com/yt-dlp/yt-dlp) ve [FFmpeg](https://ffmpeg.org). İkisi de ücretsizdir:
 
 - macOS: `brew install yt-dlp ffmpeg`
 - Windows: `winget install yt-dlp.yt-dlp Gyan.FFmpeg`
@@ -27,7 +27,7 @@ YouTube ve Instagram linkinden MP4/MP3 indirmek için [yt-dlp](https://github.co
 
 > Mikrofonla kayıt için siteyi `localhost` üzerinden açman gerekir; `index.html`'i doğrudan dosya olarak açarsan tarayıcı mikrofona izin vermez.
 
-### AI Kalite Artırıcı (isteğe bağlı)
+### AI kalite artırma (isteğe bağlı)
 
 Düşük çözünürlüklü videoyu kendi bilgisayarında netleştirir. FFmpeg (yukarıda) ve ücretsiz [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) gerekir:
 
@@ -39,7 +39,12 @@ Apple M2'de 1080p çıktı için ölçülen hız: 480p kaynakta Hızlı model sa
 
 ## Özellikler
 
-- **AI Kalite Artırıcı:** video analizi ve ayar önerisi, 1x-4x AI büyütme, 4K'ya kadar çıktı, 9 hazır mod, 10 ayrı filtre, gerçek önizleme, önce/sonra çizgisi, iptal; orijinal ses korunur
+- **Linkten Video** (üst menü; "AI Kalite Artırıcı" düğmesi de buraya açılır). Beş sekme aynı medya kütüphanesini kullanır:
+  - **Linkten Aktar:** bağlantı analizi, kaynakta gerçekten bulunan kaliteler, gerçek ilerleme, kopunca kaldığı yerden devam, teknik bilgi kartı
+  - **Kalite Artır:** ölçüme göre "Tek Tuşla Maksimum Kalite", 1x-4x AI büyütme (en fazla 4K), 11 profil, 11 filtre, 3 performans modu, gerçek önizleme, kaydırıcılı ve yan yana karşılaştırma
+  - **Kes ve Dönüştür:** kare hassasiyetinde çok bölümlü kesim, hız, döndürme, kırpma, en-boy oranı, bulanık ya da renkli arka plan, siyah bant; MP4, MOV, WebM, MKV ve H.264, H.265, VP9, AV1; yeniden kodlamadan biçim değiştirme
+  - **Toplu İşlem:** çok bağlantı ve dosya, video başına profil, sıralı kuyruk, sıra değiştirme, iptal, tekrar deneme
+  - **İşlem Geçmişi:** sonuçlar ve geçici dosya temizliği
 - **MP4/MP3 indirme:** YouTube ve Instagram linkinden MP4 (1080p/720p/480p) ya da MP3; bilgisayara kaydet veya doğrudan kurguya ekle
 - **Video:** birden çok videoyu ekleyip birleştirme, zaman çizelgesinde sürükleyerek sıralama, kenardan sürükleyerek kesme, bölme, klip başına ses
 - **Fotoğraf:** fotoğrafı klip olarak ekleme (süre ayarı, yavaş yakınlaşma) ya da videonun üstüne görsel katmanı (logo, çıkartma; boyut, saydamlık, köşe, gölge, giriş/çıkış animasyonu)
@@ -70,11 +75,26 @@ Apple M2'de 1080p çıktı için ölçülen hız: 480p kaynakta Hızlı model sa
 - **Otomatik kayıt:** videolar, yazılar, ses ve ayarlar tarayıcıda (IndexedDB) saklanır; sayfa yenilense de kaldığın yerden devam edersin. "Sıfırla" hepsini siler.
 - **Geri al / yinele:** Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z ya da üst çubuktaki ↶ ↷
 
+## Linkten Video: destek ve sınırlar
+
+| Kaynak | Durum |
+| --- | --- |
+| Doğrudan https MP4, MOV, WebM, MKV | Aktarılır |
+| YouTube, Shorts, Instagram, Reels | yt-dlp ile aktarılır; giriş isteyen, gizli, canlı ve DRM'li içerik desteklenmez |
+| Dropbox, Google Drive | Herkese açık tek dosya aktarılır; Drive büyük dosyalarda uyarı sayfası gösterirse aktarılamaz |
+| TikTok, Facebook, X, Vimeo, Reddit, Twitch, OneDrive | Yalnızca tanınır; resmi indirme yolu gösterilir |
+
+- **Olmayanlar:** AI FPS artırma, yüz iyileştirme, ayrı bulanıklık giderme, akıllı kırpma, 8K AI çıktı, HDR koruma. FPS yalnızca düşürülebilir.
+- **Dosyalar:** her video ve sonuç sayfayı açan tarayıcı oturumuna aittir. Geçici dosyalar sayfa kapandıktan 30 dakika sonra, indirilmemiş sonuçlar 24 saat sonra, sunucu kapanınca hemen silinir. Asıl dosyana dokunulmaz.
+- **Güvenlik:** sunucu yalnızca bu bilgisayarı dinler ve başka sitelerden gelen istekleri reddeder. Doğrudan bağlantılarda yalnızca https açılır; yerel ağ adresleri her yönlendirmede engellenir. FFmpeg girdileri ağa ya da başka dosyaya erişemez.
+- **Web'de yayınlama:** işlem motoru Python ve FFmpeg ister; GitHub Pages gibi statik sitelerde Linkten Video çalışmaz. Kod yerel kullanım içindir: internete açmadan önce kullanıcı girişi, kullanıcı başına kota ve süreç yalıtımı eklenmelidir.
+- **Kod yapısı:** `servisler/` işlem motoru (kaynaklar, medya, kalite, disaaktar, isler), `arayuz/` sekmeler, `sunucu.py` HTTP katmanı.
+
 ## Notlar
 
 - AI, kaybolan ayrıntıyı tahmin eder; çok düşük kaliteli videoda küçük yüz ve yazılar bozulabilir. 4 katın üstü klasik büyütmeyle tamamlanır. HDR video SDR'ye çevrilir. AI en fazla Full HD kaynak, 30 dakika ve 4 GB kabul eder.
 - Linkten indirme tek videoyu indirir; oynatma listesi, canlı yayın, gizli ve giriş isteyen içerikler desteklenmez. Yalnızca kendi içeriğini ya da izin aldığın içeriği indir; platform kuralları ve telif hakkı senin sorumluluğundadır.
-- Sunucu testleri: `python3 -m unittest discover -s testler`
+- Testler: `sh testler/hepsi.sh` (Windows: `python -m unittest discover -s testler`)
 - Dışa aktarma gerçek zamanlıdır: 30 sn'lik video yaklaşık 30 sn sürer, sekmeyi açık tut.
 - Arayüz fontu Plus Jakarta Sans (SIL Open Font License), Google Fonts'tan yüklenir.
 - Fontlar: Anton, Bebas Neue, Montserrat, Poppins Google Fonts'tan yüklenir (SIL Open Font License). Impact, Arial ve Georgia sistem fontlarıdır, bilgisayarında yoksa yedek font kullanılır.
