@@ -118,12 +118,14 @@ class Is:
         return s.replace(str(self.klasor), '').replace(str(Path.home()), '~')[:200]
 
     def ffmpeg(self, komut, gunluk):
-        """FFmpeg çalıştırır, gerçek kare sayısını -progress çıktısından okur."""
+        """FFmpeg çalıştırır, gerçek kare sayısını -progress çıktısından okur. Yalnız ses işinde sayaç saniyedir."""
         p = self.ac([arac('ffmpeg'), '-v', 'error', '-y', '-nostdin', '-progress', 'pipe:1'] + komut, gunluk,
                     stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
         for s in p.stdout:
             if s.startswith(b'frame='):
                 self.kare = int(s[6:].strip() or 0)
+            elif self.TUR == 'mp3' and s.startswith(b'out_time_us=') and s[12:].strip().isdigit():
+                self.kare = int(s[12:]) // 1000000
         if p.wait():
             raise Hata('Video işlenemedi: ' + self.son_satir(gunluk), 'islem')
 

@@ -1,5 +1,5 @@
 // 1. sekme: bağlantı analizi, kaynak kalitesi seçimi, medya bilgi kartı
-import {$, K, S, api, bitsin, boyut, dene, dinle, dosyaYukle, editordeAc, el, isBaslat, isSatiri, kaydet, medyaUrl, mesaj, oranAdi, sec, secili, sekmeAc, sure} from './ortak.js';
+import {$, K, S, api, bitsin, boyut, dene, dinle, dosyaYukle, editordeAc, el, isBaslat, isSatiri, kaydet, medyaUrl, mesaj, mp3Indir, oranAdi, sec, secili, sekmeAc, sure} from './ortak.js';
 
 const kok = $('lvLink');
 kok.innerHTML = `
@@ -55,7 +55,7 @@ function sonucYaz(url, a){
     el('div', {}, el('h3', {textContent: a.baslik}), el('p', {className: 'hint', textContent: [a.platformAd, a.sure && sure(a.sure)].filter(Boolean).join(' · ')}),
       el('h3', {textContent: 'Kaynakta bulunan kaliteler'}), el('div', {className: 'lvSecler'}, a.secenekler.map(satir)),
       ai.length > 0 && [el('h3', {textContent: 'AI ile büyüt (orijinal değildir)'}), el('div', {className: 'lvEylem'}, ai.map(k => d(`${k}p AI`, async () => { const m = await aktar(url, secim()); sec(m.id); sekmeAc('kalite'); setTimeout(() => yayHedef(k)); })))],
-      el('div', {className: 'lvEylem', style: 'margin-top:14px'}, d('Aktar', () => aktar(url, secim()), 'primary'), d('İndir', async () => { const m = await aktar(url, secim()); kaydet(medyaUrl(m) + '?indir'); })))));
+      el('div', {className: 'lvEylem', style: 'margin-top:14px'}, d('Aktar', () => aktar(url, secim()), 'primary'), d('Videoyu indir', async () => { const m = await aktar(url, secim()); kaydet(medyaUrl(m) + '?indir'); }), d('MP3 indir', () => mp3Indir({url}))))));
 }
 const yayHedef = k => document.dispatchEvent(new CustomEvent('lv-hedef', {detail: k + 'p'}));
 
@@ -68,13 +68,13 @@ export function bilgiSatirlari(m){
 export const dl = l => l.flatMap(([k, v]) => [el('dt', {textContent: k}), el('dd', {textContent: v})]);
 
 function kart(){
-  const m = secili(); let v;
+  const m = secili(), b = m?.bilgi; let v;
   if (!m){ $('lvKart').replaceChildren(el('p', {className: 'lvBos hint', textContent: 'Henüz video yok. Bağlantı yapıştır, dosya yükle ya da videoyu buraya sürükle.'})); return; }
   const d = (ad, f, c = '') => el('button', {textContent: ad, className: c, onclick: dene(f)});
   $('lvKart').replaceChildren(el('div', {className: 'card lvMedya'},
     v = el('video', {src: medyaUrl(m), poster: `/api/media/${m.id}/kapak`, controls: true, preload: 'none', playsInline: true, onerror: () => { if (v.isConnected) mesaj('Tarayıcın bu biçimi oynatamıyor. İşleme ve dönüştürme etkilenmez.'); }}),
     el('div', {}, el('h3', {textContent: m.ad}), el('dl', {className: 'lvBilgi'}, dl(bilgiSatirlari(m))),
-      el('div', {className: 'lvEylem'}, d('Önizle', () => v.play()), d('İndir', () => kaydet(medyaUrl(m) + '?indir')), d('Editörde Aç', () => editordeAc(medyaUrl(m), /\.\w{2,4}$/.test(m.ad) ? m.ad : m.ad + '.mp4')),
+      el('div', {className: 'lvEylem'}, d('Önizle', () => v.play()), d('Videoyu indir', () => kaydet(medyaUrl(m) + '?indir')), b.ses && d('MP3 indir', () => mp3Indir({medya: m.id})), d('Editörde Aç', () => editordeAc(medyaUrl(m), /\.\w{2,4}$/.test(m.ad) ? m.ad : m.ad + '.mp4')),
         d('AI ile İyileştir', () => sekmeAc('kalite'), 'primary'), d('Kes', () => sekmeAc('kes')), d('Formata Dönüştür', () => { sekmeAc('kes'); $('kcKod').scrollIntoView({block: 'center'}); }),
         d('Shorts Oluştur', () => { sekmeAc('kes'); document.dispatchEvent(new Event('lv-shorts')); })))));
 }
@@ -98,5 +98,5 @@ dinle(ne => {
   }
   if (ne === 'secili') kart();
   if (ne === 'sekme') $('lvKlip').hidden = !K.secili();
-  if (ne === 'isler') $('lvAktarma').replaceChildren(...S.isler.filter(i => i.tur === 'aktar' && i.durum !== 'bitti').map(i => isSatiri(i)));
+  if (ne === 'isler') $('lvAktarma').replaceChildren(...S.isler.filter(i => ['aktar', 'mp3'].includes(i.tur) && i.durum !== 'bitti').map(i => isSatiri(i)));
 });

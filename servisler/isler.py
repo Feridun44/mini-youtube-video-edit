@@ -14,7 +14,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from . import disaaktar, kalite, kaynaklar, medya
-from .surec import Hata, Is, arac_yolu, disk_kontrol
+from .surec import Hata, Is, arac_yolu, disk_kontrol, govde
 
 OMUR = medya.OMUR
 SONUC_OMRU = 24 * 3600      # indirilmemiş sonuç
@@ -56,6 +56,7 @@ class Aktar(Is):
     def isle(self):
         a = kaynaklar.analiz(self.link)
         s = kaynaklar.secenek_bul(a, self.secenek_id)
+        medya.sure_kontrol(a.get('sure'))      # uzun video boşuna inmesin
         self.ad = a['baslik']
         anahtar = (self.sahip, a['url'], s['id'])
         m = medya.anahtarla(anahtar)
@@ -79,6 +80,53 @@ class Aktar(Is):
         kalan = round((self.toplam_bayt - self.inen) / self.bayt_hizi) if self.toplam_bayt and self.bayt_hizi and self.durum == 'aktariliyor' else None
         return {'platform': self.platform, 'inen': self.inen, 'toplamBayt': self.toplam_bayt, 'tahmini': self.tahmini, 'baytHizi': round(self.bayt_hizi),
                 'kalan': None if kalan is None else max(0, kalan), 'medya': self.medya['id'] if self.medya else None}
+
+
+class Mp3(Aktar):
+    """Bağlantıdan ya da kütüphanedeki videodan MP3. YouTube ve Instagram'da yalnız ses iner."""
+    TUR = 'mp3'
+
+    def __init__(self, sahip, link=None, kaynak=None):
+        self.kaynak = kaynak
+        if kaynak:
+            if not kaynak['bilgi']['ses']:
+                raise Hata('Bu videoda ses yok.', 'ses-yok')
+            self.link, self.sahip, self.medya, self.platform = None, sahip, None, 'yerel'
+            Is.__init__(self, kaynak['ad'])
+        else:
+            super().__init__(link, None, sahip)
+
+    def medyalar(self):
+        return [self.kaynak] if self.kaynak else []
+
+    def isle(self):
+        if self.kaynak:
+            yol, sure = self.kaynak['yol'], self.kaynak['bilgi']['sure']
+        else:
+            a = kaynaklar.analiz(self.link)
+            sure = a.get('sure')
+            medya.sure_kontrol(sure)
+            self.ad = a['baslik']
+            ytdlp = 'ham' in a
+            s = kaynaklar.YALNIZ_SES if ytdlp else kaynaklar.varsayilan(a)
+            self.toplam_bayt, self.tahmini = s.get('boyut'), s.get('tahmini', False)
+            self.asama('aktariliyor')
+            yol, _ = kaynaklar.adaptor(a['platform']).indir(self, a, s)
+        self.asama('disaaktariliyor')
+        self.toplam = max(1, round(sure)) if sure else None
+        self.cikti = self.klasor / 'sonuc.mp3'
+        try:
+            self.ffmpeg(medya._guvenli_giris(yol) + ['-map', '0:a:0', '-map_metadata', '-1', '-metadata', 'title=' + govde(self.ad),
+                                                     '-c:a', 'libmp3lame', '-q:a', '0', str(self.cikti)], 'mp3.log')
+        except Hata:
+            if 'matches no streams' in self.gunluk('mp3.log'):
+                raise Hata('Bu videoda ses yok.', 'ses-yok')
+            raise
+        if not self.kaynak:
+            Path(yol).unlink()
+
+    def ek(self):
+        return {**super().ek(), 'medya': self.kaynak['id'] if self.kaynak else None, 'dosyaAdi': govde(self.ad) + '.mp3'}
 
 
 # ---------- kuyruk ----------
@@ -306,6 +354,11 @@ def post(istek, yol, sahip):
         if s is not None and not isinstance(s, str):
             raise Hata('Geçersiz istek.')
         return istek.json(kuyruga(Aktar(v.get('url'), s, sahip), sahip).ozet())
+    if yol == '/api/media/mp3':
+        if v.get('medya') is not None:
+            return istek.json(kuyruga(Mp3(sahip, kaynak=medya_al(sahip, v['medya'])), sahip).ozet())
+        hiz_siniri(sahip)
+        return istek.json(kuyruga(Mp3(sahip, v.get('url')), sahip).ozet())
     if yol in ('/api/video/analyze', '/api/video/preview', '/api/video/enhance', '/api/video/trim', '/api/video/export'):
         m = medya_al(sahip, v.get('medya'))
         ne = yol.rsplit('/', 1)[1]

@@ -21,6 +21,8 @@ from .surec import Hata, arac, disk_kontrol
 AZAMI_BOYUT = 4 * 1024 ** 3
 AZAMI_INDIRME_SN = 2 * 3600
 UZANTILAR = ('.mp4', '.mov', '.webm', '.mkv', '.m4v')
+SES_UZANTILARI = ('.m4a', '.opus', '.ogg', '.mp3', '.aac')
+YALNIZ_SES = {'bicim': 'ba/b'}
 KALITELER = (144, 240, 360, 480, 720, 1080, 1440, 2160, 4320)
 YT_ALANLAR = {'youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be'}
 # Tek istemci sorgulanır, kullanılmayan akış listeleri atlanır: aynı kaliteler yaklaşık yarı sürede gelir.
@@ -282,7 +284,7 @@ class YtDlp(Adaptor):
         bilgi.write_text(a['ham'], encoding='utf-8')
         if self._indir(is_, hedef, secenek, ['--load-info-json', str(bilgi)]) and self._indir(is_, hedef, secenek, ['--', a['url']]):
             raise Hata(hata_cevir(is_.gunluk('indir.log')), 'indirme')
-        dosyalar = [d for d in hedef.iterdir() if d.suffix.lower() in UZANTILAR]
+        dosyalar = [d for d in hedef.iterdir() if d.suffix.lower() in UZANTILAR + SES_UZANTILARI]
         if not dosyalar:
             raise Hata('İndirilecek dosya çıkmadı. Video 4 GB sınırını aşıyor olabilir.', 'indirme')
         return max(dosyalar, key=lambda d: d.stat().st_size), a['baslik']

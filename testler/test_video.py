@@ -462,6 +462,41 @@ class LinkTesti(Ortam):
         isler._ISTEKLER.clear()
         self.assertEqual(self.aktar('https://ornek.com/sahte.mp4')['kod'], 'bozuk')
 
+    def mp3(self, **v):
+        d = self.son(self.json('media/mp3', v)['id'])
+        self.assertEqual(d['durum'], 'bitti', d['hata'])
+        y = self.g / 'ses.mp3'
+        y.write_bytes(self.istek('jobs/%s/download' % d['id'])[1])
+        r = json.loads(subprocess.run(['ffprobe', '-v', 'error', '-show_streams', '-of', 'json', str(y)], capture_output=True, check=True).stdout)['streams']
+        self.assertEqual([s['codec_name'] for s in r], ['mp3'])
+        self.assertAlmostEqual(float(r[0]['duration']), 1.6, delta=0.15)
+        return d
+
+    def test_mp3(self):
+        v = self.yukle(self.sesli)
+        self.assertEqual(self.mp3(medya=v['id'])['dosyaAdi'], 'Videö.mp3')
+        self.assertEqual(self.json('media/%s' % v['id'], metot='DELETE')['silinen'], 1)
+        self.mp3(url='https://ornek.com/ses.mp4')
+        sessiz = uret(self.g / 'sessiz.mp4', '-i', str(self.sesli), '-an', '-c', 'copy')
+        kod, g = self.istek('media/mp3', {'medya': self.yukle(sessiz)['id']})
+        self.assertEqual((kod, json.loads(g)['kod']), (400, 'ses-yok'))
+        for bozuk in ({}, {'medya': 'yok'}, {'medya': 5}):
+            self.assertNotIn(self.istek('media/mp3', bozuk)[0], (200, 500), bozuk)
+        self.assertEqual(self.son(self.json('media/mp3', {'url': 'https://127.0.0.1/a.mp4'})['id'])['kod'], 'yasak-adres')
+
+    def test_sure_siniri(self):
+        """3 saate kadar kabul edilir; daha uzunu bağlantıdan hiç indirilmez."""
+        for sn, kod in ((3 * 3600, 200), (3 * 3600 + 60, 400)):
+            y = uret(self.g / 'uzun.mp4', '-f', 'lavfi', '-i', 'color=s=32x32:r=1:d=%d' % sn, '-c:v', 'libx264', '-preset', 'ultrafast')
+            k, g = self.istek('media/upload', y.read_bytes(), 'application/octet-stream')
+            self.assertEqual(k, kod, g)
+        a = {'platform': 'youtube', 'platformAd': 'YouTube', 'baslik': 'x', 'url': 'u', 'ham': '{}', 'sure': 4 * 3600,
+             'secenekler': [{'id': '720', 'uyumlu': True, 'boyut': 1, 'tahmini': False}]}
+        with mock.patch.object(kaynaklar, 'analiz', lambda l: a), mock.patch.object(kaynaklar.YtDlp, 'indir', side_effect=AssertionError):
+            for yol in ('media/import', 'media/mp3'):
+                d = self.son(self.json(yol, {'url': 'https://youtu.be/abcdefghijk'})['id'])
+                self.assertEqual((d['durum'], d['kod']), ('hata', 'sure'), d)
+
     def test_yt_hizli_yol(self):
         """Hızlı sorgu yeterse tek sorgu yapılır, indirme aynı bilgiyi kullanır; yetmezse tam sorguya dönülür."""
         g = Path(tempfile.mkdtemp())

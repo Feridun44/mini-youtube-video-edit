@@ -65,7 +65,7 @@ export async function analizEt(m){
 export const canli = i => !['bitti', 'hata', 'iptal'].includes(i.durum);
 export const DURUM = {bekliyor: 'Bekliyor', analiz: 'Analiz ediliyor', aktariliyor: 'Aktarılıyor', iyilestiriliyor: 'İyileştiriliyor', disaaktariliyor: 'Dışa aktarılıyor',
   bitti: 'Tamamlandı', iptal: 'İptal edildi', hata: 'Hata oluştu'};
-export const TUR = {aktar: 'Aktarma', iyilestir: 'Kalite', onizleme: 'Önizleme', disaaktar: 'Dışa aktarma'};
+export const TUR = {aktar: 'Aktarma', iyilestir: 'Kalite', onizleme: 'Önizleme', disaaktar: 'Dışa aktarma', mp3: 'MP3'};
 let zaman = 0, soruluyor = false;
 export async function yokla(){
   clearTimeout(zaman);
@@ -91,18 +91,19 @@ export const isKomut = async (i, ne, veri = {}) => { await api(`jobs/${i.id}/${n
 export const isSil = async i => { await api('jobs/' + i.id, null, 'DELETE'); S.isler = S.isler.filter(x => x.id !== i.id); yay('isler'); };
 
 export function yuzde(i){
-  if (i.tur === 'aktar') return i.toplamBayt ? Math.min(99, 100 * i.inen / i.toplamBayt) : null;
+  if (i.tur === 'aktar' || i.durum === 'aktariliyor') return i.toplamBayt ? Math.min(99, 100 * i.inen / i.toplamBayt) : null;
   return i.toplam && i.kare ? Math.min(99, 100 * i.kare / i.toplam) : null;
 }
 export function ilerleme(i){
   const p = [DURUM[i.durum]], y = yuzde(i);
   if (i.durum === 'hata') return i.hata;
   if (i.durum === 'aktariliyor') p.push(boyut(i.inen) + (i.toplamBayt ? ` / ${i.tahmini ? '~' : ''}${boyut(i.toplamBayt)}` : ' (toplam boyut bilinmiyor)'), i.baytHizi && boyut(i.baytHizi) + '/sn');
-  else if (canli(i) && i.kare) p.push(`${i.kare} / ${i.toplam} kare`, `${i.hiz.toFixed(1)} kare/sn`);
+  else if (canli(i) && i.kare && i.tur !== 'mp3') p.push(`${i.kare} / ${i.toplam} kare`, `${i.hiz.toFixed(1)} kare/sn`);
   if (canli(i) && y != null) p.splice(1, 0, `${i.tahmini ? '~' : ''}%${Math.floor(y)}`);
   if (canli(i) && i.gecen) p.push(`geçen ${sure(i.gecen)}`);
   if (canli(i) && i.kalan != null) p.push(`kalan ~${sure(i.kalan)}`);
   if (i.durum === 'bitti' && i.w) p.push(`${i.w}×${i.h}`, `${i.fps} fps`, boyut(i.boyut), sure(i.gecen));
+  if (i.durum === 'bitti' && i.tur === 'mp3') p.push(boyut(i.boyut), sure(i.gecen));
   return p.filter(Boolean).join(' · ');
 }
 
@@ -119,6 +120,15 @@ export async function editordeAc(url, ad, tur){
 export async function sonucuDuzenle(i, sekme){ const m = await api(`jobs/${i.id}/media`, {}); S.secili = m.id; await medyaYenile(); sekmeAc(sekme || S.sekme); }
 export function sekmeAc(ad){ S.sekme = ad; yay('sekme'); }
 
+/** Sesi MP3'e çevirir, bitince indirir. veri: {url} ya da {medya} */
+export async function mp3Indir(veri){
+  mesaj('MP3 hazırlanıyor…');
+  const i = await isBaslat('media/mp3', veri), b = await bitsin(i.id);
+  if (!b || b.durum === 'iptal') throw new Error('MP3 iptal edildi.');
+  if (b.durum === 'hata') throw new Error(b.hata);
+  isIndir(b); mesaj('MP3 indirildi.');
+}
+
 /** Bir işin satırı: durum, ilerleme ve o durumda çalışan düğmeler. */
 export function isSatiri(i, sirali = false){
   const y = yuzde(i), d = (ad, f, oz = {}) => el('button', {textContent: ad, onclick: dene(f), ...oz});
@@ -130,7 +140,7 @@ export function isSatiri(i, sirali = false){
       canli(i) && d(i.durum === 'bekliyor' ? 'Kuyruktan kaldır' : 'İptal et', () => i.durum === 'bekliyor' ? isSil(i) : isKomut(i, 'cancel'), {className: 'danger'}),
       ['hata', 'iptal'].includes(i.durum) && d('Tekrar dene', () => isKomut(i, 'retry')),
       i.durum === 'bitti' && d('İndir', () => isIndir(i)),
-      i.durum === 'bitti' && i.tur !== 'aktar' && [d('Editörde aç', () => editordeAc(`/api/jobs/${i.id}/izle`, i.dosyaAdi)), d('Tekrar düzenle', () => sonucuDuzenle(i, 'kes'))],
+      i.durum === 'bitti' && !['aktar', 'mp3'].includes(i.tur) && [d('Editörde aç', () => editordeAc(`/api/jobs/${i.id}/izle`, i.dosyaAdi)), d('Tekrar düzenle', () => sonucuDuzenle(i, 'kes'))],
       !canli(i) && d('×', async () => { if (i.durum !== 'bitti' || i.tur === 'aktar' || confirm('Bu sonuç silinecek. İndirdiysen devam et.')) await isSil(i); }, {className: 'ghost', 'aria-label': 'Listeden sil'})));
 }
 

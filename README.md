@@ -40,7 +40,7 @@ Apple M2'de 1080p çıktı için ölçülen hız: 480p kaynakta Hızlı model sa
 ## Özellikler
 
 - **Linkten Video** (üst menü; "AI Kalite Artırıcı" düğmesi de buraya açılır). Beş sekme aynı medya kütüphanesini kullanır:
-  - **Linkten Aktar:** bağlantı analizi, kaynakta gerçekten bulunan kaliteler, gerçek ilerleme, kopunca kaldığı yerden devam, teknik bilgi kartı
+  - **Linkten Aktar:** bağlantı analizi, kaynakta gerçekten bulunan kaliteler, gerçek ilerleme, kopunca kaldığı yerden devam, teknik bilgi kartı; videoyu ya da yalnız sesini MP3 olarak indirme
   - **Kalite Artır:** ölçüme göre "Tek Tuşla Maksimum Kalite", 1x-4x AI büyütme (en fazla 4K), 11 profil, 11 filtre, 3 performans modu, gerçek önizleme, kaydırıcılı ve yan yana karşılaştırma
   - **Kes ve Dönüştür:** kare hassasiyetinde çok bölümlü kesim, hız, döndürme, kırpma, en-boy oranı, bulanık ya da renkli arka plan, siyah bant; MP4, MOV, WebM, MKV ve H.264, H.265, VP9, AV1; yeniden kodlamadan biçim değiştirme
   - **Toplu İşlem:** çok bağlantı ve dosya, video başına profil, sıralı kuyruk, sıra değiştirme, iptal, tekrar deneme
@@ -92,7 +92,7 @@ Apple M2'de 1080p çıktı için ölçülen hız: 480p kaynakta Hızlı model sa
 
 ## Notlar
 
-- AI, kaybolan ayrıntıyı tahmin eder; çok düşük kaliteli videoda küçük yüz ve yazılar bozulabilir. 4 katın üstü klasik büyütmeyle tamamlanır. HDR video SDR'ye çevrilir. AI en fazla Full HD kaynak, 30 dakika ve 4 GB kabul eder.
+- AI, kaybolan ayrıntıyı tahmin eder; çok düşük kaliteli videoda küçük yüz ve yazılar bozulabilir. 4 katın üstü klasik büyütmeyle tamamlanır. HDR video SDR'ye çevrilir. AI en fazla Full HD kaynak kabul eder. Linkten Video'da sınır 3 saat ve 4 GB'tır; uzun videoda AI işlemi saatler ya da günler sürebilir, önce tahmini süreye bak.
 - Linkten indirme tek videoyu indirir; oynatma listesi, canlı yayın, gizli ve giriş isteyen içerikler desteklenmez. Yalnızca kendi içeriğini ya da izin aldığın içeriği indir; platform kuralları ve telif hakkı senin sorumluluğundadır.
 - Testler: `sh testler/hepsi.sh` (Windows: `python -m unittest discover -s testler`)
 - Dışa aktarma gerçek zamanlıdır: 30 sn'lik video yaklaşık 30 sn sürer, sekmeyi açık tut.
