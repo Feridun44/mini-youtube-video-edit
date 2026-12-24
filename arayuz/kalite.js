@@ -49,6 +49,8 @@ $('lvKalite').innerHTML = `
 const A = $('kaA'), B = $('kaB');
 let prof = 'auto', is = null, tam = null, gorulen = null, onizBas = null, kod = null, hazirlanan = null;
 
+const SAR = () => S.bilgi.sarsinti || {};   // güncellemeden sonra yeniden başlatılmamış sunucu bunu bildirmez
+
 // ---------- ayarlar ----------
 function oku(){
   const f = {}; for (const k in S.bilgi.filtreler) f[k] = $('kaC_' + k).checked ? +$('kaR_' + k).value : 0;
@@ -75,14 +77,14 @@ function hedef(b){
   return [Math.round(b.w * k / 2) * 2, Math.round(b.h * k / 2) * 2];
 }
 const karolar = n => n <= 384 ? 1 : Math.ceil((n - 384) / 320) + 1;   // araclar/netlestir.swift ile aynı bölme
-const tahmin = (b, kare) => ($('kaSar').checked ? karolar(b.w) * karolar(b.h) * kare * S.bilgi.sarsinti.karoSn : 0) + b.w * b.h * kare / S.bilgi.modeller[$('kaModel').value].hiz * ($('kaPerf').value === 'eco' ? 1.5 : 1) + 2;
+const tahmin = (b, kare) => ($('kaSar').checked ? karolar(b.w) * karolar(b.h) * kare * SAR().karoSn : 0) + b.w * b.h * kare / S.bilgi.modeller[$('kaModel').value].hiz * ($('kaPerf').value === 'eco' ? 1.5 : 1) + 2;
 function ui(){
   if (!kod) return;
   const m = secili(), M = S.bilgi.modeller[$('kaModel').value], ai = $('kaModel').value !== 'yok', mesgul = is && canli(is);
   $('kaModelNote').textContent = M.not; $('kaPerfNote').textContent = S.bilgi.performans[$('kaPerf').value].not;
   $('kaResN').hidden = $('kaRes').value !== 'ozel'; $('kaAi').disabled = !ai || $('kaSar').checked;
-  $('kaSarBox').hidden = !S.bilgi.sarsinti.mac; $('kaSar').disabled = !S.bilgi.sarsinti.var;
-  $('kaSarNot').textContent = S.bilgi.sarsinti.var ? 'Yalnızca el titremesiyle bulanmış videoda aç: net videoda ince dokuyu yumuşatır, odak kaçmasını düzeltmez. Açıkken AI gücü kullanılmaz. Önce tek kare önizlemeye bak.' : 'Kurulu değil. Kurulum README dosyasında.';
+  $('kaSarBox').hidden = !SAR().mac; $('kaSar').disabled = !SAR().var;
+  $('kaSarNot').textContent = SAR().var ? 'Yalnızca el titremesiyle bulanmış videoda aç: net videoda ince dokuyu yumuşatır, odak kaçmasını düzeltmez. Açıkken AI gücü kullanılmaz. Önce tek kare önizlemeye bak.' : 'Kurulu değil. Kurulum README dosyasında.';
   $('kaAiV').textContent = '%' + $('kaAi').value;
   for (const k in S.bilgi.filtreler){ $('kaR_' + k).disabled = !$('kaC_' + k).checked; $('kaO_' + k).textContent = $('kaC_' + k).checked ? $('kaR_' + k).value : 'Kapalı'; }
   $('kaProf').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === prof)));
