@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kurgu Masası yerel sunucusu: siteyi açar ve "Linkten indir" isteklerini yürütür.
+"""Kurgu Masası yerel sunucusu: siteyi açar, linkten indirme ve AI Kalite Artırıcı isteklerini yürütür.
 
 Kullanım: python3 sunucu.py [port]
 Yalnızca bu bilgisayardan erişilir. İndirme için yt-dlp ve ffmpeg gerekir;
@@ -18,6 +18,8 @@ import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
+
+import kalite
 
 KOK = Path(__file__).resolve().parent
 KALITELER = (1080, 720, 480)
@@ -196,6 +198,7 @@ def temizle():
     for i in list(ISLER.values()):
         i.sil()
     ISLER.clear()
+    kalite.temizle()
 
 
 class Istek(SimpleHTTPRequestHandler):
@@ -227,6 +230,34 @@ class Istek(SimpleHTTPRequestHandler):
         kaynak = self.headers.get('Origin')
         return self.headers.get('Host', '') in izinli and (kaynak is None or kaynak in {'http://' + h for h in izinli})
 
+    def dosya_gonder(self, yol, tur, ad):
+        try:
+            f = open(yol, 'rb')
+        except OSError:
+            return self.json({'hata': 'Dosya silinmiş, yeniden oluştur.'}, 404)
+        with f:
+            self.send_response(200)
+            self.send_header('Content-Type', tur)
+            self.send_header('Content-Length', str(os.fstat(f.fileno()).st_size))
+            self.send_header('Content-Disposition', "attachment; filename*=UTF-8''" + quote(ad, safe=''))
+            self.end_headers()
+            try:
+                shutil.copyfileobj(f, self.wfile)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+    def json_oku(self):
+        """JSON gövdeyi okur; hatalıysa yanıtı kendisi verir ve None döndürür."""
+        if self.headers.get_content_type() != 'application/json':
+            return self.json({'hata': 'Geçersiz istek.'}, 415)
+        try:
+            veri = json.loads(self.rfile.read(max(0, min(int(self.headers.get('Content-Length', 0)), 10000))))
+        except ValueError:
+            veri = None
+        if veri is None:
+            return self.json({'hata': 'Geçersiz istek.'}, 400)
+        return veri
+
     def is_bul(self, son=''):
         m = re.fullmatch(r'/api/indir/([\w-]+)' + son, urlsplit(self.path).path)
         return ISLER.get(m.group(1)) if m else None
@@ -237,6 +268,8 @@ class Istek(SimpleHTTPRequestHandler):
             return super().do_GET()
         if not self.yerel_mi():
             return self.json({'hata': 'İzin yok.'}, 403)
+        if yol.startswith('/api/kalite/'):
+            return kalite.istek_get(self)
         if yol == '/api/durum':
             return self.json({'eksik': eksik_araclar(), 'sistem': sys.platform})
         i = self.is_bul()
@@ -247,30 +280,16 @@ class Istek(SimpleHTTPRequestHandler):
             return self.json({'hata': 'İndirme bulunamadı.'}, 404)
         if i.durum != 'bitti':
             return self.json({'hata': 'Dosya hazır değil.'}, 409)
-        try:
-            f = open(i.dosya, 'rb')
-        except OSError:
-            return self.json({'hata': 'Dosya silinmiş, yeniden indir.'}, 404)
-        with f:
-            self.send_response(200)
-            self.send_header('Content-Type', 'audio/mpeg' if i.tur == 'mp3' else 'video/mp4')
-            self.send_header('Content-Length', str(os.fstat(f.fileno()).st_size))
-            self.send_header('Content-Disposition', "attachment; filename*=UTF-8''" + quote(i.dosya.name, safe=''))
-            self.end_headers()
-            try:
-                shutil.copyfileobj(f, self.wfile)
-            except (BrokenPipeError, ConnectionResetError):
-                pass
+        self.dosya_gonder(i.dosya, 'audio/mpeg' if i.tur == 'mp3' else 'video/mp4', i.dosya.name)
 
     def do_POST(self):
         if not self.yerel_mi():
             return self.json({'hata': 'İzin yok.'}, 403)
-        if self.headers.get_content_type() != 'application/json':
-            return self.json({'hata': 'Geçersiz istek.'}, 415)
-        try:
-            veri = json.loads(self.rfile.read(min(int(self.headers.get('Content-Length', 0)), 10000)))
-        except ValueError:
-            return self.json({'hata': 'Geçersiz istek.'}, 400)
+        if self.path.startswith('/api/kalite/'):
+            return kalite.istek_post(self)
+        veri = self.json_oku()
+        if veri is None:
+            return
         i = self.is_bul('/iptal')
         if i:
             i.iptal()
