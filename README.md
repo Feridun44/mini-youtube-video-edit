@@ -37,11 +37,24 @@ Düşük çözünürlüklü videoyu kendi bilgisayarında netleştirir. FFmpeg (
 
 Apple M2'de 1080p çıktı için ölçülen hız: 480p kaynakta Hızlı model saniyede yaklaşık 2,2 kare (30 sn'lik 30 fps video yaklaşık 7 dk); Kaliteli model kare başına yaklaşık 10-13 sn.
 
+### Sarsıntı bulanıklığı giderme (isteğe bağlı, yalnızca Mac)
+
+El titremesiyle bulanmış videoyu toparlar. macOS 15+ ve Apple geliştirici araçları (`xcode-select --install`) gerekir. `bulaniklik-kur.command` dosyasına çift tıkla ya da:
+
+```bash
+./bulaniklik-kur.command
+```
+
+Betik [NAFNet](https://github.com/megvii-research/NAFNet) modelinin (MIT) [Core ML sürümünü](https://huggingface.co/singletonstudio/NAFNet-REDS-CoreML) (136 MB) indirir, doğrular ve `~/.local/nafnet/` klasörüne kurar. Başka klasör için `KURGU_NAFNET` kullan. Sonra siteyi yeniden başlat; seçenek Kalite Artır sekmesindedir ve kapalı başlar.
+
+- Net videoda açma: ince dokuyu yumuşatır. Odak kaçmasını ve hızlı hareket eden nesneleri düzeltmez.
+- Apple M2'de 854×480 kare başına yaklaşık 0,6 sn ekler (30 sn'lik 30 fps video yaklaşık 9 dk). Kaynak en fazla Full HD olabilir.
+
 ## Özellikler
 
 - **Linkten Video** (üst menü; "AI Kalite Artırıcı" düğmesi de buraya açılır). Beş sekme aynı medya kütüphanesini kullanır:
   - **Linkten Aktar:** bağlantı analizi, kaynakta gerçekten bulunan kaliteler, gerçek ilerleme, kopunca kaldığı yerden devam, teknik bilgi kartı; videoyu ya da yalnız sesini MP3 olarak indirme
-  - **Kalite Artır:** ölçüme göre "Tek Tuşla Maksimum Kalite", 1x-4x AI büyütme (en fazla 4K), 11 profil, 11 filtre, 3 performans modu, gerçek önizleme, kaydırıcılı ve yan yana karşılaştırma
+  - **Kalite Artır:** ölçüme göre "Tek Tuşla Maksimum Kalite", 1x-4x AI büyütme (en fazla 4K), 11 profil, 11 filtre, Mac'te sarsıntı bulanıklığı giderme, 3 performans modu, gerçek önizleme, kaydırıcılı ve yan yana karşılaştırma
   - **Kes ve Dönüştür:** kare hassasiyetinde çok bölümlü kesim, hız, döndürme, kırpma, en-boy oranı, bulanık ya da renkli arka plan, siyah bant; MP4, MOV, WebM, MKV ve H.264, H.265, VP9, AV1; yeniden kodlamadan biçim değiştirme
   - **Toplu İşlem:** çok bağlantı ve dosya, video başına profil, sıralı kuyruk, sıra değiştirme, iptal, tekrar deneme
   - **İşlem Geçmişi:** sonuçlar ve geçici dosya temizliği
@@ -84,7 +97,7 @@ Apple M2'de 1080p çıktı için ölçülen hız: 480p kaynakta Hızlı model sa
 | Dropbox, Google Drive | Herkese açık tek dosya aktarılır; Drive büyük dosyalarda uyarı sayfası gösterirse aktarılamaz |
 | TikTok, Facebook, X, Vimeo, Reddit, Twitch, OneDrive | Yalnızca tanınır; resmi indirme yolu gösterilir |
 
-- **Olmayanlar:** AI FPS artırma, yüz iyileştirme, ayrı bulanıklık giderme, akıllı kırpma, 8K AI çıktı, HDR koruma. FPS yalnızca düşürülebilir.
+- **Olmayanlar:** AI FPS artırma, yüz iyileştirme, odak kaçması düzeltme, akıllı kırpma, 8K AI çıktı, HDR koruma. FPS yalnızca düşürülebilir.
 - **Dosyalar:** her video ve sonuç sayfayı açan tarayıcı oturumuna aittir. Geçici dosyalar sayfa kapandıktan 30 dakika sonra, indirilmemiş sonuçlar 24 saat sonra, sunucu kapanınca hemen silinir. Asıl dosyana dokunulmaz.
 - **Güvenlik:** sunucu yalnızca bu bilgisayarı dinler ve başka sitelerden gelen istekleri reddeder. Doğrudan bağlantılarda yalnızca https açılır; yerel ağ adresleri her yönlendirmede engellenir. FFmpeg girdileri ağa ya da başka dosyaya erişemez.
 - **Web'de yayınlama:** işlem motoru Python ve FFmpeg ister; GitHub Pages gibi statik sitelerde Linkten Video çalışmaz. Kod yerel kullanım içindir: internete açmadan önce kullanıcı girişi, kullanıcı başına kota ve süreç yalıtımı eklenmelidir.

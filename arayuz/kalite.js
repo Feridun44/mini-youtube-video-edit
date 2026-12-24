@@ -32,9 +32,11 @@ $('lvKalite').innerHTML = `
     <label for="kaPerf">Performans</label><select id="kaPerf"></select><p class="hint" id="kaPerfNote"></p>
     <div class="kaF"><label for="kaAi">AI gücü<output id="kaAiV"></output></label><input type="range" id="kaAi" min="10" max="100"></div>
     <p class="hint">Düşürürsen orijinal görüntü daha çok karışır, yapay görünüm azalır.</p>
+    <div id="kaSarBox"><div class="kaF"><label for="kaSar"><input type="checkbox" id="kaSar"><span>Sarsıntı bulanıklığını gider (AI)</span></label></div>
+    <p class="hint" id="kaSarNot"></p></div>
     <h3>Filtreler <button id="kaFilSifir" class="ghost">Sıfırla</button></h3><div id="kaFil"></div>
     <h3>Çıktı</h3><div id="kaKod"></div>
-    <p class="hint">AI FPS artırma, yüz iyileştirme ve ayrı bulanıklık giderme yok: bu bilgisayarda bunları yapan bir model kurulu değil.</p>
+    <p class="hint">AI FPS artırma, yüz iyileştirme ve odak kaçması düzeltme yok.</p>
   </section>
 </div>
 <div id="kaFoot">
@@ -50,7 +52,7 @@ let prof = 'auto', is = null, tam = null, gorulen = null, onizBas = null, kod = 
 // ---------- ayarlar ----------
 function oku(){
   const f = {}; for (const k in S.bilgi.filtreler) f[k] = $('kaC_' + k).checked ? +$('kaR_' + k).value : 0;
-  const {kalite, ...c} = kod.oku(), a = {...c, cikti: kalite, model: $('kaModel').value, cozunurluk: $('kaRes').value, performans: $('kaPerf').value, ai: +$('kaAi').value, filtre: f};
+  const {kalite, ...c} = kod.oku(), a = {...c, cikti: kalite, model: $('kaModel').value, cozunurluk: $('kaRes').value, performans: $('kaPerf').value, ai: +$('kaAi').value, sarsinti: $('kaSar').checked, filtre: f};
   if (a.cozunurluk === 'ozel') a.ozel = +$('kaResN').value;
   return a;
 }
@@ -72,17 +74,21 @@ function hedef(b){
   k = Math.min(k, Math.max(1, 3840 / Math.max(b.w, b.h)), Math.max(1, 2160 / Math.min(b.w, b.h)));
   return [Math.round(b.w * k / 2) * 2, Math.round(b.h * k / 2) * 2];
 }
-const tahmin = (b, kare) => b.w * b.h * kare / S.bilgi.modeller[$('kaModel').value].hiz * ($('kaPerf').value === 'eco' ? 1.5 : 1) + 2;
+const karolar = n => n <= 384 ? 1 : Math.ceil((n - 384) / 320) + 1;   // araclar/netlestir.swift ile aynı bölme
+const tahmin = (b, kare) => ($('kaSar').checked ? karolar(b.w) * karolar(b.h) * kare * S.bilgi.sarsinti.karoSn : 0) + b.w * b.h * kare / S.bilgi.modeller[$('kaModel').value].hiz * ($('kaPerf').value === 'eco' ? 1.5 : 1) + 2;
 function ui(){
   if (!kod) return;
   const m = secili(), M = S.bilgi.modeller[$('kaModel').value], ai = $('kaModel').value !== 'yok', mesgul = is && canli(is);
   $('kaModelNote').textContent = M.not; $('kaPerfNote').textContent = S.bilgi.performans[$('kaPerf').value].not;
-  $('kaResN').hidden = $('kaRes').value !== 'ozel'; $('kaAi').disabled = !ai; $('kaAiV').textContent = '%' + $('kaAi').value;
+  $('kaResN').hidden = $('kaRes').value !== 'ozel'; $('kaAi').disabled = !ai || $('kaSar').checked;
+  $('kaSarBox').hidden = !S.bilgi.sarsinti.mac; $('kaSar').disabled = !S.bilgi.sarsinti.var;
+  $('kaSarNot').textContent = S.bilgi.sarsinti.var ? 'Yalnızca el titremesiyle bulanmış videoda aç: net videoda ince dokuyu yumuşatır, odak kaçmasını düzeltmez. Açıkken AI gücü kullanılmaz. Önce tek kare önizlemeye bak.' : 'Kurulu değil. Kurulum README dosyasında.';
+  $('kaAiV').textContent = '%' + $('kaAi').value;
   for (const k in S.bilgi.filtreler){ $('kaR_' + k).disabled = !$('kaC_' + k).checked; $('kaO_' + k).textContent = $('kaC_' + k).checked ? $('kaR_' + k).value : 'Kapalı'; }
   $('kaProf').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === prof)));
   for (const id of ['kaPreview', 'kaRun', 'kaMagic']) $(id).disabled = !m || mesgul || !!S.bilgi.eksik.filter(x => x !== 'yt-dlp').length;
   for (const id of ['kaPrev', 'kaPlay', 'kaNext', 'kaSeek', 'kaFull']) $(id).disabled = !m;
-  $('kaRun').textContent = is?.onizleme && is.durum === 'bitti' ? 'Onayla, tüm videoyu işle' : ai ? 'Kaliteyi artır' : 'Klasik büyüt (AI değil)';
+  $('kaRun').textContent = is?.onizleme && is.durum === 'bitti' ? 'Onayla, tüm videoyu işle' : ai || $('kaSar').checked ? 'Kaliteyi artır' : 'Klasik büyüt (AI değil)';
   $('kaCancel').hidden = !mesgul; $('kaProg').hidden = !mesgul;
   $('kaSave').hidden = $('kaAdd').hidden = $('kaTekrar').hidden = !tam || mesgul;
   if (mesgul){ const y = yuzde(is); if (y == null) $('kaProg').removeAttribute('value'); else $('kaProg').value = y; $('kaMsg').textContent = `${is.onizleme ? 'Önizleme' : 'Video'}: ${ilerleme(is)}`; }
@@ -145,7 +151,7 @@ async function izle(i, m){
   if (!b.onizleme) tam = b;
   if (secili() === m || secili()?.id === m?.id) goster(b.onizleme ? `/api/jobs/${b.id}/once` : medyaUrl(m), `/api/jobs/${b.id}/izle`, b.onizleme ? b.bas : null);
   const f = Object.entries(b.filtreler).map(([k, v]) => `${k} ${v}`).join(', ');
-  $('kaMsg').textContent = `${b.ai ? 'AI ile iyileştirildi' : 'Klasik yöntemle büyütüldü (AI değil)'}: ${b.w}×${b.h}${b.toplam > 1 ? `, ${b.fps} fps` : ""}, ${boyut(b.boyut)}, ${sure(b.gecen)}. Model: ${b.model}.${f ? ` Filtreler: ${f}.` : ''}${b.klasik ? ' AI en fazla 4x büyütür, kalanı klasik büyütme tamamladı.' : ''}`;
+  $('kaMsg').textContent = `${b.ai || b.sarsinti ? 'AI ile iyileştirildi' : 'Klasik yöntemle büyütüldü (AI değil)'}: ${b.w}×${b.h}${b.toplam > 1 ? `, ${b.fps} fps` : ""}, ${boyut(b.boyut)}, ${sure(b.gecen)}. Model: ${b.model}.${b.sarsinti ? ' Sarsıntı bulanıklığı giderildi.' : ''}${f ? ` Filtreler: ${f}.` : ''}${b.klasik ? ' AI en fazla 4x büyütür, kalanı klasik büyütme tamamladı.' : ''}`;
   ui();
 }
 $('kaMagic').onclick = dene(async () => {
@@ -162,7 +168,7 @@ $('kaSave').onclick = () => isIndir(tam); $('kaAdd').onclick = dene(() => editor
 // ---------- bağlama ----------
 async function videoDegisti(){
   const m = secili();
-  if (gorulen !== m?.id){ gorulen = m?.id; tam = null; if (is && !canli(is)) is = null; $('kaMsg').textContent = m ? '' : 'Önce bir video ekle.'; goster(m && medyaUrl(m), null); }
+  if (gorulen !== m?.id){ gorulen = m?.id; tam = null; $('kaSar').checked = false; if (is && !canli(is)) is = null; $('kaMsg').textContent = m ? '' : 'Önce bir video ekle.'; goster(m && medyaUrl(m), null); }
   $('kaIn').hidden = !m;
   if (!m){ $('kaOlcum').replaceChildren(); return ui(); }
   if (hazirlanan === m.id) return ui();
@@ -201,6 +207,7 @@ dinle(ne => {
 });
 document.addEventListener('lv-hedef', e => { $('kaRes').value = e.detail; prof = ''; ui(); });
 for (const id of ['kaModel', 'kaRes', 'kaResN', 'kaPerf', 'kaLen']) $(id).addEventListener('input', () => { if (!['kaLen', 'kaPerf'].includes(id)) prof = ''; ui(); });
+$('kaSar').onchange = ui;
 $('kaAi').oninput = $('kaFil').oninput = () => { prof = ''; ui(); };
 $('kaFilSifir').onclick = () => { for (const k in S.bilgi.filtreler) $('kaC_' + k).checked = false; prof = ''; ui(); };
 $('kaPlay').onclick = oynat; $('kaPrev').onclick = () => adim(-1); $('kaNext').onclick = () => adim(1);

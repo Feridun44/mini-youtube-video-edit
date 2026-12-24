@@ -279,6 +279,10 @@ class MotorTesti(Ortam):
         self.assertFalse(m['yol'].parent.exists())
         self.assertTrue(i.cikti.exists())              # indirilmemiş sonuç daha uzun saklanır
         self.istek('jobs/%s/download' % d['id'])
+        for _ in range(100):        # işaret, son bayt gittikten hemen sonra konur
+            if i.indirildi:
+                break
+            time.sleep(0.02)
         isler.supur(time.time() + medya.OMUR + 60)
         self.assertFalse(i.klasor.exists())
 
@@ -322,6 +326,74 @@ class MotorTesti(Ortam):
         self.assertGreater(b['bulaniklik'], t['bulaniklik'] + 10)
         self.assertGreater(n['gurultu'], t['gurultu'] + 20)
         self.assertGreater(x['sikistirma'], t['sikistirma'] + 10)
+
+
+@unittest.skipUnless(FFMPEG and sys.platform == 'darwin', 'FFmpeg yok ya da Mac değil')
+class SarsintiTesti(Ortam):
+    """NAFNet yerine renkleri ters çeviren program: karelerin ondan geçtiği çıktıdan anlaşılır."""
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        (cls.g / 'NAFNet_REDS.mlmodelc').mkdir()
+        p = cls.g / 'netlestir'
+        p.write_text("""#!%s
+import os, sys, time
+boy = int(sys.argv[1]) * int(sys.argv[2]) * 3
+kip = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kip')).read()
+ters = bytes(range(255, -1, -1))
+n = 0
+while True:
+    k = sys.stdin.buffer.read(boy)
+    if not k: break
+    if kip == 'net-bekle': time.sleep(60)
+    if kip == 'net-bozuk' and n == 5: sys.exit('ag hatasi')
+    sys.stdout.buffer.write(k.translate(ters)); n += 1
+""" % sys.executable)
+        p.chmod(0o755)
+        cls.eski = os.environ.get('KURGU_NAFNET')
+        os.environ['KURGU_NAFNET'] = str(cls.g)
+        cls.renkli = uret(cls.g / 'renkli.mp4', '-f', 'lavfi', '-i', 'color=0x204060:s=160x90:r=30:d=1', '-f', 'lavfi', '-i', 'sine=d=1',
+                          '-vf', 'scale=out_color_matrix=bt709,format=yuv420p', '-colorspace', 'bt709', '-c:v', 'libx264', '-c:a', 'aac')
+
+    @classmethod
+    def tearDownClass(cls):
+        os.environ.pop('KURGU_NAFNET') if cls.eski is None else os.environ.update(KURGU_NAFNET=cls.eski)
+        super().tearDownClass()
+
+    def test_kareler_gecer(self):
+        """Her model ayarında çalışır, kare ve ses korunur; AI gücü düşük olsa da orijinal geri karışmaz."""
+        for a, boy in (({}, 320), ({'ai': 40}, 320), ({'model': 'yok', 'cozunurluk': 'orijinal'}, 160), ({'onizleme': {'bas': 0, 'sure': 0}}, 320)):
+            d = self.isle(self.renkli, sarsinti=True, **a)
+            v, s = self.cikti(d)
+            tek = 'onizleme' in a
+            self.assertEqual((v['width'], int(v['nb_read_frames']), bool(s), d['sarsinti']), (boy, 1 if tek else 30, not tek, True), a)
+            px = subprocess.run([FFMPEG, '-v', 'error', '-i', str(self.g / 'cikti.mp4'), '-frames:v', '1', '-vf', 'scale=1:1:in_color_matrix=bt709',
+                                 '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True).stdout
+            for x, bek in zip(px, (0xDF, 0xBF, 0x9F)):
+                self.assertLessEqual(abs(x - bek), 5, (a, list(px)))
+        self.assertFalse(self.isle(self.renkli)['sarsinti'])
+
+    def test_hata_ve_iptal(self):
+        self.kip('net-bozuk')
+        d = self.isle(self.renkli, sarsinti=True)
+        self.assertEqual((d['durum'], 'ag hatasi' in d['hata']), ('hata', True), d)
+        self.kip('net-bekle')
+        no = self.isle(self.renkli, bekle=False, sarsinti=True)
+        time.sleep(0.6)
+        surecler = list(self.is_(no).surecler)
+        self.json('jobs/%s/cancel' % no, {})
+        self.assertEqual(self.son(no)['durum'], 'iptal')
+        for p in surecler:
+            p.wait(5)
+
+    def test_kurulu_degilse(self):
+        v = self.yukle(self.renkli)
+        self.assertTrue(self.json('bilgi')['sarsinti']['var'])
+        self.assertEqual(self.istek('video/enhance', {'medya': v['id'], 'ayar': ayar(sarsinti='evet')})[0], 400)
+        with mock.patch.dict(os.environ, KURGU_NAFNET='/yok'):
+            self.assertFalse(self.json('bilgi')['sarsinti']['var'])
+            kod, g = self.istek('video/enhance', {'medya': v['id'], 'ayar': ayar(sarsinti=True)})
+            self.assertEqual((kod, json.loads(g)['kod']), (503, 'model-yok'))
 
 
 @unittest.skipUnless(FFMPEG, 'FFmpeg yok')
