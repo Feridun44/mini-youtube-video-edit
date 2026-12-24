@@ -253,8 +253,9 @@ label.chk input{width:16px;flex:0 0 auto}
 #qList .list:empty:after{content:"Video veya fotoğraf ekleyerek başla.";color:var(--muted);font-size:12px}
 #qAdd,#qLink{color:var(--acc);min-height:30px}
 #qLink{margin-left:auto;margin-right:6px}
-#dlBox{margin:auto;width:min(460px,calc(100vw - 24px));background:var(--panel);color:var(--text);border:1px solid var(--line2);border-radius:14px;padding:18px}
-#dlBox::backdrop{background:#0008}
+#cnBox a{color:var(--acc)}
+.kutu{margin:auto;width:min(460px,calc(100vw - 24px));background:var(--panel);color:var(--text);border:1px solid var(--line2);border-radius:14px;padding:18px}
+.kutu::backdrop{background:#0008}
 #dlBox progress{width:100%;height:8px;accent-color:var(--acc)}
 #dlHelp code{display:block;user-select:all;background:var(--panel2);border:1px solid var(--line);border-radius:var(--rs);padding:8px;margin-top:6px}
 #qFormats,#qStyles{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px}
@@ -318,7 +319,13 @@ label.chk input{width:16px;flex:0 0 auto}
   <button id="btnExport" class="primary" disabled>⤓ Dışa aktar</button>
 </header>
 
-<dialog id="dlBox" aria-labelledby="dlTitle">
+<dialog id="cnBox" class="kutu" aria-labelledby="cnTitle">
+  <div class="row"><h3 id="cnTitle" style="margin:0">Bu özellik bilgisayarında çalışır</h3><button id="cnClose" class="ghost auto" aria-label="Kapat">×</button></div>
+  <p>Linkten indirme, AI kalite artırma ve biçim dönüştürme için Kurgu Masası'nı ücretsiz olarak bilgisayarına kurman gerekir.</p>
+  <p>Kurgu, altyazı ve dışa aktarma bu sayfada kurulum olmadan çalışır. Videoların cihazında kalır.</p>
+  <p><a href="https://github.com/Feridun44/mini-youtube-video-edit#readme" target="_blank" rel="noopener">Kurulum adımlarını aç</a></p>
+</dialog>
+<dialog id="dlBox" class="kutu" aria-labelledby="dlTitle">
   <div class="row"><h3 id="dlTitle" style="margin:0">MP4/MP3 indirme</h3><button id="dlClose" class="ghost auto" aria-label="Kapat">×</button></div>
   <label for="dlUrl">YouTube, Instagram veya X (Twitter) linki</label>
   <input type="text" id="dlUrl" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…">
@@ -3183,6 +3190,16 @@ $('btnReset').onclick = () => {
   store.clear(); hist.length = 0; hIdx = -1; lastSaved = '';
   $('btnReset').textContent = 'Sıfırla'; resetArm = 0; refresh(); toast('Proje sıfırlandı');
 };
+
+// ---------- canlı site: sunucu isteyen bölümler yerine açıklama ----------
+if (!['localhost', '127.0.0.1', ''].includes(location.hostname)){
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#lvOpen,#kaOpen,#qLink,#mLink')) return;
+    e.stopPropagation(); $('cnBox').showModal();
+  }, true);   // düğmenin kendi işinden önce yakalanır
+  $('cnBox').addEventListener('keydown', e => e.stopPropagation());
+}
+$('cnClose').onclick = () => $('cnBox').close();
 
 // ---------- linkten indir (sunucu.py gerekir) ----------
 const DL = {id: null, key: '', busy: false};

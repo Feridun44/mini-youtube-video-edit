@@ -101,7 +101,7 @@ Betik [NAFNet](https://github.com/megvii-research/NAFNet) modelinin (MIT) [Core 
 - **Olmayanlar:** AI FPS artırma, yüz iyileştirme, odak kaçması düzeltme, akıllı kırpma, 8K AI çıktı, HDR koruma. FPS yalnızca düşürülebilir.
 - **Dosyalar:** her video ve sonuç sayfayı açan tarayıcı oturumuna aittir. Geçici dosyalar sayfa kapandıktan 30 dakika sonra, indirilmemiş sonuçlar 24 saat sonra, sunucu kapanınca hemen silinir. Asıl dosyana dokunulmaz.
 - **Güvenlik:** sunucu yalnızca bu bilgisayarı dinler ve başka sitelerden gelen istekleri reddeder. Doğrudan bağlantılarda yalnızca https açılır; yerel ağ adresleri her yönlendirmede engellenir. FFmpeg girdileri ağa ya da başka dosyaya erişemez.
-- **Web'de yayınlama:** işlem motoru Python ve FFmpeg ister; GitHub Pages gibi statik sitelerde Linkten Video çalışmaz. Kod yerel kullanım içindir: internete açmadan önce kullanıcı girişi, kullanıcı başına kota ve süreç yalıtımı eklenmelidir.
+- **Web'de yayınlama:** canlı sitede yalnız kurgu bölümü çalışır; işlem motoru Python ve FFmpeg istediği için Linkten Video ve MP4/MP3 indirme düğmeleri kurulum açıklaması gösterir. Motoru internete açmadan önce kullanıcı girişi, kullanıcı başına kota ve süreç yalıtımı eklenmelidir.
 - **Kod yapısı:** `servisler/` işlem motoru (kaynaklar, medya, kalite, disaaktar, isler), `arayuz/` sekmeler, `sunucu.py` HTTP katmanı.
 
 X bağlantıları için giriş bilgisi, çerez veya ücretli API kullanılmaz. Giriş, gizlilik ve erişim kısıtları nedeniyle bazı gönderiler aktarılamayabilir. Yalnızca erişim ve indirme iznin olan içerikleri [X kullanım koşullarına](https://x.com/tr/tos) uygun şekilde aktar. X, önceden yazılı izin olmadan otomatik veri toplamayı yasaklıyor.
