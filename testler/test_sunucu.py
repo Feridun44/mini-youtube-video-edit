@@ -77,6 +77,18 @@ class LinkTesti(unittest.TestCase):
                 self.assertEqual(komut[komut.index('--use-extractors') + 1], '^twitter$')
                 self.assertEqual('-x' in komut, tur == 'mp3')
 
+    def test_x_sesi_birlesir(self):
+        """X, HLS sesinin ve http videoların codec'ini bildirmez; yine de sessiz video seçilmemeli."""
+        ses = {'format_id': 'hls-audio-128000-Audio', 'vcodec': 'none', 'acodec': None, 'filesize_approx': 1000}
+        hls = {'format_id': 'hls-1296', 'width': 1280, 'height': 720, 'vcodec': 'avc1.4D401F', 'acodec': 'none', 'filesize_approx': 5000}
+        http = {'format_id': 'http-832', 'width': 640, 'height': 360, 'vcodec': None, 'acodec': None}
+        kapak = {'format_id': 'sb0', 'ext': 'mhtml', 'width': 48, 'height': 27, 'vcodec': 'none', 'acodec': 'none'}
+        s = kaynaklar.secenekleri_cikar({'formats': [ses, http, hls, kapak]})
+        self.assertEqual([x['bicim'] for x in s], ['%s+ba[acodec^=mp4a]/%s+ba/%s' % (i, i, i) for i in ('hls-1296', 'http-832')])
+        self.assertEqual(s[0]['boyut'], 6000)
+        # Kaynakta gerçekten ses yoksa birleştirme istenmez
+        self.assertEqual([x['bicim'] for x in kaynaklar.secenekleri_cikar({'formats': [hls, kapak]})], ['hls-1296'])
+
     def test_gecersiz(self):
         for link in ('', '--exec=rm', 'https://example.com/watch?v=dQw4w9WgXcQ', 'file:///etc/passwd',
                      'https://youtube.com.kotu.com/watch?v=dQw4w9WgXcQ', 'https://youtube.com@kotu.com/watch?v=dQw4w9WgXcQ',

@@ -330,7 +330,8 @@ def _kalite(kisa):
 def secenekleri_cikar(d):
     """Kaynağın gerçekten sunduğu kaliteler. Her çözünürlükte en uyumlu (H.264), yoksa en iyi biçim."""
     bicimler = d.get('formats') or []
-    ses = [f for f in bicimler if f.get('vcodec') == 'none' and f.get('acodec') not in (None, 'none')]
+    # X, ses kanalının codec'ini bildirmez (None); 'none' ise gerçekten ses yok demektir
+    ses = [f for f in bicimler if f.get('vcodec') == 'none' and f.get('acodec') != 'none' and f.get('ext') != 'mhtml']
     ses_boy = max((f.get('filesize') or f.get('filesize_approx') or 0 for f in ses), default=0)
     en = {}
     for f in bicimler:
