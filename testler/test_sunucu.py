@@ -10,9 +10,11 @@ import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import sunucu
+from servisler import kaynaklar
 
 # yt-dlp yerine geçen betik: gerçek komutun çıktısını taklit eder, ağa çıkmaz.
 SAHTE = '''#!%s
@@ -41,6 +43,39 @@ class LinkTesti(unittest.TestCase):
         for link in ('https://www.instagram.com/reel/AbC_d-1/?igsh=x', 'https://instagram.com/kisi/reel/AbC_d-1/',
                      'https://www.instagram.com/p/AbC_d-1/'):
             self.assertEqual(sunucu.link_coz(link), 'https://www.instagram.com/p/AbC_d-1/', link)
+
+    def test_x_baglantilari(self):
+        for link in ('https://x.com/Kisi_1/status/123?s=20#abc', 'mobile.twitter.com/kisi/status/123/',
+                     'http://www.twitter.com/i/web/status/123', 'https://x.com/i/status/123'):
+            self.assertEqual(sunucu.link_coz(link), 'https://x.com/i/status/123', link)
+        for link in ('x.com/kisi', 'x.com/i/spaces/123', 'x.com/a/status/123/video/0',
+                     'x.com/a/status/123/photo/1', 'x.com/a/status/123/video/2/extra',
+                     'x.com/a/status/１２３', 'x.com:8080/a/status/123', 'bad.x.com/a/status/123',
+                     'x.com.example.org/k/status/123', 'https://x.com@localhost/k/status/123'):
+            with self.assertRaises(ValueError, msg=link):
+                sunucu.link_coz(link)
+
+    def test_x_analiz_ve_indirme(self):
+        link = 'https://twitter.com/kisi/status/7812/video/2?s=20'
+        url = 'https://x.com/i/status/7812/video/2'
+        veri = {'title': 'Deneme', 'formats': [{'format_id': 'http-720', 'width': 1280, 'height': 720,
+                                                'vcodec': 'avc1', 'acodec': 'mp4a'}]}
+        with mock.patch.object(kaynaklar, '_ONBELLEK', {}), mock.patch.object(kaynaklar, 'arac', str), \
+                mock.patch.object(kaynaklar.subprocess, 'run', return_value=mock.Mock(stdout=json.dumps(veri), returncode=0)) as sorgu:
+            a = kaynaklar.analiz(link)
+            self.assertEqual((a['platform'], a['indirilir'], a['url']), ('x', True, url))
+            self.assertEqual(kaynaklar.varsayilan(a)['bicim'], 'http-720')
+            komut = sorgu.call_args.args[0]
+            self.assertEqual(komut[-2:], ['--', url])
+            self.assertEqual(komut[komut.index('--use-extractors') + 1], '^twitter$')
+        with mock.patch.object(sunucu, 'arac_yolu', str):
+            for tur in ('mp4', 'mp3'):
+                is_ = sunucu.Is(sunucu.link_coz(link), tur, 1080)
+                self.addCleanup(is_.sil)
+                komut = is_.komut()
+                self.assertEqual(komut[-2:], ['--', url])
+                self.assertEqual(komut[komut.index('--use-extractors') + 1], '^twitter$')
+                self.assertEqual('-x' in komut, tur == 'mp3')
 
     def test_gecersiz(self):
         for link in ('', '--exec=rm', 'https://example.com/watch?v=dQw4w9WgXcQ', 'file:///etc/passwd',

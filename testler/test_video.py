@@ -605,12 +605,20 @@ else:
                     self.assertNotIn('ham', a)
                     d = self.aktar(url)
                 self.assertEqual((d['durum'], gunluk.read_text().split()), ('bitti', beklenen.split()), (durum, d['hata']))
+            isler._ISTEKLER.clear()
+            gunluk.write_text('')
+            with mock.patch.dict(os.environ, YT_DURUM='iyi'):
+                url = 'https://twitter.com/kisi/status/123/video/2?s=20'
+                a = self.json('media/analyze', {'url': url})
+                self.assertEqual((a['platform'], a['indirilir'], a['varsayilan']), ('x', True, '720'))
+                d = self.aktar(url)
+                self.assertEqual((d['durum'], gunluk.read_text().split()), ('bitti', ['tam', 'ham']))
             with mock.patch.dict(os.environ, YT_DURUM='yok'):
                 kod, g = self.istek('media/analyze', {'url': 'https://www.youtube.com/watch?v=abcdefghijk'})
             self.assertEqual((kod, json.loads(g).get('kod')), (400, 'indirme'), g)
 
     def test_platformlar(self):
-        for url, kod in (('https://vm.tiktok.com/x', 'tiktok'), ('https://x.com/a/status/1', 'x'), ('https://www.reddit.com/r/a', 'reddit'), ('https://1drv.ms/v/x', 'onedrive')):
+        for url, kod in (('https://vm.tiktok.com/x', 'tiktok'), ('https://www.reddit.com/r/a', 'reddit'), ('https://1drv.ms/v/x', 'onedrive')):
             a = self.json('media/analyze', {'url': url})
             self.assertEqual((a['platform'], a['indirilir'], a['secenekler']), (kod, False, []))
             self.assertEqual(json.loads(self.istek('media/import', {'url': url})[1])['kod'], 'indirme-desteklenmiyor')
