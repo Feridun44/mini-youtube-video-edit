@@ -86,6 +86,17 @@ def esrgan_yolu():
     return None
 
 
+def netlestir_yolu():
+    """Sarsıntı bulanıklığı giderme programı (NAFNet, yalnız Mac). Kurulum: bulaniklik-kur.command"""
+    y = Path(os.environ.get('KURGU_NAFNET') or Path.home() / '.local' / 'nafnet') / 'netlestir'
+    return y if sys.platform == 'darwin' and y.is_file() and (y.parent / 'NAFNet_REDS.mlmodelc').exists() else None
+
+
+def sarsinti_bilgi():
+    # karoSn: 384×384 karo başına süre (Apple M2 ölçümü)
+    return {'mac': sys.platform == 'darwin', 'var': bool(netlestir_yolu()), 'karoSn': 0.1}
+
+
 def modeller():
     esrgan = esrgan_yolu()
     sonuc = {}
@@ -139,7 +150,9 @@ def ayar_dogrula(a):
         raise Hata('Geçersiz ayar: performans')
     if set(a['filtre']) - set(FILTRELER):
         raise Hata('Bilinmeyen filtre.')
-    return {'model': a['model'], 'cozunurluk': coz, 'ozel': _tam(a.get('ozel', 1080), 144, 2160, 'özel çözünürlük') if coz == 'ozel' else 0,
+    if not isinstance(a.get('sarsinti', False), bool):
+        raise Hata('Geçersiz ayar: sarsıntı')
+    return {'model': a['model'], 'sarsinti': a.get('sarsinti', False), 'cozunurluk': coz, 'ozel': _tam(a.get('ozel', 1080), 144, 2160, 'özel çözünürlük') if coz == 'ozel' else 0,
             'performans': a.get('performans', 'dengeli'), 'kod': disaaktar.kodlama_dogrula({**a, 'kalite': a.get('cikti', 'yuksek')}), 'ai': _tam(a.get('ai', 100), 10, 100, 'AI gücü'),
             'filtre': {k: _tam(a['filtre'].get(k, 0), 0, 100, k) for k in FILTRELER}}
 
@@ -209,8 +222,10 @@ def denetle(medya, ayar):
     b = medya['bilgi']
     if not modeller()[ayar['model']]['var']:
         raise Hata('Seçilen AI modeli kurulu değil. Kurulum README dosyasında; istersen "AI kapalı" seç.', 'model-yok', 503)
-    if ayar['model'] != 'yok' and b['w'] * b['h'] > AZAMI_AI_PIKSEL:
-        raise Hata('AI modelleri en fazla Full HD video işler. Bu video zaten daha büyük; "AI kapalı" seçebilirsin.', 'cok-buyuk')
+    if ayar['sarsinti'] and not netlestir_yolu():
+        raise Hata('Sarsıntı bulanıklığı giderme kurulu değil. Kurulum README dosyasında.', 'model-yok', 503)
+    if (ayar['model'] != 'yok' or ayar['sarsinti']) and b['w'] * b['h'] > AZAMI_AI_PIKSEL:
+        raise Hata('AI modelleri en fazla Full HD video işler. Bu video zaten daha büyük; "AI kapalı" seçip sarsıntı gidermeyi kapatabilirsin.', 'cok-buyuk')
 
 
 class Iyilestir(Is):
@@ -252,13 +267,13 @@ class Iyilestir(Is):
         if not self.medya:
             return {}
         a = self.ayar
-        return {'onizleme': self.onizleme, 'w': self.w, 'h': self.h, 'ai': bool(self.olcek), 'olcek': self.olcek, 'klasik': self.klasik,
+        return {'onizleme': self.onizleme, 'w': self.w, 'h': self.h, 'ai': bool(self.olcek), 'sarsinti': a['sarsinti'], 'olcek': self.olcek, 'klasik': self.klasik,
                 'medya': self.medya['id'], 'bas': self.bas, 'fps': self.medya['bilgi']['fps'] if self.sure != 0 else 1, 'dosyaAdi': self.dosya_adi(),
                 'model': MODELLER[a['model']]['ad'], 'filtreler': {FILTRELER[f][0]: v for f, v in a['filtre'].items() if v},
                 'kap': a['kod']['kap'], 'codec': a['kod']['codec']}
 
     def dosya_adi(self):
-        return '%s_%dp%s.%s' % (govde(self.medya['ad']), min(self.w, self.h), '_AI' if self.olcek else '', self.ayar['kod']['kap'])
+        return '%s_%dp%s.%s' % (govde(self.medya['ad']), min(self.w, self.h), '_AI' if self.olcek or self.ayar['sarsinti'] else '', self.ayar['kod']['kap'])
 
     # -- işlem
     def aralik(self):
@@ -273,10 +288,18 @@ class Iyilestir(Is):
                        (['-frames:v', '1'] if self.sure == 0 else []) + ['-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'],
                        'cozucu.log', stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
 
+    def netlestirici(self, coz):
+        """Çözülen kareleri büyütmeden önce NAFNet'ten geçirir; kare sayısı ve sırası değişmez."""
+        b = self.medya['bilgi']
+        p = self.ac([str(netlestir_yolu()), str(b['w']), str(b['h'])], 'netlestir.log', stdin=coz.stdout, stdout=subprocess.PIPE)
+        coz.stdout.close()      # program kapanırsa çözücü de beklemeden kapansın
+        return p
+
     def kodlayici(self):
         b, a = self.medya['bilgi'], self.ayar
         fps = '1' if self.sure == 0 else b['fpsKesir']
-        karistir = self.olcek and a['ai'] < 100
+        # Sarsıntı giderildiyse orijinal karıştırılmaz: bulanık kenarlar geri gelirdi
+        karistir = self.olcek and a['ai'] < 100 and not a['sarsinti']
         k = [arac('ffmpeg'), '-v', 'error', '-y']
         if self.olcek:
             k += ['-f', 'image2pipe', '-c:v', 'png', '-framerate', fps, '-i', 'pipe:0']
@@ -345,7 +368,7 @@ class Iyilestir(Is):
                 uyanik.wait()
         for ad in ('g', 'c'):
             shutil.rmtree(self.klasor / ad, ignore_errors=True)
-        if self.kare >= 8:
+        if self.kare >= 8 and not self.ayar['sarsinti']:
             b = self.medya['bilgi']
             MODELLER[self.ayar['model']]['hiz'] = b['w'] * b['h'] * self.kare / (time.time() - self.basladi)
 
@@ -357,7 +380,10 @@ class Iyilestir(Is):
         grup = 1
         if self.olcek:
             grup = 4 if self.ayar['model'] == 'kaliteli' else int(_sinirla(500e6 // (boy * self.olcek ** 2 * 0.6), 4, 12 if self.eco else 48))
-        coz, kod = self.cozucu(), self.kodlayici()
+        coz = self.cozucu()
+        net = self.netlestirici(coz) if self.ayar['sarsinti'] else None
+        kareler = (net or coz).stdout
+        kod = self.kodlayici()
         giris, cikis = self.klasor / 'g', self.klasor / 'c'
         giris.mkdir()
         cikis.mkdir()
@@ -368,7 +394,7 @@ class Iyilestir(Is):
                 disk_kontrol(self.klasor)
                 adet = 0
                 while adet < grup:
-                    kare = coz.stdout.read(boy)
+                    kare = kareler.read(boy)
                     if len(kare) < boy:
                         son = True
                         break
@@ -393,6 +419,8 @@ class Iyilestir(Is):
                 kod.wait(10)
                 raise Hata('Video kodlanamadı: ' + self.son_satir('kodlayici.log', str(e)))
             raise Hata('iptal')
+        if net and net.wait():
+            raise Hata('Sarsıntı bulanıklığı giderilemedi: ' + self.son_satir('netlestir.log'), 'islem')
         if coz.wait() or not self.kare:
             raise Hata('Video okunurken bozuk bölüme gelindi: ' + self.son_satir('cozucu.log', 'kare yok'))
         if kod.wait():

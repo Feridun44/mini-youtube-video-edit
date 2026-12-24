@@ -230,7 +230,7 @@ def hiz_siniri(sahip, sinir=40, sure=60):
 
 
 def bilgi():
-    return {'eksik': [a for a in ('ffmpeg', 'ffprobe', 'yt-dlp') if not arac_yolu(a)], 'modeller': kalite.modeller(),
+    return {'eksik': [a for a in ('ffmpeg', 'ffprobe', 'yt-dlp') if not arac_yolu(a)], 'modeller': kalite.modeller(), 'sarsinti': kalite.sarsinti_bilgi(),
             'filtreler': {k: {'ad': a, 'not': n} for k, (a, n) in kalite.FILTRELER.items()}, 'profiller': kalite.PROFILLER,
             'performans': {k: {'ad': a, 'not': n} for k, (a, n) in kalite.PERFORMANS.items()}, 'destek': disaaktar.destek(),
             'platformlar': kaynaklar.liste(), 'azamiBoyut': AZAMI_BOYUT, 'azamiSure': medya.AZAMI_SURE, 'azamiAi': kalite.AZAMI_AI_PIKSEL}
