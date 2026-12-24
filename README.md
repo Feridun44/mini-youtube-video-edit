@@ -18,7 +18,7 @@ Sonra tarayıcıda aç: **http://localhost:8080**
 
 ### Linkten Video ve MP4/MP3 indirme (isteğe bağlı)
 
-Linkten Video bölümü için FFmpeg, YouTube ve Instagram bağlantıları için ayrıca yt-dlp gerekir [yt-dlp](https://github.com/yt-dlp/yt-dlp) ve [FFmpeg](https://ffmpeg.org). İkisi de ücretsizdir:
+Linkten Video bölümü için FFmpeg, YouTube, Instagram ve X bağlantıları için ayrıca yt-dlp gerekir [yt-dlp](https://github.com/yt-dlp/yt-dlp) ve [FFmpeg](https://ffmpeg.org). İkisi de ücretsizdir:
 
 - macOS: `brew install yt-dlp ffmpeg`
 - Windows: `winget install yt-dlp.yt-dlp Gyan.FFmpeg`
@@ -58,7 +58,7 @@ Betik [NAFNet](https://github.com/megvii-research/NAFNet) modelinin (MIT) [Core 
   - **Kes ve Dönüştür:** kare hassasiyetinde çok bölümlü kesim, hız, döndürme, kırpma, en-boy oranı, bulanık ya da renkli arka plan, siyah bant; MP4, MOV, WebM, MKV ve H.264, H.265, VP9, AV1; yeniden kodlamadan biçim değiştirme
   - **Toplu İşlem:** çok bağlantı ve dosya, video başına profil, sıralı kuyruk, sıra değiştirme, iptal, tekrar deneme
   - **İşlem Geçmişi:** sonuçlar ve geçici dosya temizliği
-- **MP4/MP3 indirme:** YouTube ve Instagram linkinden MP4 (1080p/720p/480p) ya da MP3; bilgisayara kaydet veya doğrudan kurguya ekle
+- **MP4/MP3 indirme:** YouTube, Instagram ve X linkinden MP4 (1080p/720p/480p) ya da MP3; bilgisayara kaydet veya doğrudan kurguya ekle
 - **Video:** birden çok videoyu ekleyip birleştirme, zaman çizelgesinde sürükleyerek sıralama, kenardan sürükleyerek kesme, bölme, klip başına ses
 - **Fotoğraf:** fotoğrafı klip olarak ekleme (süre ayarı, yavaş yakınlaşma) ya da videonun üstüne görsel katmanı (logo, çıkartma; boyut, saydamlık, köşe, gölge, giriş/çıkış animasyonu)
 - **Fotoğraflardan video:** 6 hazır stil, toplu süre (15/30/60 sn, seslendirmeye ya da müziğin ritmine), karışık kamera hareketi, çerçeve (beyaz, polaroid, yuvarlak), sıralama (ad, tarih, ters, karışık), fotoğraf başına yazı, başta/sonda karartma
@@ -95,13 +95,16 @@ Betik [NAFNet](https://github.com/megvii-research/NAFNet) modelinin (MIT) [Core 
 | Doğrudan https MP4, MOV, WebM, MKV | Aktarılır |
 | YouTube, Shorts, Instagram, Reels | yt-dlp ile aktarılır; giriş isteyen, gizli, canlı ve DRM'li içerik desteklenmez |
 | Dropbox, Google Drive | Herkese açık tek dosya aktarılır; Drive büyük dosyalarda uyarı sayfası gösterirse aktarılamaz |
-| TikTok, Facebook, X, Vimeo, Reddit, Twitch, OneDrive | Yalnızca tanınır; resmi indirme yolu gösterilir |
+| X / Twitter | Herkese açık tek gönderi için x.com veya twitter.com linkini yapıştır. Birden çok video varsa ilk video alınır. Belirli bir videoyu seçmek için sonu `/video/2` gibi bir bağlantı kullan. |
+| TikTok, Facebook, Vimeo, Reddit, Twitch, OneDrive | Yalnızca tanınır; resmi indirme yolu gösterilir |
 
 - **Olmayanlar:** AI FPS artırma, yüz iyileştirme, odak kaçması düzeltme, akıllı kırpma, 8K AI çıktı, HDR koruma. FPS yalnızca düşürülebilir.
 - **Dosyalar:** her video ve sonuç sayfayı açan tarayıcı oturumuna aittir. Geçici dosyalar sayfa kapandıktan 30 dakika sonra, indirilmemiş sonuçlar 24 saat sonra, sunucu kapanınca hemen silinir. Asıl dosyana dokunulmaz.
 - **Güvenlik:** sunucu yalnızca bu bilgisayarı dinler ve başka sitelerden gelen istekleri reddeder. Doğrudan bağlantılarda yalnızca https açılır; yerel ağ adresleri her yönlendirmede engellenir. FFmpeg girdileri ağa ya da başka dosyaya erişemez.
 - **Web'de yayınlama:** işlem motoru Python ve FFmpeg ister; GitHub Pages gibi statik sitelerde Linkten Video çalışmaz. Kod yerel kullanım içindir: internete açmadan önce kullanıcı girişi, kullanıcı başına kota ve süreç yalıtımı eklenmelidir.
 - **Kod yapısı:** `servisler/` işlem motoru (kaynaklar, medya, kalite, disaaktar, isler), `arayuz/` sekmeler, `sunucu.py` HTTP katmanı.
+
+X bağlantıları için giriş bilgisi, çerez veya ücretli API kullanılmaz. Giriş, gizlilik ve erişim kısıtları nedeniyle bazı gönderiler aktarılamayabilir. Yalnızca erişim ve indirme iznin olan içerikleri [X kullanım koşullarına](https://x.com/tr/tos) uygun şekilde aktar. X, önceden yazılı izin olmadan otomatik veri toplamayı yasaklıyor.
 
 ## Notlar
 
@@ -113,7 +116,7 @@ Betik [NAFNet](https://github.com/megvii-research/NAFNet) modelinin (MIT) [Core 
 - Fontlar: Anton, Bebas Neue, Montserrat, Poppins Google Fonts'tan yüklenir (SIL Open Font License). Impact, Arial ve Georgia sistem fontlarıdır, bilgisayarında yoksa yedek font kullanılır.
 - Otomatik altyazı için [Transformers.js](https://github.com/huggingface/transformers.js) (Apache-2.0) ve Whisper modeli (MIT) ilk kullanımda indirilir: "Hızlı" base (~80 MB) veya "Daha doğru" small (~250 MB). Sonra tarayıcı önbelleğinde kalır. Altyazı SRT ya da düz metin (TXT) olarak indirilebilir.
 - MP4 dönüştürme için [Mediabunny](https://mediabunny.dev) (MPL-2.0) dışa aktarma sırasında CDN'den yüklenir; bunun için internet gerekir. İnternet yoksa ham kayıt indirilir.
-- Bu proje YouTube, Google veya Instagram ile bağlantılı değildir.
+- Bu proje YouTube, Google, Instagram veya X ile bağlantılı değildir.
 
 ## Lisans
 

@@ -20,7 +20,7 @@ from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 from servisler import isler
-from servisler.kaynaklar import hata_cevir, link_coz
+from servisler.kaynaklar import hata_cevir, kaynak_kisitlari, link_coz
 from servisler.surec import Hata
 
 KOK = Path(__file__).resolve().parent
@@ -60,7 +60,7 @@ class Is:
         return {'durum': self.durum, 'yuzde': self.yuzde, 'hata': self.hata, 'ad': self.dosya.name if self.dosya else ''}
 
     def komut(self):
-        k = [arac_yolu('yt-dlp'), '--ignore-config', '--no-playlist', '--playlist-items', '1', '--newline', '--no-colors',
+        k = [arac_yolu('yt-dlp'), '--ignore-config', *kaynak_kisitlari(self.link), '--no-playlist', '--playlist-items', '1', '--newline', '--no-colors',
              '--encoding', 'utf-8', '--windows-filenames', '--match-filters', '!is_live',
              '--ffmpeg-location', arac_yolu('ffmpeg'), '-P', self.klasor, '-o', '%(title).120B.%(ext)s',
              '--progress-template', 'download:ILERLEME|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|'

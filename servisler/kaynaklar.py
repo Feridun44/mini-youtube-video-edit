@@ -27,6 +27,9 @@ KALITELER = (144, 240, 360, 480, 720, 1080, 1440, 2160, 4320)
 YT_ALANLAR = {'youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be'}
 # Tek istemci sorgulanır, kullanılmayan akış listeleri atlanır: aynı kaliteler yaklaşık yarı sürede gelir.
 YT_HIZLI = ('--extractor-args', 'youtube:player_client=visionos;skip=hls,dash,translated_subs')
+X_ALANLAR = {onek + alan for alan in ('x.com', 'twitter.com') for onek in ('', 'www.', 'mobile.', 'm.')}
+X_GONDERI = 'https://x.com/i/status/'
+X_KISITLARI = ('--use-extractors', '^twitter$')
 IG_ALANLAR = {'instagram.com', 'www.instagram.com', 'm.instagram.com'}
 
 
@@ -50,9 +53,9 @@ def ayir(link):
 
 
 def link_coz(link):
-    """YouTube/Instagram linkini kimliğinden yeniden kurar; liste, kanal ya da başka site indirilemez."""
+    """YouTube, Instagram veya X bağlantısını kimliğinden yeniden kurar; liste, kanal ya da başka site indirilemez."""
     try:
-        p, alan, _ = ayir(link)
+        p, alan, port = ayir(link)
     except Hata as e:
         raise ValueError(str(e))
     if alan in YT_ALANLAR:
@@ -71,11 +74,23 @@ def link_coz(link):
         if m:
             return 'https://www.instagram.com/p/%s/' % m.group(1)
         raise ValueError('Tek bir Instagram gönderisinin ya da Reels videosunun linkini yapıştır.')
-    raise ValueError('Yalnızca YouTube ve Instagram linkleri desteklenir.')
+    if alan in X_ALANLAR:
+        m = re.fullmatch(r'/(?:[a-zA-Z0-9_]{1,15}|i/web)/status/([1-9][0-9]{0,19})(/video/[1-4])?/?', p.path)
+        if m and port in (None, 443 if p.scheme == 'https' else 80):
+            return X_GONDERI + m[1] + (m[2] or '')
+        raise ValueError('Tek bir X gönderisinin bağlantısını yapıştır. Örnek: https://x.com/kullanici/status/123')
+    raise ValueError('YouTube, Instagram veya X gönderisi bağlantısı gerekli.')
+
+
+def kaynak_kisitlari(url):
+    # Videosuz bir gönderideki harici bağlantıyı başka bir çıkarıcıya aktarma.
+    return X_KISITLARI if url.startswith(X_GONDERI) else ()
 
 
 def hata_cevir(metin):
     k = metin.lower()
+    if 'no suitable extractor' in k or 'is not a video' in k:
+        return 'Gönderide doğrudan indirilebilen video bulunamadı.'
     if 'private' in k:
         return 'Bu içerik gizli, indirilemiyor.'
     if any(s in k for s in ('login', 'sign in', 'cookies', 'rate-limit', 'empty media response')):
@@ -263,7 +278,7 @@ class YtDlp(Adaptor):
     def _sorgula(self, url, ek=()):
         try:
             r = subprocess.run([arac('yt-dlp'), '--ignore-config', '--no-playlist', '--playlist-items', '1', '--no-colors', '--encoding', 'utf-8',
-                                *ek, '-J', '--', url], stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8', errors='replace', timeout=90)
+                                *kaynak_kisitlari(url), *ek, '-J', '--', url], stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8', errors='replace', timeout=90)
         except subprocess.TimeoutExpired:
             raise Hata('Site zamanında yanıt vermedi. Yeniden dene.', 'baglanti')
         try:
@@ -290,7 +305,8 @@ class YtDlp(Adaptor):
         return max(dosyalar, key=lambda d: d.stat().st_size), a['baslik']
 
     def _indir(self, is_, hedef, secenek, kaynak):
-        p = is_.ac([arac('yt-dlp'), '--ignore-config', '--no-playlist', '--playlist-items', '1', '--newline', '--no-colors', '--encoding', 'utf-8',
+        kisitlar = X_KISITLARI if self.kod == 'x' else ()
+        p = is_.ac([arac('yt-dlp'), '--ignore-config', *kisitlar, '--no-playlist', '--playlist-items', '1', '--newline', '--no-colors', '--encoding', 'utf-8',
                     '--match-filters', '!is_live', '--ffmpeg-location', arac('ffmpeg'), '--max-filesize', str(AZAMI_BOYUT), '--retries', '5', '--continue',
                     '-P', str(hedef), '-o', 'video.%(ext)s', '-f', secenek['bicim'], '--merge-output-format', 'mp4/mkv',
                     '--progress-template', 'download:ILERLEME|%(progress.downloaded_bytes)s|%(progress.speed)s|%(info.format_id)s', *kaynak],
@@ -472,9 +488,9 @@ _KENDIN = 'Kendi videonsa platformun kendi indirme seçeneğini kullan.'
 ADAPTORLER = [
     YtDlp('youtube', 'YouTube', ('youtube.com', 'youtu.be')),
     YtDlp('instagram', 'Instagram', ('instagram.com',)),
+    YtDlp('x', 'X / Twitter', ('x.com', 'twitter.com')),
     Algilanan('tiktok', 'TikTok', ('tiktok.com',), 'Videoda Paylaş > Videoyu kaydet seçeneğini kullan.'),
     Algilanan('facebook', 'Facebook', ('facebook.com', 'fb.watch'), _KENDIN),
-    Algilanan('x', 'X / Twitter', ('x.com', 'twitter.com'), _KENDIN),
     Algilanan('vimeo', 'Vimeo', ('vimeo.com',), 'Sahibi izin verdiyse video sayfasındaki İndir düğmesini kullan.'),
     Algilanan('reddit', 'Reddit', ('reddit.com', 'redd.it'), _KENDIN),
     Algilanan('twitch', 'Twitch', ('twitch.tv',), 'Kendi yayınını Video Yapımcısı sayfasından indir.'),
