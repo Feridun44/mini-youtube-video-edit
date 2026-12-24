@@ -299,7 +299,7 @@ label.chk input{width:16px;flex:0 0 auto}
   #qFormats button{font-size:10px}
 }
 </style>
-<link rel="stylesheet" href="kalite.css">
+<link rel="stylesheet" href="arayuz/video.css">
 </head>
 <body>
 <div id="app" class="quick">
@@ -309,6 +309,7 @@ label.chk input{width:16px;flex:0 0 auto}
     <button id="quickMode" aria-pressed="true">Hızlı Edit</button>
     <button id="advancedMode" aria-pressed="false">Gelişmiş Editör</button>
   </div>
+  <button id="lvOpen" title="Video Import &amp; Enhance">Linkten Video</button>
   <div id="info" hidden>0 klip · 0:00 · 1080×1920</div>
   <span id="saveState" class="mono" title="Çalışman bu tarayıcıda otomatik kaydedilir"></span>
   <button id="btnUndo" class="ghost" title="Geri al (Ctrl/Cmd+Z)" aria-label="Geri al" disabled>↶</button>
@@ -331,7 +332,7 @@ label.chk input{width:16px;flex:0 0 auto}
   <div class="hint" id="dlHelp" hidden></div>
   <p class="hint">Yalnızca kendi içeriğini ya da izinli içeriği indir. MP3, kurguya arka plan müziği olarak eklenir.</p>
 </dialog>
-<dialog id="kaBox" aria-labelledby="kaTitle"></dialog>
+<dialog id="lvBox" aria-labelledby="lvBaslik"></dialog>
 <main>
   <aside id="quick" class="panel" aria-label="Hızlı Edit">
     <div class="qHead"><h3>Medya</h3><button id="qLink">MP4/MP3 indirme</button><button id="qAdd">＋ Ekle</button></div>
@@ -3492,13 +3493,14 @@ $('qRemove').onclick = () => quickChange(() => deleteText(quickTitle()));
 $('qList').append($('clipList'));
 
 window.__kurgu = S; // test için
-// kalite.js'in kurguya eriştiği tek yer
+$('lvOpen').onclick = $('kaOpen').onclick = () => toast('Bu bölüm için siteyi baslat dosyasıyla aç.'); // arayuz/ana.js yüklenince değiştirir
+// Linkten Video'nun (arayuz/) kurguya eriştiği tek yer
 window.KurguKopru = {toast, ekle: addVideoFiles, secili: () => { const c = CLIPS[S.sel] && S.clips.includes(CLIPS[S.sel]) ? CLIPS[S.sel] : S.clips.find(x => !x.el.isPhoto);
   return c && !c.el.isPhoto ? {ad: c.name, src: c.el.src} : null; }};
 refresh(); requestAnimationFrame(tick);
 restoreProject();
 })();
 </script>
-<script src="kalite.js"></script>
+<script type="module" src="arayuz/ana.js"></script>
 </body>
 </html>

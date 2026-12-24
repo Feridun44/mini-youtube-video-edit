@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kurgu Masası yerel sunucusu: siteyi açar, linkten indirme ve AI Kalite Artırıcı isteklerini yürütür.
+"""Kurgu Masası yerel sunucusu: siteyi açar, MP4/MP3 indirme ve Linkten Video isteklerini yürütür.
 
 Kullanım: python3 sunucu.py [port]
 Yalnızca bu bilgisayardan erişilir. İndirme için yt-dlp ve ffmpeg gerekir;
@@ -17,16 +17,18 @@ import tempfile
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, quote, urlsplit
+from urllib.parse import quote, urlsplit
 
-import kalite
+from servisler import isler
+from servisler.kaynaklar import hata_cevir, link_coz
+from servisler.surec import Hata
 
 KOK = Path(__file__).resolve().parent
 KALITELER = (1080, 720, 480)
-YT_ALANLAR = {'youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com'}
-IG_ALANLAR = {'instagram.com', 'www.instagram.com', 'm.instagram.com'}
 ISLER = {}
 KILIT = threading.Lock()
+YENI_API = re.compile(r'/api/(bilgi|media|video|jobs)(/|\?|$)')
+OTURUMLAR = {}      # sayfa açılınca verilen anahtarlar; Linkten Video dosyaları bunlara aittir
 
 # Finder'dan açılınca Homebrew klasörü PATH'te olmayabilir
 if os.name != 'nt':
@@ -39,57 +41,6 @@ def arac_yolu(ad):
 
 def eksik_araclar():
     return [ad for ad in ('yt-dlp', 'ffmpeg') if not arac_yolu(ad)]
-
-
-def link_coz(link):
-    """Linki tanır ve kimliğinden yeniden kurar; böylece liste, kanal ya da başka site indirilemez."""
-    if not isinstance(link, str) or not link.strip():
-        raise ValueError('Bir link yapıştır.')
-    link = link.strip()
-    if '://' not in link:
-        link = 'https://' + link
-    try:
-        p = urlsplit(link)
-        alan = (p.hostname or '').lower()
-    except ValueError:
-        raise ValueError('Link okunamadı.')
-    if p.scheme not in ('http', 'https') or p.username is not None:
-        raise ValueError('Link okunamadı.')
-    if alan in YT_ALANLAR or alan == 'youtu.be':
-        if alan == 'youtu.be':
-            kimlik = p.path.strip('/')
-        elif p.path == '/watch':
-            kimlik = parse_qs(p.query).get('v', [''])[0]
-        else:
-            m = re.match(r'/(?:shorts|live|embed)/([^/]+)', p.path)
-            kimlik = m.group(1) if m else ''
-        if re.fullmatch(r'[A-Za-z0-9_-]{11}', kimlik):
-            return 'https://www.youtube.com/watch?v=' + kimlik
-        raise ValueError('Tek bir YouTube videosunun linkini yapıştır. Kanal ve oynatma listesi desteklenmez.')
-    if alan in IG_ALANLAR:
-        m = re.match(r'/(?:[\w.]+/)?(?:p|reels?|tv)/([A-Za-z0-9_-]+)', p.path)
-        if m:
-            return 'https://www.instagram.com/p/%s/' % m.group(1)
-        raise ValueError('Tek bir Instagram gönderisinin ya da Reels videosunun linkini yapıştır.')
-    raise ValueError('Yalnızca YouTube ve Instagram linkleri desteklenir.')
-
-
-def hata_cevir(metin):
-    k = metin.lower()
-    if 'private' in k:
-        return 'Bu içerik gizli, indirilemiyor.'
-    if any(s in k for s in ('login', 'sign in', 'cookies', 'rate-limit', 'empty media response')):
-        return 'Site bu içerik için giriş istiyor. Giriş gerektiren içerikler desteklenmiyor.'
-    if any(s in k for s in ('unable to download webpage', 'getaddrinfo', 'timed out', 'nodename')):
-        return 'Siteye bağlanılamadı. İnternetini kontrol edip yeniden dene.'
-    if 'unavailable' in k or 'not available' in k or '404' in k:
-        return 'İçerik bulunamadı ya da kaldırılmış.'
-    if 'no video' in k:
-        return 'Bu gönderide video yok.'
-    if '403' in k or 'unable to extract' in k or 'requested format' in k:
-        return 'Site indirmeye izin vermedi. yt-dlp programını güncelleyip yeniden dene.'
-    satirlar = [s for s in metin.splitlines() if s.startswith('ERROR:')]
-    return 'İndirilemedi. ' + (satirlar[-1][7:207] if satirlar else 'Yeniden dene.')
 
 
 class Is:
@@ -198,10 +149,13 @@ def temizle():
     for i in list(ISLER.values()):
         i.sil()
     ISLER.clear()
-    kalite.temizle()
+    isler.temizle()
 
 
 class Istek(SimpleHTTPRequestHandler):
+    # Windows kayıt defteri .js için yanlış tür verebilir; tarayıcı o zaman modülü çalıştırmaz
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, '.js': 'text/javascript'}
+
     def __init__(self, *a, **k):
         super().__init__(*a, directory=str(KOK), **k)
 
@@ -212,6 +166,13 @@ class Istek(SimpleHTTPRequestHandler):
         # Güncellemeden sonra tarayıcı eski sayfayı göstermesin
         if not self.path.startswith('/api/'):
             self.send_header('Cache-Control', 'no-cache')
+            if urlsplit(self.path).path in ('/', '/index.html') and not self.oturum():
+                with KILIT:
+                    while len(OTURUMLAR) >= 500:
+                        OTURUMLAR.pop(next(iter(OTURUMLAR)))
+                    yeni = secrets.token_urlsafe(32)
+                    OTURUMLAR[yeni] = True
+                self.send_header('Set-Cookie', '%s=%s; Path=/; HttpOnly; SameSite=Strict' % (self.cerez_adi(), yeni))
         super().end_headers()
 
     def json(self, veri, kod=200):
@@ -223,6 +184,29 @@ class Istek(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(g)
 
+    def cerez_adi(self):
+        return 'kurgu_%d' % self.server.server_address[1]
+
+    def oturum(self):
+        adaylar = re.findall(r'(?:^|;\s*)%s=([\w-]+)' % self.cerez_adi(), self.headers.get('Cookie', ''))
+        return next((a for a in adaylar if a in OTURUMLAR), None)
+
+    def linkten_video(self, islev):
+        """servisler/isler.py API'sini oturum ve ortak hata biçimiyle çağırır."""
+        try:
+            sahip = self.oturum()
+            if not sahip:
+                raise Hata('Oturum bulunamadı. Sayfayı yenile.', 'oturum', 401)
+            islev(self, urlsplit(self.path).path, sahip)
+        except Hata as e:
+            self.close_connection = True
+            self.json({'hata': str(e), 'kod': e.kod}, e.durum)
+        except (BrokenPipeError, ConnectionResetError):
+            self.close_connection = True
+        except Exception as e:  # iç ayrıntı istemciye gitmez
+            print('Sunucu hatası:', type(e).__name__, file=sys.stderr)
+            self.json({'hata': 'Beklenmeyen bir hata oldu. Yeniden dene.', 'kod': 'beklenmeyen'}, 500)
+
     def yerel_mi(self):
         """Başka bir sitenin bu sunucuyu kullanmasını engeller."""
         port = self.server.server_address[1]
@@ -230,21 +214,52 @@ class Istek(SimpleHTTPRequestHandler):
         kaynak = self.headers.get('Origin')
         return self.headers.get('Host', '') in izinli and (kaynak is None or kaynak in {'http://' + h for h in izinli})
 
-    def dosya_gonder(self, yol, tur, ad):
+    def dosya_gonder(self, yol, tur, ad=None):
+        """Dosyayı akıtır. ad verilirse indirme, verilmezse oynatma içindir; oynatıcı için Range desteklenir. Tamamı gittiyse True."""
         try:
             f = open(yol, 'rb')
         except OSError:
-            return self.json({'hata': 'Dosya silinmiş, yeniden oluştur.'}, 404)
+            self.json({'hata': 'Dosya silinmiş, yeniden oluştur.', 'kod': 'dosya-yok'}, 404)
+            return False
         with f:
-            self.send_response(200)
+            boy = os.fstat(f.fileno()).st_size
+            bas, son = 0, boy - 1
+            m = re.fullmatch(r'bytes=(\d*)-(\d*)', self.headers.get('Range', ''))
+            if m and any(m.groups()):
+                if m.group(1):
+                    bas, son = int(m.group(1)), min(int(m.group(2) or son), son)
+                else:
+                    bas = max(0, boy - int(m.group(2)))
+                if bas > son:
+                    self.send_response(416)
+                    self.send_header('Content-Range', 'bytes */%d' % boy)
+                    self.send_header('Content-Length', '0')
+                    self.end_headers()
+                    return False
+                self.send_response(206)
+                self.send_header('Content-Range', 'bytes %d-%d/%d' % (bas, son, boy))
+            else:
+                self.send_response(200)
             self.send_header('Content-Type', tur)
-            self.send_header('Content-Length', str(os.fstat(f.fileno()).st_size))
-            self.send_header('Content-Disposition', "attachment; filename*=UTF-8''" + quote(ad, safe=''))
+            self.send_header('Content-Length', str(son - bas + 1))
+            self.send_header('Accept-Ranges', 'bytes')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('Cache-Control', 'no-store')
+            if ad:
+                self.send_header('Content-Disposition', "attachment; filename*=UTF-8''" + quote(ad, safe=''))
             self.end_headers()
+            f.seek(bas)
+            kalan = son - bas + 1
             try:
-                shutil.copyfileobj(f, self.wfile)
+                while kalan > 0:
+                    p = f.read(min(kalan, 1 << 18))
+                    if not p:
+                        return False
+                    self.wfile.write(p)
+                    kalan -= len(p)
             except (BrokenPipeError, ConnectionResetError):
-                pass
+                return False
+            return son == boy - 1
 
     def json_oku(self):
         """JSON gövdeyi okur; hatalıysa yanıtı kendisi verir ve None döndürür."""
@@ -268,8 +283,8 @@ class Istek(SimpleHTTPRequestHandler):
             return super().do_GET()
         if not self.yerel_mi():
             return self.json({'hata': 'İzin yok.'}, 403)
-        if yol.startswith('/api/kalite/'):
-            return kalite.istek_get(self)
+        if YENI_API.match(yol):
+            return self.linkten_video(isler.get)
         if yol == '/api/durum':
             return self.json({'eksik': eksik_araclar(), 'sistem': sys.platform})
         i = self.is_bul()
@@ -285,8 +300,8 @@ class Istek(SimpleHTTPRequestHandler):
     def do_POST(self):
         if not self.yerel_mi():
             return self.json({'hata': 'İzin yok.'}, 403)
-        if self.path.startswith('/api/kalite/'):
-            return kalite.istek_post(self)
+        if YENI_API.match(self.path):
+            return self.linkten_video(isler.post)
         veri = self.json_oku()
         if veri is None:
             return
@@ -316,6 +331,13 @@ class Istek(SimpleHTTPRequestHandler):
         for o in eskiler:
             o.sil()
         self.json({'id': yeni.id})
+
+    def do_DELETE(self):
+        if not self.yerel_mi():
+            return self.json({'hata': 'İzin yok.'}, 403)
+        if YENI_API.match(self.path):
+            return self.linkten_video(isler.delete)
+        self.json({'hata': 'Bulunamadı.'}, 404)
 
 
 def sunucu_kur(port):
