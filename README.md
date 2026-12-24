@@ -1,6 +1,6 @@
 # Mini YouTube Video Edit
 
-Tarayıcıda çalışan, kurulum gerektirmeyen basit video düzenleyici. Editör tek dosyadır (`index.html`); `sunucu.py` siteyi yalnızca kendi bilgisayarında açar. Videon bilgisayarından çıkmaz.
+Tarayıcıda çalışan, kurulum gerektirmeyen basit video düzenleyici. Editör `index.html` dosyasındadır; `sunucu.py` siteyi yalnızca kendi bilgisayarında açar. Videon bilgisayarından çıkmaz.
 
 ## Hızlı başlat
 
@@ -27,8 +27,19 @@ YouTube ve Instagram linkinden MP4/MP3 indirmek için [yt-dlp](https://github.co
 
 > Mikrofonla kayıt için siteyi `localhost` üzerinden açman gerekir; `index.html`'i doğrudan dosya olarak açarsan tarayıcı mikrofona izin vermez.
 
+### AI Kalite Artırıcı (isteğe bağlı)
+
+Düşük çözünürlüklü videoyu kendi bilgisayarında netleştirir. FFmpeg (yukarıda) ve ücretsiz [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) gerekir:
+
+1. [Real-ESRGAN v0.2.5.0](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0) sayfasından sistemine uygun `realesrgan-ncnn-vulkan` zip dosyasını indir.
+2. İçindekileri (program ve `models` klasörü) `~/.local/realesrgan/` ya da proje içindeki `realesrgan/` klasörüne çıkar. macOS ve Linux'ta programa izin ver: `chmod +x realesrgan-ncnn-vulkan`.
+3. Siteyi yeniden başlat. Başka bir yerdeyse `KURGU_REALESRGAN` ortam değişkenine programın yolunu yaz.
+
+Apple M2'de 1080p çıktı için ölçülen hız: 480p kaynakta Hızlı model saniyede yaklaşık 2,2 kare (30 sn'lik 30 fps video yaklaşık 7 dk); Kaliteli model kare başına yaklaşık 10-13 sn.
+
 ## Özellikler
 
+- **AI Kalite Artırıcı:** video analizi ve ayar önerisi, 1x-4x AI büyütme, 4K'ya kadar çıktı, 9 hazır mod, 10 ayrı filtre, gerçek önizleme, önce/sonra çizgisi, iptal; orijinal ses korunur
 - **MP4/MP3 indirme:** YouTube ve Instagram linkinden MP4 (1080p/720p/480p) ya da MP3; bilgisayara kaydet veya doğrudan kurguya ekle
 - **Video:** birden çok videoyu ekleyip birleştirme, zaman çizelgesinde sürükleyerek sıralama, kenardan sürükleyerek kesme, bölme, klip başına ses
 - **Fotoğraf:** fotoğrafı klip olarak ekleme (süre ayarı, yavaş yakınlaşma) ya da videonun üstüne görsel katmanı (logo, çıkartma; boyut, saydamlık, köşe, gölge, giriş/çıkış animasyonu)
@@ -61,6 +72,7 @@ YouTube ve Instagram linkinden MP4/MP3 indirmek için [yt-dlp](https://github.co
 
 ## Notlar
 
+- AI, kaybolan ayrıntıyı tahmin eder; çok düşük kaliteli videoda küçük yüz ve yazılar bozulabilir. 4 katın üstü klasik büyütmeyle tamamlanır. HDR video SDR'ye çevrilir. AI en fazla Full HD kaynak, 30 dakika ve 4 GB kabul eder.
 - Linkten indirme tek videoyu indirir; oynatma listesi, canlı yayın, gizli ve giriş isteyen içerikler desteklenmez. Yalnızca kendi içeriğini ya da izin aldığın içeriği indir; platform kuralları ve telif hakkı senin sorumluluğundadır.
 - Sunucu testleri: `python3 -m unittest discover -s testler`
 - Dışa aktarma gerçek zamanlıdır: 30 sn'lik video yaklaşık 30 sn sürer, sekmeyi açık tut.

@@ -299,6 +299,7 @@ label.chk input{width:16px;flex:0 0 auto}
   #qFormats button{font-size:10px}
 }
 </style>
+<link rel="stylesheet" href="kalite.css">
 </head>
 <body>
 <div id="app" class="quick">
@@ -330,10 +331,12 @@ label.chk input{width:16px;flex:0 0 auto}
   <div class="hint" id="dlHelp" hidden></div>
   <p class="hint">Yalnızca kendi içeriğini ya da izinli içeriği indir. MP3, kurguya arka plan müziği olarak eklenir.</p>
 </dialog>
+<dialog id="kaBox" aria-labelledby="kaTitle"></dialog>
 <main>
   <aside id="quick" class="panel" aria-label="Hızlı Edit">
     <div class="qHead"><h3>Medya</h3><button id="qLink">MP4/MP3 indirme</button><button id="qAdd">＋ Ekle</button></div>
     <div id="qList"></div>
+    <button id="kaOpen" style="width:100%;margin-bottom:16px">AI Kalite Artırıcı</button>
     <h3>Yayın formatı</h3>
     <div id="qFormats">
       <button data-ratio="9:16"><i></i>Shorts / Reels<small>9:16</small></button>
@@ -3489,9 +3492,13 @@ $('qRemove').onclick = () => quickChange(() => deleteText(quickTitle()));
 $('qList').append($('clipList'));
 
 window.__kurgu = S; // test için
+// kalite.js'in kurguya eriştiği tek yer
+window.KurguKopru = {toast, ekle: addVideoFiles, secili: () => { const c = CLIPS[S.sel] && S.clips.includes(CLIPS[S.sel]) ? CLIPS[S.sel] : S.clips.find(x => !x.el.isPhoto);
+  return c && !c.el.isPhoto ? {ad: c.name, src: c.el.src} : null; }};
 refresh(); requestAnimationFrame(tick);
 restoreProject();
 })();
 </script>
+<script src="kalite.js"></script>
 </body>
 </html>
