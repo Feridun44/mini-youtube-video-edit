@@ -308,7 +308,7 @@ class YtDlp(Adaptor):
         kisitlar = X_KISITLARI if self.kod == 'x' else ()
         p = is_.ac([arac('yt-dlp'), '--ignore-config', *kisitlar, '--no-playlist', '--playlist-items', '1', '--newline', '--no-colors', '--encoding', 'utf-8',
                     '--match-filters', '!is_live', '--ffmpeg-location', arac('ffmpeg'), '--max-filesize', str(AZAMI_BOYUT), '--retries', '5', '--continue',
-                    '-P', str(hedef), '-o', 'video.%(ext)s', '-f', secenek['bicim'], '--merge-output-format', 'mp4/mkv',
+                    '-P', str(hedef), '-o', 'video.%(ext)s', '-f', secenek['bicim'], '--merge-output-format', 'mp4',
                     '--progress-template', 'download:ILERLEME|%(progress.downloaded_bytes)s|%(progress.speed)s|%(info.format_id)s', *kaynak],
                    'indir.log', stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
         inenler = {}

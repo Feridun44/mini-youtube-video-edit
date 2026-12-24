@@ -569,6 +569,36 @@ class LinkTesti(Ortam):
                 d = self.son(self.json(yol, {'url': 'https://youtu.be/abcdefghijk'})['id'])
                 self.assertEqual((d['durum'], d['kod']), ('hata', 'sure'), d)
 
+    @unittest.skipUnless(shutil.which('yt-dlp'), 'yt-dlp yok')
+    def test_codec_bilinmese_de_mp4(self):
+        """X ses codec'ini bildirmez; yt-dlp bu yüzden MKV seçerdi ve dosya Mac'te oynatıcıda açılmazdı."""
+        uret(self.g / 'yalniz-goruntu.mp4', '-i', str(self.sesli), '-an', '-c', 'copy')
+        uret(self.g / 'yalniz-ses.mp4', '-i', str(self.sesli), '-vn', '-c', 'copy')
+
+        class Dosya(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(dosya):
+                g = (self.g / dosya.path[1:]).read_bytes()
+                dosya.send_response(200)
+                dosya.send_header('Content-Length', str(len(g)))
+                dosya.end_headers()
+                dosya.wfile.write(g)
+        s = ThreadingHTTPServer(('127.0.0.1', 0), Dosya)
+        self.addCleanup(s.server_close)
+        self.addCleanup(s.shutdown)
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+        kok = 'http://127.0.0.1:%d/' % s.server_address[1]
+        bicimler = [{'format_id': 'ses', 'url': kok + 'yalniz-ses.mp4', 'ext': 'mp4', 'protocol': 'http', 'vcodec': 'none', 'acodec': None},
+                    {'format_id': 'hls', 'url': kok + 'yalniz-goruntu.mp4', 'ext': 'mp4', 'protocol': 'http', 'vcodec': 'avc1.4D401F', 'acodec': 'none', 'width': 1280, 'height': 720}]
+        d = {'id': '1', 'title': 'x', 'extractor': 'twitter', 'extractor_key': 'Twitter', 'webpage_url': kok, 'duration': 1, 'formats': bicimler}
+        with mock.patch.object(kaynaklar.YtDlp, '_sorgula', lambda *a: d):
+            i = self.aktar('https://x.com/kisi/status/987')
+        self.assertEqual(i['durum'], 'bitti', i['hata'])
+        b = next(m for m in self.json('media') if m['id'] == i['medya'])['bilgi']
+        self.assertEqual((b['kap'], b['codec'], b['ses']), ('mov', 'h264', 'aac'))      # ffprobe MP4'e "mov,mp4,…" der
+
     def test_yt_hizli_yol(self):
         """Hızlı sorgu yeterse tek sorgu yapılır, indirme aynı bilgiyi kullanır; yetmezse tam sorguya dönülür."""
         g = Path(tempfile.mkdtemp())
