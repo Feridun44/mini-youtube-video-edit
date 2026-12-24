@@ -14,6 +14,7 @@ import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import sunucu
@@ -460,6 +461,46 @@ class LinkTesti(Ortam):
             self.assertEqual(json.loads(g).get('kod'), kod, (url, g))
         isler._ISTEKLER.clear()
         self.assertEqual(self.aktar('https://ornek.com/sahte.mp4')['kod'], 'bozuk')
+
+    def test_yt_hizli_yol(self):
+        """Hızlı sorgu yeterse tek sorgu yapılır, indirme aynı bilgiyi kullanır; yetmezse tam sorguya dönülür."""
+        g = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, g)
+        betik, gunluk = g / 'yt-dlp', g / 'yt.log'
+        betik.write_text("""#!%s
+import json, os, shutil, sys
+a = sys.argv[1:]
+hizli, ham, durum = '--extractor-args' in a, '--load-info-json' in a, os.environ['YT_DURUM']
+if '-J' in a:
+    open(%r, 'a').write('hizli\\n' if hizli else 'tam\\n')
+    if durum == 'yok':
+        print('null'); sys.exit('ERROR: Video unavailable')
+    if hizli and durum == 'bozuk':
+        sys.exit('ERROR: olmadi')
+    b = 360 if hizli and durum == 'dusuk' else 720
+    print(json.dumps({'title': 'Deneme', 'duration': 2, 'formats': [{'format_id': '1', 'width': b * 16 // 9, 'height': b, 'vcodec': 'avc1', 'acodec': 'mp4a', 'ext': 'mp4'}]}))
+else:
+    open(%r, 'a').write('ham\\n' if ham else 'url\\n')
+    if ham and durum == 'dolmus':
+        sys.exit('ERROR: HTTP Error 403')
+    shutil.copy(%r, a[a.index('-P') + 1] + '/video.mp4')
+""" % (sys.executable, str(gunluk), str(gunluk), str(self.sesli)))
+        betik.chmod(0o755)
+        gercek = kaynaklar.arac
+        with mock.patch.object(kaynaklar, 'arac', lambda ad: str(betik) if ad == 'yt-dlp' else gercek(ad)), mock.patch.object(kaynaklar, 'kapak_al', lambda u: None):
+            for n, (durum, beklenen) in enumerate((('iyi', 'hizli ham'), ('bozuk', 'hizli tam ham'), ('dusuk', 'hizli tam ham'), ('dolmus', 'hizli ham url'))):
+                isler._ISTEKLER.clear()
+                gunluk.write_text('')
+                url = 'https://www.youtube.com/watch?v=abcdefghij%d' % n
+                with mock.patch.dict(os.environ, YT_DURUM=durum):
+                    a = self.json('media/analyze', {'url': url})
+                    self.assertEqual([s['id'] for s in a['secenekler']], ['720'], durum)
+                    self.assertNotIn('ham', a)
+                    d = self.aktar(url)
+                self.assertEqual((d['durum'], gunluk.read_text().split()), ('bitti', beklenen.split()), (durum, d['hata']))
+            with mock.patch.dict(os.environ, YT_DURUM='yok'):
+                kod, g = self.istek('media/analyze', {'url': 'https://www.youtube.com/watch?v=abcdefghijk'})
+            self.assertEqual((kod, json.loads(g).get('kod')), (400, 'indirme'), g)
 
     def test_platformlar(self):
         for url, kod in (('https://vm.tiktok.com/x', 'tiktok'), ('https://x.com/a/status/1', 'x'), ('https://www.reddit.com/r/a', 'reddit'), ('https://1drv.ms/v/x', 'onedrive')):

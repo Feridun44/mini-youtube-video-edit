@@ -19,12 +19,15 @@ function platformYaz(){
   const v = $('lvUrl').value.trim(), p = v && S.bilgi ? platform(v) : null;
   $('lvPlatform').textContent = !v ? 'Yalnızca kendi içeriğini ya da izinli içeriği aktar. Dosyalar bilgisayarında kalır.' : !p ? 'Bağlantı tanınmadı.' : `${p.ad}: ${p.aciklama}`;
 }
+let sira = 0;   // yalnız en son istenen analiz gösterilir
 const git = dene(async () => {
   const url = $('lvUrl').value.trim();
   if (!url){ $('lvUrl').focus(); throw new Error('Önce bir bağlantı yapıştır.'); }
+  const n = ++sira;
   $('lvAnaliz').disabled = true; $('lvSonuc').replaceChildren(); mesaj('Bağlantı analiz ediliyor…');
-  try { const a = await api('media/analyze', {url}); mesaj(''); sonucYaz(url, a); }
-  finally { $('lvAnaliz').disabled = false; }
+  try { const a = await api('media/analyze', {url}); if (n === sira){ mesaj(''); sonucYaz(url, a); } }
+  catch(e){ if (n === sira) throw e; }
+  finally { if (n === sira) $('lvAnaliz').disabled = false; }
 });
 
 async function aktar(url, secenek){
@@ -78,10 +81,13 @@ function kart(){
 $('lvUrl').oninput = platformYaz;
 $('lvUrl').onkeydown = e => { if (e.key === 'Enter') git(); };
 $('lvAnaliz').onclick = git;
-$('lvTemizle').onclick = () => { $('lvUrl').value = ''; $('lvSonuc').replaceChildren(); platformYaz(); mesaj(''); $('lvUrl').focus(); };
+// Yapıştırınca analiz kendiliğinden başlar
+const kendiliginden = () => { platformYaz(); const v = $('lvUrl').value.trim(); if (v && S.bilgi && platform(v)) git(); };
+$('lvUrl').onpaste = () => setTimeout(kendiliginden);
+$('lvTemizle').onclick = () => { sira++; $('lvAnaliz').disabled = false; $('lvUrl').value = ''; $('lvSonuc').replaceChildren(); platformYaz(); mesaj(''); $('lvUrl').focus(); };
 $('lvYapistir').onclick = dene(async () => {
   let t; try { t = await navigator.clipboard.readText(); } catch(e){ $('lvUrl').focus(); throw new Error('Tarayıcı panoya izin vermedi. Alana tıklayıp Cmd/Ctrl+V ile yapıştır.'); }
-  $('lvUrl').value = t.trim().slice(0, 4000); platformYaz();
+  $('lvUrl').value = t.trim().slice(0, 4000); kendiliginden();
 });
 $('lvDosya').onclick = () => $('lvSecici').click();
 $('lvKlip').onclick = dene(async () => { const c = K.secili(); if (!c) return; const b = await (await fetch(c.src)).blob(); await dosyaYukle(new File([b], c.ad, {type: b.type})); });

@@ -296,7 +296,7 @@ def post(istek, yol, sahip):
     if yol == '/api/media/analyze':
         hiz_siniri(sahip)
         a = kaynaklar.analiz(v.get('url'))
-        return istek.json({**{k: x for k, x in a.items() if k not in ('url', 'secenekler')},
+        return istek.json({**{k: x for k, x in a.items() if k not in ('url', 'secenekler', 'ham')},
             'secenekler': [{k: x for k, x in s.items() if k != 'bicim'} for s in a.get('secenekler', [])],
             'varsayilan': kaynaklar.varsayilan(a)['id'] if a.get('secenekler') else None})
     if yol == '/api/media/import':

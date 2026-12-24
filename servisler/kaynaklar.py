@@ -23,6 +23,8 @@ AZAMI_INDIRME_SN = 2 * 3600
 UZANTILAR = ('.mp4', '.mov', '.webm', '.mkv', '.m4v')
 KALITELER = (144, 240, 360, 480, 720, 1080, 1440, 2160, 4320)
 YT_ALANLAR = {'youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be'}
+# Tek istemci sorgulanır, kullanılmayan akış listeleri atlanır: aynı kaliteler yaklaşık yarı sürede gelir.
+YT_HIZLI = ('--extractor-args', 'youtube:player_client=visionos;skip=hls,dash,translated_subs')
 IG_ALANLAR = {'instagram.com', 'www.instagram.com', 'm.instagram.com'}
 
 
@@ -227,34 +229,69 @@ class YtDlp(Adaptor):
             url = link_coz(link)
         except ValueError as e:
             raise Hata(str(e), 'link')
+        kapak = []
+        youtube = self.kod == 'youtube'
+        if youtube:      # kapak, analiz sürerken alınır
+            t = threading.Thread(target=lambda: kapak.append(kapak_al('https://i.ytimg.com/vi/%s/mqdefault.jpg' % url[-11:])), daemon=True)
+            t.start()
+        d = secenekler = None
+        if youtube:
+            try:
+                d = self._sorgula(url, YT_HIZLI)
+                secenekler = secenekleri_cikar(d)
+            except Hata:
+                pass
+        # Hızlı yol sonuç vermezse ya da yalnız düşük kalite bulursa tam sorgu yapılır.
+        if not secenekler or max(min(s['w'] or 0, s['h'] or 0) for s in secenekler) <= 360:
+            try:
+                tam = self._sorgula(url)
+                d, secenekler = tam, secenekleri_cikar(tam)
+            except Hata:
+                if not secenekler:
+                    raise
+        if d.get('is_live'):
+            raise Hata('Canlı yayınlar desteklenmez.', 'indirme')
+        if not secenekler:
+            raise Hata('Bu bağlantıda indirilebilir video yok.', 'indirme')
+        if youtube:
+            t.join()
+        return {'url': url, 'baslik': ad_temizle(d.get('title') or 'video'), 'sure': d.get('duration'),
+                'kapak': (kapak and kapak[0]) or kapak_al(d.get('thumbnail')), 'secenekler': secenekler, 'ham': json.dumps(d)}
+
+    def _sorgula(self, url, ek=()):
         try:
             r = subprocess.run([arac('yt-dlp'), '--ignore-config', '--no-playlist', '--playlist-items', '1', '--no-colors', '--encoding', 'utf-8',
-                                '-J', '--', url], stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8', errors='replace', timeout=90)
+                                *ek, '-J', '--', url], stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8', errors='replace', timeout=90)
         except subprocess.TimeoutExpired:
             raise Hata('Site zamanında yanıt vermedi. Yeniden dene.', 'baglanti')
         try:
-            d = json.loads(r.stdout)
+            d = json.loads(r.stdout) or {}     # video yoksa yt-dlp null yazar
             if d.get('entries'):
                 d = d['entries'][0]
         except (ValueError, IndexError):
             d = None
         if not d or r.returncode:
             raise Hata(hata_cevir(r.stderr), 'indirme')
-        if d.get('is_live'):
-            raise Hata('Canlı yayınlar desteklenmez.', 'indirme')
-        secenekler = secenekleri_cikar(d)
-        if not secenekler:
-            raise Hata('Bu bağlantıda indirilebilir video yok.', 'indirme')
-        return {'url': url, 'baslik': ad_temizle(d.get('title') or 'video'), 'sure': d.get('duration'), 'kapak': kapak_al(d.get('thumbnail')),
-                'secenekler': secenekler}
+        return d
 
     def indir(self, is_, a, secenek):
         hedef = is_.klasor / 'indirilen'
         hedef.mkdir()
+        # Analizde alınan bilgi kullanılır, site ikinci kez sorgulanmaz. Adreslerin süresi dolmuşsa bağlantıdan baştan alınır.
+        bilgi = is_.klasor / 'bilgi.json'
+        bilgi.write_text(a['ham'], encoding='utf-8')
+        if self._indir(is_, hedef, secenek, ['--load-info-json', str(bilgi)]) and self._indir(is_, hedef, secenek, ['--', a['url']]):
+            raise Hata(hata_cevir(is_.gunluk('indir.log')), 'indirme')
+        dosyalar = [d for d in hedef.iterdir() if d.suffix.lower() in UZANTILAR]
+        if not dosyalar:
+            raise Hata('İndirilecek dosya çıkmadı. Video 4 GB sınırını aşıyor olabilir.', 'indirme')
+        return max(dosyalar, key=lambda d: d.stat().st_size), a['baslik']
+
+    def _indir(self, is_, hedef, secenek, kaynak):
         p = is_.ac([arac('yt-dlp'), '--ignore-config', '--no-playlist', '--playlist-items', '1', '--newline', '--no-colors', '--encoding', 'utf-8',
                     '--match-filters', '!is_live', '--ffmpeg-location', arac('ffmpeg'), '--max-filesize', str(AZAMI_BOYUT), '--retries', '5', '--continue',
                     '-P', str(hedef), '-o', 'video.%(ext)s', '-f', secenek['bicim'], '--merge-output-format', 'mp4/mkv',
-                    '--progress-template', 'download:ILERLEME|%(progress.downloaded_bytes)s|%(progress.speed)s|%(info.format_id)s', '--', a['url']],
+                    '--progress-template', 'download:ILERLEME|%(progress.downloaded_bytes)s|%(progress.speed)s|%(info.format_id)s', *kaynak],
                    'indir.log', stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
         inenler = {}
         for s in p.stdout:
@@ -265,12 +302,7 @@ class YtDlp(Adaptor):
                     is_.ilerle(sum(inenler.values()), float(hiz) if hiz not in ('NA', 'None') else None)
                 except ValueError:
                     pass
-        if p.wait():
-            raise Hata(hata_cevir(is_.gunluk('indir.log')), 'indirme')
-        dosyalar = [d for d in hedef.iterdir() if d.suffix.lower() in UZANTILAR]
-        if not dosyalar:
-            raise Hata('İndirilecek dosya çıkmadı. Video 4 GB sınırını aşıyor olabilir.', 'indirme')
-        return max(dosyalar, key=lambda d: d.stat().st_size), a['baslik']
+        return p.wait()
 
 
 def _kalite(kisa):
